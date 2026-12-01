@@ -116,6 +116,17 @@ test('migracje, uprawnienia i przebieg kolejki', async () => {
   // Karta bez wyboru meczu (Przechwyt) nie zapisuje meczu podanego przez klienta
   await play([{ card_id: await cardB('przechwyt'), match_id: 9 }]);
   assert.equal((await db.query(`select match_id from public.plays where user_id = '${B}'`)).rows[0].match_id, null);
+  // Kolejki zachodzą na siebie: Przechwyt zagrany w nierozliczonej kolejce 13 nie pójdzie drugi raz w następnej
+  await db.exec(`insert into public.rounds(season, number, bans_deadline, bans_reveal, picks_deadline, reveal_at)
+      values (2026, 99, now() + interval '1 day', now() + interval '1 day', now() + interval '2 days', now() + interval '2 days');
+    insert into public.duels(league_id, round_id, home_user, away_user, cycle)
+      select league_id, (select id from public.rounds where number = 99), away_user, home_user, cycle from public.duels limit 1;`);
+  const duel2 = (await db.query(`select d.id from public.duels d join public.rounds r on r.id = d.round_id where r.number = 99`)).rows[0].id;
+  await as(B, `select public.draw_hand($1)`, [duel2]);
+  const hand2 = (await as(B, `select public.my_duel($1) v`, [duel2]))[0].v.hand;
+  assert.ok(!hand2.some((c) => c.code === 'przechwyt')); // jedyna sztuka zajęta w kolejce 13
+  await assert.rejects(as(B, `select public.play_cards($1, $2)`, [duel2, JSON.stringify([{ card_id: await cardB('przechwyt') }])]), /card/);
+  await db.exec(`delete from public.duels where id = '${duel2}'; delete from public.rounds where number = 99;`);
   const table = await as(A, `select * from public.league_table((select id from public.leagues))`);
   assert.equal(table.length, 2);
 });
@@ -137,7 +148,7 @@ test('liga: zaproszenie, cykle, admin', async () => {
   await assert.rejects(as(E, `select public.join_league($1)`, [L.invite_code]), /one_league/);
 
   // Nowy cykl dopiero po rozliczeniu poprzedniego; nowi gracze wchodzą od niego.
-  // Kolejka 14 jest w środku tygodnia (pierwszy mecz we wtorek): bez pojedynków.
+  // Kolejka 14 jest w środku tygodnia (pierwszy mecz we wtorek): też ma pojedynki.
   await db.exec(`insert into public.rounds(season, number, bans_deadline, bans_reveal, picks_deadline, reveal_at)
     select 2026, n, w + interval '2 days', w + interval '3 days', w + interval '4 days', w + interval '5 days 12 hours'
     from generate_series(14, 17) n, lateral (select date_trunc('week', now()) + n * interval '7 days' - case when n = 14 then interval '4 days' else interval '0' end w) x`);
@@ -146,7 +157,7 @@ test('liga: zaproszenie, cykle, admin', async () => {
   await db.query(`select public.after_round(1)`);
   const c2 = (await db.query(`select round_id, home_user, away_user from public.duels where league_id = '${L.id}' and cycle = 2`)).rows;
   assert.equal(c2.length, 6); // 4 graczy: 3 kolejki po 2 pojedynki
-  assert.equal((await db.query(`select count(*)::int n from public.duels d join public.rounds r on r.id = d.round_id where r.number = 14`)).rows[0].n, 0);
+  assert.ok((await db.query(`select count(*)::int n from public.duels d join public.rounds r on r.id = d.round_id where r.number = 14`)).rows[0].n > 0); // od 1.12 także kolejki w tygodniu
   const pairs = new Set(c2.map((d) => [d.home_user, d.away_user].sort().join()));
   assert.equal(pairs.size, 6); // każdy z każdym raz
   assert.ok(c2.some((d) => [d.home_user, d.away_user].includes(C)));

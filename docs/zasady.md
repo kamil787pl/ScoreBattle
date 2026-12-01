@@ -5,19 +5,19 @@ Starszy design doc (`docs/design-doc-v1.1.md`) opisuje skład i strzelców, któ
 
 ## W skrócie
 
-Liga znajomych (do 10 osób) gra cyklami: w cyklu każdy z każdym raz, a zwycięzca cyklu dostaje trofeum. Kolejny cykl startuje sam, a nowi gracze wchodzą od następnego cyklu. Co weekend grasz mecz H2H z jednym rywalem. Gole strzelasz trafionymi typami na prawdziwe mecze Premier League, a karty dokładają gole, podwajają typy albo kasują gole rywala. Tabela: wygrana 3 pkt, remis 1, porażka 0, potem bilans bramek.
+Liga znajomych (do 10 osób) gra cyklami: w cyklu każdy z każdym raz, a zwycięzca cyklu dostaje trofeum. Kolejny cykl startuje sam, a nowi gracze wchodzą od następnego cyklu. W każdej kolejce Premier League (także w środku tygodnia) grasz mecz H2H z jednym rywalem. Gole strzelasz trafionymi typami na prawdziwe mecze Premier League, a karty dokładają gole, podwajają typy albo kasują gole rywala. Tabela: wygrana 3 pkt, remis 1, porażka 0, potem bilans bramek.
 
 ## Tydzień kolejki (czas polski)
 
 | Kiedy | Co |
 | --- | --- |
-| do środy 20:00 | Skreślasz rywalowi w ciemno 2 z 10 meczów kolejki. Możesz wysłać szpiega (15 minut z puli kart): podejrzy 2 losowe karty z talii rywala. |
-| czwartek rano | Odkrycie skreśleń. Zostaje Ci 8 meczów. |
-| do piątku 20:00 | Typujesz 3 z 8 meczów (1X2), możesz raz wymienić do 2 kart z ręki i zagrywasz karty. |
-| pierwszy gwizdek soboty | Odkrycie kart obu graczy. Mecz H2H "trwa" przez cały weekend. |
+| do 24 h przed pierwszym meczem kolejki | Skreślasz rywalowi w ciemno 2 z 10 meczów kolejki. Możesz wysłać szpiega (15 minut z puli kart): podejrzy 2 losowe karty z talii rywala. |
+| zaraz potem | Odkrycie skreśleń. Zostaje Ci 8 meczów. |
+| do pierwszego gwizdka kolejki | Typujesz 3 z 8 meczów (1X2), możesz raz wymienić do 2 kart z ręki i zagrywasz karty. |
+| pierwszy gwizdek kolejki | Odkrycie kart obu graczy. Mecz H2H "trwa" do ostatniego meczu kolejki. |
 | po ostatnim meczu | Serwer rozlicza wynik i monety. |
 
-Gramy tylko kolejki weekendowe (pierwszy mecz od piątku do niedzieli). Kolejka Premier League w środku tygodnia nie ma pojedynków, bo jej terminy nachodzą na weekend. Jeśli mecz w piątek zaczyna się przed 20:00, typy zamykają się z jego pierwszym gwizdkiem.
+Od 1.12 gramy każdą kolejkę, także w środku tygodnia. Terminy liczą się od pierwszego meczu kolejki, więc kolejki mogą na siebie zachodzić: skreślenia następnej kolejki robisz, gdy poprzednia jeszcze trwa. Taktyka zagrana w nierozliczonej kolejce jest zajęta i nie pójdzie drugi raz.
 
 ## Gole
 
@@ -30,7 +30,7 @@ Gramy tylko kolejki weekendowe (pierwszy mecz od piątku do niedzieli). Kolejka 
 - Talia: 15 piłkarzy z kolekcji, co najmniej 1 bramkarz. Dopóki piłkarzy jest mniej, talią są wszyscy.
 - Ręka: 8 piłkarzy losowanych z talii na kolejkę. Raz na kolejkę możesz wymienić do 2 z nich na losowych z talii.
 - Taktyki są poza talią: grasz je z zapasu, każdy rodzaj raz na kolejkę. Są jednorazowe: zagrana taktyka znika po rozliczeniu kolejki (1.12).
-- Budżet: 90 minut na weekend, tyle samo dla każdego. Minuty to tylko waluta (bez okien czasowych). Szpieg kosztuje 15 minut.
+- Budżet: 90 minut na kolejkę, tyle samo dla każdego. Minuty to tylko waluta (bez okien czasowych). Szpieg kosztuje 15 minut.
 - Lepsza talia daje wybór, nie przewagę.
 
 | Karta | Rodzaj | Koszt | Efekt |
