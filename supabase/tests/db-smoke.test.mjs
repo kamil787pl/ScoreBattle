@@ -86,6 +86,11 @@ test('migracje, uprawnienia i przebieg kolejki', async () => {
   assert.equal((await as(A, `select public.buy_card('faul') c`))[0].c, 85);
   assert.equal((await as(A, `select public.buy_card('pewniak') c`))[0].c, 70);
   await assert.rejects(as(A, `select public.buy_card('p:1')`), /owned/);
+  // Kilka kart naraz: wszystko albo nic
+  await assert.rejects(as(A, `select public.buy_cards(array['mur', 'p:1'])`), /owned/);
+  await assert.rejects(as(A, `select public.buy_cards(array['mur', 'mur', 'mur', 'mur', 'mur'])`), /coins/); // 75 monet > 70
+  assert.equal((await as(A, `select coins from public.profiles where id = '${A}'`))[0].coins, 70); // nic nie zeszło
+  assert.equal((await as(A, `select public.buy_cards(array['mur', 'kontra']) c`))[0].c, 40);
   assert.equal((await as(A, `select public.my_duel($1) v`, [duel]))[0].v.hand.find((c) => c.code === 'pewniak').copies, 2);
 
   // B ma tylko 6 kart: wymiana nie ma czego dobrać i nie przepada

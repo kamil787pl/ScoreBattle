@@ -1,9 +1,9 @@
 import { useCallback, useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { Box, Btn, Card, CardSections, Chip, Coin, Eyebrow, H1, Icon, Notice, P, POS_ICON, Screen, Title, coinsChanged } from '../../components/ui';
 import { errText, supabase } from '../../lib/supabase';
-import { C } from '../../lib/theme';
+import { C, F } from '../../lib/theme';
 import { DECK_SIZE, DECK_MIN_GK, TACTIC_PRICE, TIER_PRICE } from '../../../supabase/functions/_shared/rules.ts';
 
 interface Item { code: string; kind: string; name: string; price: number; rating: number | null; goals: number | null; assists: number | null; clean_sheets: number | null; cost: number; team_name: string | null; position: string | null; description: string }
@@ -20,13 +20,13 @@ export default function Sklep() {
   const [owned, setOwned] = useState<Owned[]>([]);
   const [deck, setDeck] = useState<string[]>([]);
   const [coins, setCoins] = useState(0);
-  const [sel, setSel] = useState<Item | null>(null);
+  const [sel, setSel] = useState<Item[]>([]); // koszyk: kilka kart naraz
   const [msg, setMsg] = useState('');
   const [pos, setPos] = useState<string>('FWD');
   const [tier, setTier] = useState<string | null>(null);
   const [q, setQ] = useState('');
   const [limit, setLimit] = useState(PAGE);
-  const filter = (f: () => void) => { f(); setLimit(PAGE); setSel(null); };
+  const filter = (f: () => void) => { f(); setLimit(PAGE); };
 
   const load = useCallback(async () => {
     const { data: u } = await supabase.auth.getUser();
@@ -41,10 +41,13 @@ export default function Sklep() {
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
+  const total = sel.reduce((s, c) => s + c.price, 0);
+  const left = coins - total;
+  const picked = (c: Item) => sel.some((x) => x.code === c.code);
+  const pick = (c: Item) => setSel(picked(c) ? sel.filter((x) => x.code !== c.code) : [...sel, c]);
   const buy = async () => {
-    if (!sel) return;
-    const { error } = await supabase.rpc('buy_card', { p_code: sel.code });
-    setMsg(error ? errText(error) : `Masz kartę: ${sel.name}`); setSel(null); load(); coinsChanged();
+    const { error } = await supabase.rpc('buy_cards', { p_codes: sel.map((c) => c.code) });
+    setMsg(error ? errText(error) : `Kupione: ${sel.map((c) => c.name).join(', ')}`); if (!error) setSel([]); load(); coinsChanged();
   };
   const saveDeck = async () => {
     const { error } = await supabase.rpc('set_deck', { p_cards: deck });
@@ -61,8 +64,17 @@ export default function Sklep() {
   const inDeck = players.filter((o) => deck.includes(o.id));
   const gks = inDeck.filter((o) => o.cat.kind === 'gk').length;
 
+  const cart = sel.length > 0 && <>
+    <View style={st.between}>
+      <View style={st.row}><Icon name="cart-outline" size={18} color={C.accent} /><Text style={st.sum}>{total}</Text><P muted>z {coins} · {sel.length} {sel.length === 1 ? 'karta' : sel.length < 5 ? 'karty' : 'kart'}</P></View>
+      <Chip icon="close" label="Wyczyść" onPress={() => setSel([])} />
+    </View>
+    <P muted style={left < 0 ? { color: '#ff6b6b' } : undefined}>{left < 0 ? `Brakuje ${-left} monet. Odznacz coś.` : `Po zakupie zostanie ${left} monet. Stuknij kolejną kartę, żeby dodać.`}</P>
+    <Btn icon="cart-check" title={`Kup ${sel.length} · ${total} monet`} disabled={left < 0} onPress={buy} />
+  </>;
+
   return (
-    <Screen>
+    <Screen footer={cart}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Coin size={14} /><Eyebrow>Masz {coins} monet · zarabiasz je tylko meczami H2H</Eyebrow></View>
       <H1>Sklep kart</H1>
       {items.length === 0 && <P muted>Sklep jest pusty, dopóki serwer nie pobierze piłkarzy z API.</P>}
@@ -76,12 +88,11 @@ export default function Sklep() {
       </Box>}
       {items.length > 0 && <P muted>{shown.length === 0 ? 'Nic nie pasuje. Zmień filtr albo wpisz inne nazwisko.' : `Pokazuję ${Math.min(limit, shown.length)} z ${shown.length} · od najdroższych`}</P>}
       <CardSections items={shown.slice(0, limit)} render={(c) => <Card key={c.code} code={c.code} name={c.name} kind={c.kind} cost={c.cost} price={c.price} rating={c.rating} position={c.position} goals={c.goals} assists={c.assists} clean_sheets={c.clean_sheets}
-        effect={c.team_name ?? c.description} on={sel?.code === c.code}
-        badge={isTactic(c) ? { text: `${copies(c.code) ? `×${copies(c.code)} · ` : ''}${c.price} mon.`, tone: coins < c.price ? 'bad' : 'info' }
-          : ownedCodes.has(c.code) ? { text: '✓ masz', tone: 'ok' } : { text: `${c.price} mon.`, tone: coins < c.price ? 'bad' : 'info' }}
-        onPress={() => (isTactic(c) || !ownedCodes.has(c.code)) && setSel(c)} />} />
+        effect={c.team_name ?? c.description} on={picked(c)}
+        badge={isTactic(c) ? { text: `${copies(c.code) ? `×${copies(c.code)} · ` : ''}${c.price} mon.`, tone: !picked(c) && left < c.price ? 'bad' : 'info' }
+          : ownedCodes.has(c.code) ? { text: '✓ masz', tone: 'ok' } : { text: `${c.price} mon.`, tone: !picked(c) && left < c.price ? 'bad' : 'info' }}
+        off={!picked(c) && left < c.price} onPress={() => (isTactic(c) || !ownedCodes.has(c.code)) && pick(c)} />} />
       {shown.length > limit && <Btn ghost icon="chevron-down" title={`Pokaż więcej (${shown.length - limit})`} onPress={() => setLimit(limit + PAGE)} />}
-      {sel && <Btn icon="cart-outline" title={`Kup ${sel.name} · ${sel.price}`} disabled={coins < sel.price} onPress={buy} />}
 
       <Box>
         <Title icon="cards-playing-outline">Twoja talia: {inDeck.length}/{DECK_SIZE} · bramkarze {gks} (min. {DECK_MIN_GK})</Title>
@@ -101,5 +112,7 @@ export default function Sklep() {
 const st = StyleSheet.create({
   search: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: C.line, borderRadius: 10, paddingLeft: 10, backgroundColor: C.bg },
   input: { flex: 1, paddingHorizontal: 4, paddingVertical: 9, color: C.fg, fontSize: 14 },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' },
+  between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  sum: { color: C.accent, fontFamily: F.display, fontSize: 24, lineHeight: 26 },
 });
