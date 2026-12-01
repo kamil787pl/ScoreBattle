@@ -36,5 +36,6 @@ const MSG: Record<string, string> = {
   deck_gk: 'W talii musi być co najmniej 1 bramkarz.',
   owner: 'To może zrobić tylko admin ligi.',
   players: 'Potrzeba co najmniej 2 graczy.',
+  nick: 'Nick musi mieć od 2 do 24 znaków.',
 };
 export const errText = (e: { message?: string } | null) => (e ? MSG[e.message ?? ''] ?? e.message ?? 'Coś poszło nie tak.' : '');
