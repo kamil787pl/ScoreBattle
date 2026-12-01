@@ -49,8 +49,9 @@ const BADGE = { ok: '#1f9d55', warn: C.accent, bad: '#c62828', info: '#111' } as
 export type Badge = { text: string; tone: keyof typeof BADGE };
 
 /** Pionowa karta kolekcjonerska: własny kształt (ścięte przeciwległe rogi), bez zdjęć i herbów. */
-export const Card = ({ code, name, kind, cost, price, rating, position, effect, badge, on, off, onPress }: {
+export const Card = ({ code, name, kind, cost, price, rating, position, goals, assists, clean_sheets, effect, badge, on, off, onPress }: {
   code: string; name: string; kind: string; cost?: number; price?: number | null; rating?: number | null; position?: string | null;
+  goals?: number | null; assists?: number | null; clean_sheets?: number | null;
   effect?: string; badge?: Badge; on?: boolean; off?: boolean; onPress?: () => void;
 }) => {
   const r = position ? rating ?? 60 : null; // ocena z formy (sync-fixtures), nie z ceny
@@ -75,6 +76,7 @@ export const Card = ({ code, name, kind, cost, price, rating, position, effect, 
           ? <><View style={[s.head, { backgroundColor: ink + '4d' }]} /><View style={[s.body, { backgroundColor: ink + '4d' }]} /></>
           : <Text style={[s.sym, { color: ink }]}>{SYM[code] ?? name[0]}</Text>}
       </View>
+      {r != null && <Text style={[s.stats, { color: ink }]}>{position === 'GK' ? `${clean_sheets ?? 0} CK` : `${goals ?? 0} G · ${assists ?? 0} A`}</Text>}
       <Text style={[s.cardName, line, { color: ink, fontSize: nm.length > 9 ? 13 : 17 }]} numberOfLines={1}>{nm}</Text>
       {effect ? <Text style={[s.cardSub, { color: ink }]} numberOfLines={3}>{effect}</Text> : null}
       {badge && <Text style={[s.badge, { backgroundColor: BADGE[badge.tone], color: badge.tone === 'warn' ? C.accentInk : '#fff' }]}>{badge.text}</Text>}
@@ -126,6 +128,7 @@ const s = StyleSheet.create({
   body: { width: '62%', height: '38%', borderTopLeftRadius: 999, borderTopRightRadius: 999 },
   sym: { fontFamily: F.display, fontSize: 38, lineHeight: 42, alignSelf: 'center', marginBottom: 'auto', marginTop: 'auto' },
   cardName: { alignSelf: 'stretch', textAlign: 'center', fontFamily: F.display, lineHeight: 19, textTransform: 'uppercase', borderTopWidth: 1.5, paddingTop: 3 },
+  stats: { fontSize: 10, fontWeight: '800', letterSpacing: 0.5, marginBottom: 2 },
   cardSub: { fontSize: 9.5, lineHeight: 11.5, fontWeight: '700', textAlign: 'center', marginTop: 1 },
   badge: { position: 'absolute', bottom: 3, alignSelf: 'center', fontSize: 9, fontWeight: '800', paddingHorizontal: 6, paddingVertical: 1, borderRadius: 999, overflow: 'hidden' },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
