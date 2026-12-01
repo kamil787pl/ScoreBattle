@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { assignRatings, assignTiers, mapPosition, mapStatus, normTeam, oddsFor, roundGoals, type OddsEvent } from './sources.ts';
+import { assignRatings, assignTiers, teamCleanSheets, mapPosition, mapStatus, normTeam, oddsFor, roundGoals, type OddsEvent } from './sources.ts';
 import { cardCost, TIER_PRICE } from './rules.ts';
 
 test('nazwy drużyn z obu serwisów pasują do siebie', () => {
@@ -56,4 +56,10 @@ test('statusy i pozycje', () => {
   assert.equal(mapStatus('FINISHED'), 'FT');
   assert.equal(mapStatus('POSTPONED'), 'PST');
   assert.deepEqual(['Goalkeeper', 'Defence', 'Centre-Back', 'Midfield', 'Offence', null].map(mapPosition), ['GK', 'DEF', 'DEF', 'MID', 'FWD', 'FWD']);
+});
+
+test('czyste konta drużyn z wyników', () => {
+  const m = (h: number, a: number, hg: number | null, ag: number | null) => ({ homeTeam: { id: h }, awayTeam: { id: a }, score: { fullTime: { home: hg, away: ag } } });
+  const cs = teamCleanSheets([m(1, 2, 2, 0), m(2, 3, 0, 0), m(3, 1, 1, 1), m(1, 3, null, null)]);
+  assert.deepEqual([cs.get(1), cs.get(2), cs.get(3)], [1, 1, 1]); // 0:0 to czyste konto obu; mecz bez wyniku pominięty
 });

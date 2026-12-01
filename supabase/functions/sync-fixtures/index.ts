@@ -2,12 +2,12 @@
 // Akcje (body JSON):
 //   {"action":"auto"}              bieżąca i następna kolejka wg football-data (harmonogram raz dziennie, 1 kredyt kursów)
 //   {"action":"round","round":13}  terminarz kolejki, kursy 1X2 (1 kredyt) i tabela strzelców "przed kolejką"
-//   {"action":"players"}           karty piłkarzy ze składów wszystkich drużyn, cena z formy (2 zapytania)
+//   {"action":"players"}           karty piłkarzy ze składów wszystkich drużyn, cena z formy, statystyki (3 zapytania)
 //   {"action":"live"} (domyślnie)   wyniki rozpoczętych meczów, a po kolejce gole piłkarzy z różnicy tabeli strzelców
 // Sekrety Edge Functions: FOOTBALL_DATA_KEY, ODDS_API_KEY. Dostęp: nagłówek x-cron-secret (Vault, patrz server.ts).
 import { admin, guard, json } from '../_shared/server.ts';
 import { cardCost, TIER_PRICE } from '../_shared/rules.ts';
-import { assignRatings, assignTiers, mapPosition, mapStatus, oddsFor, roundGoals, type Tally } from '../_shared/sources.ts';
+import { assignRatings, assignTiers, mapPosition, mapStatus, oddsFor, roundGoals, teamCleanSheets, type Tally } from '../_shared/sources.ts';
 
 const FD = 'https://api.football-data.org/v4';
 const SEASON = Number(Deno.env.get('SEASON') ?? '2026');
@@ -145,16 +145,19 @@ const DESC: Record<string, string> = {
 /** Karty wszystkich piłkarzy ze składów (także bramkarze). Kolor z formy w sezonie, z koloru cena i koszt w minutach. */
 async function syncPlayers() {
   const [teams, form] = [(await fd(`/competitions/PL/teams?season=${SEASON}`)).teams ?? [], await scorers()];
+  const cs = teamCleanSheets((await fd(`/competitions/PL/matches?season=${SEASON}&status=FINISHED`)).matches ?? []);
   const byId = new Map(form.map((t) => [t.playerId, t]));
   const squad = teams.flatMap((t: any) => (t.squad ?? []).map((p: any) => {
     const f = byId.get(p.id);
-    return { p, t, position: mapPosition(p.position), form: (f?.goals ?? 0) + (f?.assists ?? 0) };
+    return { p, t, f, position: mapPosition(p.position), form: (f?.goals ?? 0) + (f?.assists ?? 0) };
   }));
   const tiers = assignTiers(squad); // kolor z formy w obrębie pozycji, z koloru koszt i cena
   const ratings = assignRatings(squad, tiers);
-  const rows = squad.map(({ p, t, position }: any, i: number) => ({
+  const rows = squad.map(({ p, t, f, position }: any, i: number) => ({
     code: `p:${p.id}`, kind: position === 'GK' ? 'gk' : 'player', name: p.name, tier: tiers[i], rating: ratings[i], price: TIER_PRICE[tiers[i]], cost: cardCost(tiers[i], position),
     player_id: p.id, team_id: t.id, team_name: t.shortName ?? t.name, position, description: DESC[position],
+    // shortcut: czyste konta drużyny dostaje każdy jej bramkarz (także rezerwowy); per bramkarz wymaga płatnych danych.
+    goals: f?.goals ?? 0, assists: f?.assists ?? 0, clean_sheets: position === 'GK' ? cs.get(t.id) ?? 0 : null,
   }));
   const { error } = await admin().from('card_catalog').upsert(rows);
   if (error) throw error;

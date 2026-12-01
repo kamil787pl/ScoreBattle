@@ -87,3 +87,15 @@ export function assignRatings(players: { position: Pos; form: number }[], tiers:
     return lo + Math.round((hi - lo) * (max > min ? (p.form - min) / (max - min) : p.form > 0 ? 1 : 0));
   });
 }
+
+/** Czyste konta drużyn z zakończonych meczów football-data (darmowy plan nie ma ich per piłkarz). */
+export function teamCleanSheets(matches: { homeTeam: { id: number }; awayTeam: { id: number }; score: { fullTime: { home: number | null; away: number | null } } }[]) {
+  const out = new Map<number, number>();
+  for (const m of matches) {
+    const { home, away } = m.score.fullTime;
+    if (home == null || away == null) continue;
+    if (away === 0) out.set(m.homeTeam.id, (out.get(m.homeTeam.id) ?? 0) + 1);
+    if (home === 0) out.set(m.awayTeam.id, (out.get(m.awayTeam.id) ?? 0) + 1);
+  }
+  return out;
+}
