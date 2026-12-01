@@ -1,14 +1,26 @@
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
 import { supabase } from '../lib/supabase';
-import { Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle, type TextStyle } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle, type TextStyle, type ColorValue } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { C, F, glow } from '../lib/theme';
+
+export type IconName = keyof typeof MaterialCommunityIcons.glyphMap;
+/** Ikony z zestawu Material Community (darmowe, w @expo/vector-icons). */
+export const Icon = ({ name, size = 18, color = C.fg, style }: { name: IconName; size?: number; color?: ColorValue; style?: TextStyle }) =>
+  <MaterialCommunityIcons name={name} size={size} color={color as string} style={style} />;
+
+/** Moneta: bursztynowy krążek jak dioda na tablicy. */
+export const Coin = ({ size = 16 }: { size?: number }) => <Icon name="circle-multiple" size={size} color={C.accent} style={glow} />;
+
+// Kropki diod tablicy LED w tle (tylko web; na telefonie zostaje czarne tło).
+const LED = (Platform.OS === 'web' ? { backgroundImage: 'radial-gradient(rgba(255,255,255,0.06) 1px, transparent 1.3px)', backgroundSize: '7px 7px' } : null) as ViewStyle | null;
 
 /** bare: bez paska z monetami (logowanie, zaproszenie przed logowaniem). */
 export const Screen = ({ children, bare }: { children: ReactNode; bare?: boolean }) => (
-  <SafeAreaView style={s.screen} edges={['top']}>
+  <SafeAreaView style={[s.screen, LED]} edges={['top']}>
     <ScrollView contentContainerStyle={s.content}>{bare ? null : <TopBar />}{children}</ScrollView>
   </SafeAreaView>
 );
@@ -31,7 +43,7 @@ function TopBar() {
     <View style={s.top}>
       <Text style={s.logo}>SCORE<Text style={[{ color: C.accent }, glow]}>BATTLE</Text></Text>
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-        {coins != null && <Text style={s.pill} accessibilityLabel={`${coins} monet`}>● {coins} mon.</Text>}
+        {coins != null && <View style={s.pill} accessibilityLabel={`${coins} monet`}><Coin size={15} /><Text style={s.pillText}>{coins}</Text></View>}
         <Pressable accessibilityRole="button" accessibilityLabel="Twój profil" onPress={() => router.push('/profil')} style={s.avatar}>
           <Text style={{ color: C.fg, fontFamily: F.display, fontSize: 16 }}>TY</Text>
         </Pressable>
@@ -40,16 +52,23 @@ function TopBar() {
   );
 }
 
-export const Eyebrow = ({ children }: { children: ReactNode }) => <Text style={s.eyebrow}>{children}</Text>;
+export const Eyebrow = ({ children, icon }: { children: ReactNode; icon?: IconName }) => icon
+  ? <View style={s.iconRow}><Icon name={icon} size={14} color={C.muted} /><Text style={s.eyebrow}>{children}</Text></View>
+  : <Text style={s.eyebrow}>{children}</Text>;
+/** Nagłówek sekcji w pudełku: ikona + pogrubiony tekst. */
+export const Title = ({ children, icon, color = C.accent }: { children: ReactNode; icon: IconName; color?: string }) => (
+  <View style={s.iconRow}><Icon name={icon} size={20} color={color} /><Text style={[s.p, { fontWeight: '700', flex: 1 }]}>{children}</Text></View>
+);
 export const H1 = ({ children }: { children: ReactNode }) => <Text style={s.h1}>{children}</Text>;
 export const P = ({ children, muted, style }: { children: ReactNode; muted?: boolean; style?: TextStyle }) => (
   <Text style={[s.p, muted && { color: C.muted }, style]}>{children}</Text>
 );
 export const Box = ({ children, style }: { children: ReactNode; style?: ViewStyle }) => <View style={[s.box, style]}>{children}</View>;
 
-export const Btn = ({ title, onPress, disabled, ghost }: { title: string; onPress: () => void; disabled?: boolean; ghost?: boolean }) => (
-  <Pressable accessibilityRole="button" onPress={onPress} disabled={disabled}
+export const Btn = ({ title, onPress, disabled, ghost, icon }: { title: string; onPress: () => void; disabled?: boolean; ghost?: boolean; icon?: IconName }) => (
+  <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onPress} disabled={disabled}
     style={({ pressed }) => [s.btn, ghost && s.btnGhost, (disabled || pressed) && { opacity: disabled ? 0.4 : 0.8 }]}>
+    {icon && <Icon name={icon} size={19} color={ghost ? C.accent : C.accentInk} />}
     <Text style={[s.btnText, ghost && { color: C.fg }]}>{title}</Text>
   </Pressable>
 );
@@ -59,8 +78,9 @@ export const Score = ({ me, opp }: { me?: number | null; opp?: number | null }) 
   <Text style={[s.score, glow]}>{me == null ? 'VS' : `${me}:${opp}`}</Text>
 );
 
-export const Chip = ({ label, on, onPress }: { label: string; on?: boolean; onPress: () => void }) => (
+export const Chip = ({ label, on, onPress, icon }: { label: string; on?: boolean; onPress: () => void; icon?: IconName }) => (
   <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress} style={[s.chip, on && s.chipOn]}>
+    {icon && <Icon name={icon} size={15} color={on ? C.accentInk : C.muted} />}
     <Text style={[s.chipText, on && { color: C.accentInk }]}>{label}</Text>
   </Pressable>
 );
@@ -74,7 +94,9 @@ const SKIN: Record<string, [string, string, string]> = {
 };
 const POS: Record<string, string> = { GK: 'BR', DEF: 'OBR', MID: 'POM', FWD: 'NAP' };
 const KIND: Record<string, string> = { tactic: 'TAKTYKA', reaction: 'REAKCJA', special: 'SPECJALNA' };
-const SYM: Record<string, string> = { pewniak: '×2', kontra: '+1', mur: '▥', faul: '✕', przechwyt: '⇄', pressing: '⇉' };
+// Symbole taktyk: własne zestawienie ikon, bez logo i herbów.
+export const TACTIC_ICON: Record<string, IconName> = { pewniak: 'check-decagram', kontra: 'lightning-bolt', mur: 'wall', przechwyt: 'swap-horizontal-bold', faul: 'whistle', pressing: 'run-fast' };
+export const POS_ICON: Record<string, IconName> = { FWD: 'soccer', MID: 'run', DEF: 'shield-half-full', GK: 'hand-back-left' };
 const BADGE = { ok: '#1f9d55', warn: C.accent, bad: '#c62828', info: '#111' } as const;
 export type Badge = { text: string; tone: keyof typeof BADGE };
 
@@ -104,7 +126,7 @@ export const Card = ({ code, name, kind, cost, price, rating, position, goals, a
       <View style={s.art}>
         {r != null
           ? <><View style={[s.head, { backgroundColor: ink + '4d' }]} /><View style={[s.body, { backgroundColor: ink + '4d' }]} /></>
-          : <Text style={[s.sym, { color: ink }]}>{SYM[code] ?? name[0]}</Text>}
+          : TACTIC_ICON[code] ? <Icon name={TACTIC_ICON[code]} size={44} color={ink} style={s.sym} /> : <Text style={[s.sym, { color: ink }]}>{name[0]}</Text>}
       </View>
       {r != null && <Text style={[s.stats, { color: ink }]}>{position === 'GK' ? `${clean_sheets ?? 0} CK` : `${goals ?? 0} G · ${assists ?? 0} A`}</Text>}
       <Text style={[s.cardName, line, { color: ink, fontSize: nm.length > 9 ? 13 : 17 }]} numberOfLines={1}>{nm}</Text>
@@ -115,14 +137,14 @@ export const Card = ({ code, name, kind, cost, price, rating, position, goals, a
 };
 
 // Sekcje wg pozycji / rodzaju karty. Każda karta ma 1/3 szerokości, więc małe sekcje dzielą jeden rząd.
-const GROUPS: [string, string, string][] = [['FWD', 'Napastnicy', C.fwd], ['MID', 'Pomocnicy', C.mid], ['DEF', 'Obrońcy', C.def], ['GK', 'Bramkarze', C.gk],
-  ['tactic', 'Taktyka · jednorazowe', '#3ab0f0'], ['reaction', 'Reakcje', '#2fb8a0'], ['special', 'Specjalne · max 1, jednorazowe', '#ff5c80']];
+const GROUPS: [string, string, string, IconName][] = [['FWD', 'Napastnicy', C.fwd, POS_ICON.FWD], ['MID', 'Pomocnicy', C.mid, POS_ICON.MID], ['DEF', 'Obrońcy', C.def, POS_ICON.DEF],
+  ['GK', 'Bramkarze', C.gk, POS_ICON.GK], ['tactic', 'Taktyka · jednorazowe', '#3ab0f0', 'strategy'], ['reaction', 'Reakcje', '#2fb8a0', 'flash'], ['special', 'Specjalne · max 1, jednorazowe', '#ff5c80', 'star-four-points']];
 export function CardSections<T extends { kind: string; position?: string | null }>({ items, render }: { items: T[]; render: (c: T) => ReactNode }) {
-  return <View style={s.secs}>{GROUPS.map(([k, label, col]) => {
+  return <View style={s.secs}>{GROUPS.map(([k, label, col, icon]) => {
     const list = items.filter((c) => (c.position ?? c.kind) === k), n = Math.min(3, list.length);
     return n ? (
       <View key={k} style={{ width: `${(n * 100) / 3}%`, gap: 6 }}>
-        <View style={s.secH}><View style={[s.secDot, { backgroundColor: col }]} /><Text style={s.eyebrow} numberOfLines={1}>{n < 3 ? label.split(' · ')[0] : label}</Text>
+        <View style={s.secH}><Icon name={icon} size={16} color={col} /><Text style={s.eyebrow} numberOfLines={1}>{n < 3 ? label.split(' · ')[0] : label}</Text>
           {n > 1 && <Text style={[s.eyebrow, { marginLeft: 'auto' }]}>{list.length}</Text>}</View>
         <View style={s.grid}>{list.map((c, i) => <View key={i} style={{ width: `${100 / n}%`, padding: 3 }}>{render(c)}</View>)}</View>
       </View>) : null;
@@ -135,18 +157,20 @@ const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.bg },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: C.line },
   logo: { color: C.fg, fontFamily: F.display, fontSize: 24, letterSpacing: 1 },
-  pill: { color: C.fg, fontSize: 12.5, fontWeight: '600', backgroundColor: C.surface2, borderColor: C.line, borderWidth: 1, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4, overflow: 'hidden' },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: C.surface2, borderColor: C.line, borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
+  pillText: { color: C.accent, fontFamily: F.display, fontSize: 19, lineHeight: 22 },
+  iconRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   avatar: { width: 34, height: 34, borderRadius: 17, borderWidth: 2, borderColor: C.accent, backgroundColor: C.surface2, alignItems: 'center', justifyContent: 'center' },
   content: { padding: 16, gap: 14, paddingBottom: 40, maxWidth: 520, width: '100%', alignSelf: 'center' },
   eyebrow: { color: C.muted, fontSize: 11, letterSpacing: 1.2, textTransform: 'uppercase', fontWeight: '600' },
   h1: { color: C.fg, fontFamily: F.display, fontSize: 34, lineHeight: 36, textTransform: 'uppercase', letterSpacing: 1 },
   p: { color: C.fg, fontSize: 14, lineHeight: 20 },
   box: { backgroundColor: C.surface, borderColor: C.line, borderWidth: 1, borderRadius: 14, padding: 14, gap: 10 },
-  btn: { backgroundColor: C.accent, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 14, alignItems: 'center' },
+  btn: { backgroundColor: C.accent, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 },
   btnGhost: { backgroundColor: 'transparent', borderWidth: 1, borderColor: C.line },
   btnText: { color: C.accentInk, fontWeight: '700', fontSize: 15 },
   score: { color: C.accent, fontFamily: F.display, fontSize: 56, lineHeight: 60, textAlign: 'center' },
-  chip: { borderWidth: 1, borderColor: C.line, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12 },
+  chip: { borderWidth: 1, borderColor: C.line, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 5 },
   chipOn: { backgroundColor: C.accent, borderColor: C.accent },
   chipText: { color: C.fg, fontWeight: '600', fontSize: 13 },
   card: { width: '100%', aspectRatio: 0.72, padding: 7, paddingBottom: 16, overflow: 'hidden', alignItems: 'center',
@@ -160,7 +184,7 @@ const s = StyleSheet.create({
   art: { flex: 1, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' },
   head: { width: '30%', aspectRatio: 1, borderRadius: 999, marginBottom: 2 },
   body: { width: '62%', height: '38%', borderTopLeftRadius: 999, borderTopRightRadius: 999 },
-  sym: { fontFamily: F.display, fontSize: 38, lineHeight: 42, alignSelf: 'center', marginBottom: 'auto', marginTop: 'auto' },
+  sym: { fontFamily: F.display, fontSize: 38, lineHeight: 46, alignSelf: 'center', marginBottom: 'auto', marginTop: 'auto' },
   cardName: { alignSelf: 'stretch', textAlign: 'center', fontFamily: F.display, lineHeight: 19, textTransform: 'uppercase', borderTopWidth: 1.5, paddingTop: 3 },
   stats: { fontSize: 10, fontWeight: '800', letterSpacing: 0.5, marginBottom: 2 },
   cardSub: { fontSize: 9.5, lineHeight: 11.5, fontWeight: '700', textAlign: 'center', marginTop: 1 },
@@ -168,6 +192,5 @@ const s = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   secs: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 14 },
   secH: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 3 },
-  secDot: { width: 10, height: 10, borderRadius: 3 },
   notice: { color: C.muted, fontSize: 12, borderWidth: 1, borderStyle: 'dashed', borderColor: C.line, borderRadius: 10, padding: 10 },
 });

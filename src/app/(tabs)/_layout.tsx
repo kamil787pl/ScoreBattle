@@ -1,20 +1,26 @@
+import type { ColorValue } from 'react-native';
 import { Tabs } from 'expo-router/js-tabs';
+import { Icon, type IconName } from '../../components/ui';
 import { C } from '../../lib/theme';
+
+const tab = (title: string, icon: IconName) => ({
+  title, tabBarIcon: ({ color, focused }: { color: ColorValue; focused: boolean }) => <Icon name={icon} size={24} color={color} style={focused ? { textShadowColor: 'rgba(255,176,0,0.7)', textShadowRadius: 8 } : undefined} />,
+});
 
 export default function TabsLayout() {
   return (
     <Tabs screenOptions={{
       headerShown: false,
-      tabBarStyle: { backgroundColor: C.surface, borderTopColor: C.line },
+      tabBarStyle: { backgroundColor: C.surface, borderTopColor: C.line, height: 62, paddingTop: 6 },
       tabBarActiveTintColor: C.accent, tabBarInactiveTintColor: C.muted,
-      tabBarIconStyle: { display: 'none' }, tabBarLabelStyle: { fontSize: 14, fontWeight: '700' },
+      tabBarLabelStyle: { fontSize: 12, fontWeight: '700' },
       sceneStyle: { backgroundColor: C.bg },
     }}>
-      <Tabs.Screen name="index" options={{ title: 'Start' }} />
-      <Tabs.Screen name="kupon" options={{ title: 'Kupon' }} />
-      <Tabs.Screen name="reka" options={{ title: 'Ręka' }} />
-      <Tabs.Screen name="sklep" options={{ title: 'Sklep' }} />
-      <Tabs.Screen name="liga" options={{ title: 'Liga' }} />
+      <Tabs.Screen name="index" options={tab('Start', 'home-variant')} />
+      <Tabs.Screen name="kupon" options={tab('Kupon', 'ticket-outline')} />
+      <Tabs.Screen name="reka" options={tab('Ręka', 'cards-outline')} />
+      <Tabs.Screen name="sklep" options={tab('Sklep', 'storefront-outline')} />
+      <Tabs.Screen name="liga" options={tab('Liga', 'trophy-outline')} />
     </Tabs>
   );
 }

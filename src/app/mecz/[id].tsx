@@ -43,7 +43,7 @@ export default function Mecz() {
   }, [id]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
-  const back = <Btn ghost title="‹ Wróć" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />;
+  const back = <Btn ghost icon="arrow-left" title="Wróć" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />;
   if (err) return <Screen>{back}<P muted>{err}</P></Screen>;
   if (!d || !view) return <Screen>{back}<P muted>Ładuję…</P></Screen>;
 
@@ -91,7 +91,7 @@ export default function Mecz() {
   return (
     <Screen>
       {back}
-      <Eyebrow>Kolejka {view.round.number}{settled ? ' · rozliczona' : ' · trwa'}</Eyebrow>
+      <Eyebrow icon="calendar-blank-outline">Kolejka {view.round.number}{settled ? ' · rozliczona' : ' · trwa'}</Eyebrow>
       <H1>Ty vs {oppNick}</H1>
       <View style={[st.hero, { borderColor: settled ? rc : C.line }]}>
         <Text style={[st.big, { color: settled ? rc : C.muted }]}>{settled ? `${s.me}:${s.opp}` : 'VS'}</Text>
@@ -99,7 +99,7 @@ export default function Mecz() {
       </View>
 
       {settled && <Box>
-        <Eyebrow>Skąd padły gole</Eyebrow>
+        <Eyebrow icon="soccer">Skąd padły gole</Eyebrow>
         <View style={st.cmp}><Text style={[st.n, { color: C.muted, fontSize: 12 }]}>Ty</Text><View style={{ flex: 1 }} /><Text style={st.l} /><View style={{ flex: 1 }} /><Text style={[st.n, { color: C.muted, fontSize: 12 }]} numberOfLines={1}>{oppNick}</Text></View>
         {rows.map(([l, a, b]) => (
           <View key={l} style={st.cmp}>
@@ -113,13 +113,13 @@ export default function Mecz() {
       </Box>}
 
       {settled && best && <Box>
-        <Eyebrow>Karta meczu</Eyebrow>
+        <Eyebrow icon="star-outline">Karta meczu</Eyebrow>
         <Text style={st.mvp}>{cardName(best[0])}</Text>
         <P>Dała Ci <Text style={{ color: C.accent, fontWeight: '700' }}>{golText(best[1])}</Text> przewagi.</P>
       </Box>}
 
       <Box>
-        <Eyebrow>Twoje typy · {typs.filter((t) => t.hit).length}/{typs.length} trafione</Eyebrow>
+        <Eyebrow icon="ticket-outline">Twoje typy · {typs.filter((t) => t.hit).length}/{typs.length} trafione</Eyebrow>
         <View style={st.tags}>{typs.map((t) => (
           <Text key={t.label} style={[st.tag, t.hit ? st.good : t.hit === false ? st.bad : st.neutral]}>
             {t.hit ? '✓' : t.hit === false ? '✕' : '·'} {t.label}{t.hit ? ` · +${t.goals}` : ''}
@@ -129,7 +129,7 @@ export default function Mecz() {
       </Box>
 
       <Box>
-        <Eyebrow>Twoje karty</Eyebrow>
+        <Eyebrow icon="cards-outline">Twoje karty</Eyebrow>
         {cards.length ? cards.map((c, i) => (
           <View key={i} style={st.row}>
             <View style={{ flex: 1 }}><P style={{ fontWeight: '700' }}>{c.name}</P>{c.where ? <P muted style={{ fontSize: 12 }}>{c.where}</P> : null}</View>
@@ -139,14 +139,14 @@ export default function Mecz() {
       </Box>
 
       {settled && <Box>
-        <Eyebrow>Nagrody</Eyebrow>
+        <Eyebrow icon="circle-multiple">Nagrody</Eyebrow>
         <View style={st.pay}><P>{res === 'w' ? 'Wygrana' : res === 'd' ? 'Remis' : 'Za udział'}</P><P>{base}</P></View>
         <View style={st.pay}><P>Gole · {COINS.perGoal} × {s.me}</P><P>{COINS.perGoal * s.me}</P></View>
         <View style={[st.pay, { borderTopWidth: 1, borderTopColor: C.line, paddingTop: 6 }]}><P style={{ fontWeight: '800', color: C.accent }}>Razem monet</P><P style={{ fontWeight: '800', color: C.accent }}>+{coins}</P></View>
       </Box>}
 
       {settled && log.length > 0 && <Box>
-        <Eyebrow>Przebieg</Eyebrow>
+        <Eyebrow icon="format-list-bulleted">Przebieg</Eyebrow>
         {log.map((e, i) => (
           <View key={i} style={st.row}>
             <View style={{ flex: 1 }}><P style={{ fontWeight: '700' }}>{who(e)}</P><P muted style={{ fontSize: 12 }}>{what(e)}</P></View>
@@ -155,8 +155,8 @@ export default function Mecz() {
       </Box>}
 
       {settled ? <View style={{ flexDirection: 'row', gap: 8 }}>
-        <View style={{ flex: 1 }}><Btn ghost title="Udostępnij wynik" onPress={share} /></View>
-        <View style={{ flex: 1 }}><Btn title="Do sklepu" onPress={() => router.push('/sklep')} /></View>
+        <View style={{ flex: 1 }}><Btn ghost icon="share-variant-outline" title="Udostępnij wynik" onPress={share} /></View>
+        <View style={{ flex: 1 }}><Btn icon="storefront-outline" title="Do sklepu" onPress={() => router.push('/sklep')} /></View>
       </View> : <Notice>Wynik, gole z kart i monety pojawią się, gdy serwer rozliczy kolejkę (ok. 4 h po ostatnim meczu).</Notice>}
     </Screen>
   );

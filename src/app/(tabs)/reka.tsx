@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { C } from '../../lib/theme';
-import { type Badge, Box, Btn, Card, CardSections, Chip, Eyebrow, H1, Notice, P, Screen } from '../../components/ui';
+import { C, F } from '../../lib/theme';
+import { type Badge, Box, Btn, Card, CardSections, Chip, Eyebrow, H1, Icon, Notice, P, POS_ICON, Screen, TACTIC_ICON } from '../../components/ui';
 import { errText, supabase } from '../../lib/supabase';
 import { fmt, type HandCard, useDuel } from '../../lib/useDuel';
 import { HAND_SIZE, MINUTES_PER_WEEKEND, SPY_COST, SWAP_MAX } from '../../../supabase/functions/_shared/rules.ts';
@@ -76,19 +76,20 @@ export default function Reka() {
 
   return (
     <Screen>
-      <Eyebrow>Odkrycie kart {fmt(view.round.reveal_at)}</Eyebrow>
+      <Eyebrow icon="eye-outline">Odkrycie kart {fmt(view.round.reveal_at)}</Eyebrow>
       <H1>Twoja ręka</H1>
       <Box style={playedCards.length ? { borderColor: C.accent } : undefined}>
-        <View style={st.between}><Eyebrow>Zagrane karty</Eyebrow><P><Text style={{ color: C.accent, fontWeight: '800' }}>{MINUTES_PER_WEEKEND - used}'</Text> z {MINUTES_PER_WEEKEND}' zostało</P></View>
+        <View style={st.between}><Eyebrow icon="cards-outline">Zagrane karty</Eyebrow>
+          <View style={st.mins}><Icon name="timer-outline" size={18} color={C.accent} /><Text style={st.minsNum}>{MINUTES_PER_WEEKEND - used}'</Text><P muted>z {MINUTES_PER_WEEKEND}' zostało</P></View></View>
         <View style={st.mbar}><View style={[st.mfill, { width: `${(used / MINUTES_PER_WEEKEND) * 100}%` }]} /></View>
         {playedCards.length ? <View style={st.chips}>{playedCards.map((c) => {
           const m = matches.find((x) => x.id === played[c.id]);
-          return <Chip key={c.id} on label={`${c.name.split(' ').slice(-1)[0]} · ${c.cost}'${m ? ` · ${m.home}` : ''}`} onPress={() => setOpen(c.id)} />;
+          return <Chip key={c.id} on icon={TACTIC_ICON[c.code] ?? POS_ICON[c.position ?? ''] ?? 'account'} label={`${c.name.split(' ').slice(-1)[0]} · ${c.cost}'${m ? ` · ${m.home}` : ''}`} onPress={() => setOpen(c.id)} />;
         })}</View> : null}
         <P muted>{locked ? `Termin minął ${fmt(view.round.picks_deadline)}: karty są zablokowane.`
           : playedCards.length ? `${spy ? `${SPY_COST}' poszło na szpiega. ` : ''}Zapisz zagrania przyciskiem na dole.` : 'Stuknij kartę, żeby zobaczyć szczegóły i ją zagrać. Piłkarz punktuje w meczu swojej drużyny, a typ na jej wygraną daje combo +1. Taktyki są jednorazowe: po kolejce znikają, nowe kupisz w sklepie.'}</P>
       </Box>
-      <View style={st.between}><Eyebrow>W ręce · {view.hand.filter(isPlayer).length} piłkarzy</Eyebrow><Chip label="Talia" onPress={showDeck} /></View>
+      <View style={st.between}><Eyebrow icon="hand-back-right-outline">W ręce · {view.hand.filter(isPlayer).length} piłkarzy</Eyebrow><Chip icon="cards-playing-outline" label="Talia" onPress={showDeck} /></View>
       <CardSections items={view.hand} render={(c) => <Card key={c.id} code={c.code} name={c.name} kind={c.kind} cost={c.cost} price={c.price} rating={c.rating} position={c.position} goals={c.goals} assists={c.assists} clean_sheets={c.clean_sheets}
         effect={c.team_name ?? c.description} badge={badgeOf(c)} on={swapSel ? swapSel.includes(c.id) : c.id in played}
         off={swapSel ? !isPlayer(c) : !(c.id in played) && used + c.cost > MINUTES_PER_WEEKEND} onPress={() => tap(c.id)} />} />
@@ -103,8 +104,8 @@ export default function Reka() {
             <P>{detail.description}{['FWD', 'MID', 'DEF'].includes(detail.position ?? '') ? ' Combo: +1, jeśli trafisz typ "wygra jego drużyna".' : ''}</P>
             {detail.id in played && played[detail.id] != null && <P muted>Zagrana na: {matches.find((m) => m.id === played[detail.id])?.home} – {matches.find((m) => m.id === played[detail.id])?.away}</P>}
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              <View style={{ flex: 1 }}><Btn ghost title="Zamknij" onPress={() => setOpen(null)} /></View>
-              <View style={{ flex: 2 }}><Btn title={locked ? 'Karty zamknięte' : detail.id in played ? 'Cofnij kartę' : `Zagraj za ${detail.cost}'`} disabled={locked} onPress={() => toggle(detail.id)} /></View>
+              <View style={{ flex: 1 }}><Btn ghost icon="close" title="Zamknij" onPress={() => setOpen(null)} /></View>
+              <View style={{ flex: 2 }}><Btn icon={locked ? 'lock-outline' : detail.id in played ? 'undo' : 'play'} title={locked ? 'Karty zamknięte' : detail.id in played ? 'Cofnij kartę' : `Zagraj za ${detail.cost}'`} disabled={locked} onPress={() => toggle(detail.id)} /></View>
             </View>
           </Pressable>}
         </Pressable>
@@ -112,7 +113,7 @@ export default function Reka() {
       <Modal visible={!!deck} transparent animationType="slide" onRequestClose={() => setDeck(null)}>
         <View style={st.scrim}>
           <View style={[st.sheet, { maxHeight: '85%' }]}>
-            <View style={st.between}><P style={{ fontWeight: '700', fontSize: 18 }}>Twoja talia · {deck?.length ?? 0} kart</P><Chip label="Zamknij" onPress={() => setDeck(null)} /></View>
+            <View style={st.between}><P style={{ fontWeight: '700', fontSize: 18 }}>Twoja talia · {deck?.length ?? 0} kart</P><Chip icon="close" label="Zamknij" onPress={() => setDeck(null)} /></View>
             <P muted>Co kolejkę losujesz {HAND_SIZE} piłkarzy. Wyszarzeni są teraz w talii, nie w ręce. Talię ułożysz w zakładce Sklep, taktyki grasz z zapasu.</P>
             <ScrollView>
               <CardSections items={deck ?? []} render={(c) => <Card key={c.id} code={c.code} name={c.name} kind={c.kind} cost={c.cost} price={c.price} rating={c.rating} position={c.position}
@@ -126,14 +127,14 @@ export default function Reka() {
           <P style={{ fontWeight: '700' }}>{card.name}: wybierz mecz</P>
           {options.length === 0 ? <P muted>Najpierw wytypuj mecze.</P> : options.map((m) =>
             <Chip key={m.id} label={`${m.home} – ${m.away}`} onPress={() => { setPlayed({ ...played, [card.id]: m.id }); setChoosing(null); }} />)}
-          <Btn ghost title="Anuluj" onPress={() => setChoosing(null)} />
+          <Btn ghost icon="close" title="Anuluj" onPress={() => setChoosing(null)} />
         </Box>
       )}
       {!locked && !view.swapped && view.hand.filter(isPlayer).length >= HAND_SIZE && (swapSel
-        ? <><Btn title={`Wymień ${swapSel.length} z ${SWAP_MAX}`} disabled={!swapSel.length} onPress={swap} /><Btn ghost title="Anuluj wymianę" onPress={() => setSwapSel(null)} /></>
-        : <Btn ghost title={`Wymień do ${SWAP_MAX} kart (raz na kolejkę)`} onPress={() => setSwapSel([])} />)}
-      {!locked && !swapSel && <Btn title="Zatwierdź karty" onPress={save} />}
-      {view.opp_plays && <Box><Eyebrow>Karty rywala</Eyebrow><P>{view.opp_plays.map((p) => p.name).join(', ') || 'bez kart'}</P></Box>}
+        ? <><Btn icon="swap-horizontal-bold" title={`Wymień ${swapSel.length} z ${SWAP_MAX}`} disabled={!swapSel.length} onPress={swap} /><Btn ghost icon="close" title="Anuluj wymianę" onPress={() => setSwapSel(null)} /></>
+        : <Btn ghost icon="swap-horizontal-bold" title={`Wymień do ${SWAP_MAX} kart (raz na kolejkę)`} onPress={() => setSwapSel([])} />)}
+      {!locked && !swapSel && <Btn icon="check-bold" title="Zatwierdź karty" onPress={save} />}
+      {view.opp_plays && <Box><Eyebrow icon="account-outline">Karty rywala</Eyebrow><P>{view.opp_plays.map((p) => p.name).join(', ') || 'bez kart'}</P></Box>}
       {msg ? <Notice>{msg}</Notice> : null}
     </Screen>
   );
@@ -141,6 +142,8 @@ export default function Reka() {
 
 const st = StyleSheet.create({
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  mins: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  minsNum: { color: C.accent, fontFamily: F.display, fontSize: 24, lineHeight: 26, textShadowColor: 'rgba(255,176,0,0.7)', textShadowRadius: 8 },
   mbar: { height: 8, borderRadius: 4, backgroundColor: C.surface2, overflow: 'hidden' },
   mfill: { height: '100%', backgroundColor: C.accent },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },

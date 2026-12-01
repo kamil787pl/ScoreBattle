@@ -3,6 +3,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { Stack, usePathname, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts, Teko_500Medium, Teko_600SemiBold } from '@expo-google-fonts/teko';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import { C } from '../lib/theme';
@@ -11,7 +12,7 @@ import { C } from '../lib/theme';
 let pending: string | null = null;
 
 export default function Root() {
-  const [fonts] = useFonts({ Teko_500Medium, Teko_600SemiBold });
+  const [fonts] = useFonts({ Teko_500Medium, Teko_600SemiBold, ...MaterialCommunityIcons.font });
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const segments = useSegments();
   const router = useRouter();

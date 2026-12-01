@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
-import { Box, Btn, Card, CardSections, Chip, Eyebrow, H1, Notice, P, Screen, coinsChanged } from '../../components/ui';
+import { Box, Btn, Card, CardSections, Chip, Coin, Eyebrow, H1, Icon, Notice, P, POS_ICON, Screen, Title, coinsChanged } from '../../components/ui';
 import { errText, supabase } from '../../lib/supabase';
 import { C } from '../../lib/theme';
 import { DECK_SIZE, DECK_MIN_GK, TACTIC_PRICE, TIER_PRICE } from '../../../supabase/functions/_shared/rules.ts';
@@ -63,14 +63,14 @@ export default function Sklep() {
 
   return (
     <Screen>
-      <Eyebrow>Masz {coins} monet · zarabiasz je tylko meczami H2H</Eyebrow>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Coin size={14} /><Eyebrow>Masz {coins} monet · zarabiasz je tylko meczami H2H</Eyebrow></View>
       <H1>Sklep kart</H1>
       {items.length === 0 && <P muted>Sklep jest pusty, dopóki serwer nie pobierze piłkarzy z API.</P>}
       {items.length > 0 && <Box style={{ gap: 8 }}>
-        <TextInput style={st.input} value={q} onChangeText={(t) => filter(() => setQ(t))} placeholder="Szukaj: nazwisko albo klub"
-          placeholderTextColor={C.muted} autoCapitalize="none" autoCorrect={false} accessibilityLabel="Szukaj piłkarza" />
+        <View style={st.search}><Icon name="magnify" size={20} color={C.muted} /><TextInput style={st.input} value={q} onChangeText={(t) => filter(() => setQ(t))} placeholder="Szukaj: nazwisko albo klub"
+          placeholderTextColor={C.muted} autoCapitalize="none" autoCorrect={false} accessibilityLabel="Szukaj piłkarza" /></View>
         {!nq && <View style={st.row}>{POSITIONS.map(([k, label]) =>
-          <Chip key={k} label={`${label} ${items.filter((c) => (c.position ?? c.kind) === k).length}`} on={pos === k} onPress={() => filter(() => setPos(k))} />)}</View>}
+          <Chip key={k} icon={POS_ICON[k] ?? 'strategy'} label={`${label} ${items.filter((c) => (c.position ?? c.kind) === k).length}`} on={pos === k} onPress={() => filter(() => setPos(k))} />)}</View>}
         <View style={st.row}>{TIERS.map(([k, label]) =>
           <Chip key={k} label={`${label} · ${TIER_PRICE[k]}`} on={tier === k} onPress={() => filter(() => setTier(tier === k ? null : k))} />)}</View>
       </Box>}
@@ -80,17 +80,17 @@ export default function Sklep() {
         badge={isTactic(c) ? { text: `${copies(c.code) ? `×${copies(c.code)} · ` : ''}${c.price} mon.`, tone: coins < c.price ? 'bad' : 'info' }
           : ownedCodes.has(c.code) ? { text: '✓ masz', tone: 'ok' } : { text: `${c.price} mon.`, tone: coins < c.price ? 'bad' : 'info' }}
         onPress={() => (isTactic(c) || !ownedCodes.has(c.code)) && setSel(c)} />} />
-      {shown.length > limit && <Btn ghost title={`Pokaż więcej (${shown.length - limit})`} onPress={() => setLimit(limit + PAGE)} />}
-      {sel && <Btn title={`Kup ${sel.name} · ${sel.price}`} disabled={coins < sel.price} onPress={buy} />}
+      {shown.length > limit && <Btn ghost icon="chevron-down" title={`Pokaż więcej (${shown.length - limit})`} onPress={() => setLimit(limit + PAGE)} />}
+      {sel && <Btn icon="cart-outline" title={`Kup ${sel.name} · ${sel.price}`} disabled={coins < sel.price} onPress={buy} />}
 
       <Box>
-        <P style={{ fontWeight: '700' }}>Twoja talia: {inDeck.length}/{DECK_SIZE} · bramkarze {gks} (min. {DECK_MIN_GK})</P>
+        <Title icon="cards-playing-outline">Twoja talia: {inDeck.length}/{DECK_SIZE} · bramkarze {gks} (min. {DECK_MIN_GK})</Title>
         <P muted>Co kolejkę losujesz z talii 8 piłkarzy. Dopóki masz mniej niż {DECK_SIZE} piłkarzy, talią są wszyscy. Taktyki są poza talią.</P>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           {players.map((o) => <Chip key={o.id} label={o.cat.name} on={deck.includes(o.id)}
             onPress={() => setDeck(deck.includes(o.id) ? deck.filter((x) => x !== o.id) : deck.length < DECK_SIZE ? [...deck, o.id] : deck)} />)}
         </View>
-        <Btn title="Zapisz talię" disabled={inDeck.length !== DECK_SIZE || gks < DECK_MIN_GK} onPress={saveDeck} />
+        <Btn icon="content-save-outline" title="Zapisz talię" disabled={inDeck.length !== DECK_SIZE || gks < DECK_MIN_GK} onPress={saveDeck} />
       </Box>
       {msg ? <Notice>{msg}</Notice> : null}
       <Notice>Taktyki są jednorazowe: po kolejce znikają. Każda kosztuje {TACTIC_PRICE} monet, możesz mieć ich kilka. Kolor piłkarza zależy od formy w sezonie: brąz 15, srebro 40, złoto 80 monet. Monet nie da się kupić ani wypłacić.</Notice>
@@ -99,6 +99,7 @@ export default function Sklep() {
 }
 
 const st = StyleSheet.create({
-  input: { borderWidth: 1, borderColor: C.line, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, color: C.fg, backgroundColor: C.bg, fontSize: 14 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: C.line, borderRadius: 10, paddingLeft: 10, backgroundColor: C.bg },
+  input: { flex: 1, paddingHorizontal: 4, paddingVertical: 9, color: C.fg, fontSize: 14 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
 });

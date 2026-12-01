@@ -51,14 +51,14 @@ export default function Profil() {
 
   return (
     <Screen>
-      <Btn ghost title="‹ Wróć" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
-      <Eyebrow>Twój profil</Eyebrow>
+      <Btn ghost icon="arrow-left" title="Wróć" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+      <Eyebrow icon="account-outline">Twój profil</Eyebrow>
       <H1>{nick || 'Ty'}</H1>
       <View style={st.tiles}>{tile(rows.length, 'mecze')}{tile(`${W}-${D}-${L}`, 'bilans Z-R-P')}{tile(`${gf}:${ga}`, 'bramki')}{tile(W * 3 + D, 'punkty')}</View>
       {rows.length === 0 && <P muted>Statystyki pojawią się po pierwszej rozliczonej kolejce.</P>}
 
       {rows.length > 0 && <Box>
-        <Eyebrow>Gole w kolejkach · Ty i rywal</Eyebrow>
+        <Eyebrow icon="chart-bar">Gole w kolejkach · Ty i rywal</Eyebrow>
         <View style={st.bars}>{rows.map((r, i) => (
           <View key={r.d.id} style={st.col}>
             <View style={st.pair}>
@@ -70,30 +70,30 @@ export default function Profil() {
       </Box>}
 
       {rows.length > 0 && <Box>
-        <Eyebrow>Skąd Twoje gole</Eyebrow>
+        <Eyebrow icon="soccer">Skąd Twoje gole</Eyebrow>
         {src.map(([l, v, c]) => (
           <View key={l} style={st.line}><View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><View style={[st.sw, { backgroundColor: c }]} /><P>{l}</P></View><P style={{ fontWeight: '700' }}>{v}</P></View>))}
       </Box>}
 
       {best.size > 0 && <Box>
-        <Eyebrow>Najlepsze karty</Eyebrow>
+        <Eyebrow icon="star-outline">Najlepsze karty</Eyebrow>
         {[...best].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([code, v]) => (
           <View key={code} style={st.line}><P style={{ fontWeight: '700' }}>{cards.get(code) ?? code}</P><P>{v} {v === 1 ? 'gol' : v < 5 ? 'gole' : 'goli'} przewagi</P></View>))}
       </Box>}
 
       {h2h.size > 0 && <Box>
-        <Eyebrow>Bilans ze znajomymi · Z-R-P</Eyebrow>
+        <Eyebrow icon="account-group-outline">Bilans ze znajomymi · Z-R-P</Eyebrow>
         {[...h2h].map(([id, [w, d, l]]) => (
           <View key={id} style={st.line}><P>{nicks.get(id) ?? 'gracz'}</P><P style={{ fontWeight: '700' }}>{w}-{d}-{l}</P></View>))}
       </Box>}
 
       <Box>
-        <Eyebrow>Monety</Eyebrow>
+        <Eyebrow icon="circle-multiple">Monety</Eyebrow>
         <View style={st.line}><P>Masz teraz</P><P style={{ fontWeight: '700', color: C.accent }}>{coins}</P></View>
         <View style={st.line}><P>Zarobione w meczach</P><P style={{ fontWeight: '700' }}>{earned}</P></View>
       </Box>
       <Notice>Monet nie da się kupić ani wypłacić.</Notice>
-      <Btn ghost title="Wyloguj" onPress={() => supabase.auth.signOut()} />
+      <Btn ghost icon="logout" title="Wyloguj" onPress={() => supabase.auth.signOut()} />
     </Screen>
   );
 }
