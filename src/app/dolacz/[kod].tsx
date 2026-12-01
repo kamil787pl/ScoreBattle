@@ -21,7 +21,7 @@ export default function Dolacz() {
   };
 
   return (
-    <Screen>
+    <Screen bare>
       <Eyebrow>Zaproszenie do ligi</Eyebrow>
       <H1>{p?.name ?? 'Liga'}</H1>
       {p && (

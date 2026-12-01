@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { Platform, Share, StyleSheet, Text, TextInput, View } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import { type DuelRow, loadDuels, mySide, resultOf } from '../../lib/history';
 import * as Linking from 'expo-linking';
 import { Box, Btn, Chip, Eyebrow, H1, Notice, P, Screen } from '../../components/ui';
 import { errText, supabase } from '../../lib/supabase';
@@ -26,6 +27,7 @@ export default function Liga() {
   const [msg, setMsg] = useState('');
   const [admin, setAdmin] = useState(false);
   const [confirm, setConfirm] = useState(''); // akcja czekająca na drugie stuknięcie
+  const [duels, setDuels] = useState<DuelRow[]>([]);
 
   const load = useCallback(async () => {
     const { data: u } = await supabase.auth.getUser();
@@ -38,6 +40,7 @@ export default function Liga() {
         supabase.from('league_members').select('user_id,sitting_out').eq('league_id', data.id).is('left_at', null),
         supabase.rpc('league_champions', { p_league: data.id }),
       ]);
+      setDuels((await loadDuels()).duels.filter((d) => d.league_id === data.id));
       setRows((t.data ?? []) as Row[]); setMembers((m.data ?? []) as Member[]); setChamps((c.data ?? []) as { cycle: number; nick: string }[]);
     }
   }, []);
@@ -69,6 +72,12 @@ export default function Liga() {
   const isAdmin = league.owner_id === me;
   const nick = (id: string) => rows.find((r) => r.user_id === id)?.nick ?? 'gracz';
   const others = members.filter((m) => m.user_id !== me);
+  // Forma: 5 ostatnich rozliczonych meczów gracza. Pary: najbliższa nierozliczona kolejka.
+  const form = (id: string) => duels.filter((d) => d.settled_at && (d.home_user === id || d.away_user === id)).slice(-5)
+    .map((d) => { const x = mySide(d, id); return resultOf(x.me, x.opp); });
+  const next = duels.filter((d) => !d.settled_at), nextRound = Math.min(...next.map((d) => d.round_id));
+  const pairs = next.filter((d) => d.round_id === nextRound);
+  const myLast = duels.filter((d) => d.settled_at && (d.home_user === me || d.away_user === me)).at(-1);
   const invite = async () => {
     const link = inviteLink(league.invite_code);
     try { await Share.share({ message: `Gramy w ScoreBattle. Dołącz do ligi „${league.name}”: ${link}` }); }
@@ -90,14 +99,28 @@ export default function Liga() {
       )}
 
       <Box>
-        <View style={s.row}>{['Gracz', 'M', 'Z', 'R', 'P', 'Bramki', 'Pkt'].map((h, i) => <Text key={h} style={[s.th, i === 0 && s.name]}>{h}</Text>)}</View>
+        <View style={s.row}>{['Gracz', 'M', 'Z', 'R', 'P', 'Bramki', 'Pkt', 'Forma'].map((h, i) => <Text key={h} style={[s.th, i === 0 && s.name, i === 7 && s.form]}>{h}</Text>)}</View>
         {rows.map((r) => (
           <View key={r.user_id} style={[s.row, r.user_id === me && { backgroundColor: 'rgba(255,176,0,0.12)' }]}>
             {[r.nick + (r.user_id === league.owner_id ? ' (admin)' : ''), r.played, r.won, r.drawn, r.lost, `${r.gf}:${r.ga}`, r.pts]
               .map((v, i) => <Text key={i} style={[s.td, i === 0 && s.name]}>{v}</Text>)}
+            <View style={[s.form, { flexDirection: 'row', gap: 2, justifyContent: 'center', alignItems: 'center' }]}>
+              {form(r.user_id).map((x, i) => <View key={i} style={[s.dot, { backgroundColor: { w: C.win, d: C.draw, l: C.loss }[x] }]} />)}
+            </View>
           </View>
         ))}
       </Box>
+      {pairs.length > 0 && <Box>
+        <Eyebrow>Pary kolejki</Eyebrow>
+        {pairs.map((d) => (
+          <View key={d.id} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <P style={{ fontWeight: '700', color: d.home_user === me ? C.accent : C.fg }}>{nick(d.home_user)}</P>
+            <P muted>vs</P>
+            <P style={{ fontWeight: '700', color: d.away_user === me ? C.accent : C.fg }}>{nick(d.away_user)}</P>
+          </View>))}
+      </Box>}
+      {myLast && <Btn ghost title={`Twój ostatni mecz: Ty ${mySide(myLast, me).me}:${mySide(myLast, me).opp} ${nick(mySide(myLast, me).oppId)}`}
+        onPress={() => router.push(`/mecz/${myLast.id}`)} />}
       {champs.length > 0 && <Box><Eyebrow>Trofea</Eyebrow>{champs.map((c) => <P key={c.cycle}>Cykl {c.cycle}: {c.nick}</P>)}</Box>}
 
       {!league.started && isAdmin && (
@@ -141,4 +164,6 @@ const s = StyleSheet.create({
   th: { flex: 1, color: C.muted, fontSize: 11, textAlign: 'center', fontWeight: '600' },
   td: { flex: 1, color: C.fg, fontSize: 13, textAlign: 'center' },
   name: { flex: 3, textAlign: 'left' },
+  form: { flex: 2 },
+  dot: { width: 7, height: 7, borderRadius: 2 },
 });

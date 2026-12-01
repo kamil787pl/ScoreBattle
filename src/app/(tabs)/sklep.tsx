@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
-import { Box, Btn, Card, CardSections, Chip, Eyebrow, H1, Notice, P, Screen } from '../../components/ui';
+import { Box, Btn, Card, CardSections, Chip, Eyebrow, H1, Notice, P, Screen, coinsChanged } from '../../components/ui';
 import { errText, supabase } from '../../lib/supabase';
 import { C } from '../../lib/theme';
 import { DECK_SIZE, DECK_MAX_SPECIAL, DECK_MIN_GK, TIER_PRICE } from '../../../supabase/functions/_shared/rules.ts';
@@ -44,7 +44,7 @@ export default function Sklep() {
   const buy = async () => {
     if (!sel) return;
     const { error } = await supabase.rpc('buy_card', { p_code: sel.code });
-    setMsg(error ? errText(error) : `Masz kartę: ${sel.name}`); setSel(null); load();
+    setMsg(error ? errText(error) : `Masz kartę: ${sel.name}`); setSel(null); load(); coinsChanged();
   };
   const saveDeck = async () => {
     const { error } = await supabase.rpc('set_deck', { p_cards: deck });

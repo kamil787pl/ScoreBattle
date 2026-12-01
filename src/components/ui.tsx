@@ -1,14 +1,44 @@
-import { type ReactNode } from 'react';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { supabase } from '../lib/supabase';
 import { Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle, type TextStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, F, glow } from '../lib/theme';
 
-export const Screen = ({ children }: { children: ReactNode }) => (
+/** bare: bez paska z monetami (logowanie, zaproszenie przed logowaniem). */
+export const Screen = ({ children, bare }: { children: ReactNode; bare?: boolean }) => (
   <SafeAreaView style={s.screen} edges={['top']}>
-    <ScrollView contentContainerStyle={s.content}>{children}</ScrollView>
+    <ScrollView contentContainerStyle={s.content}>{bare ? null : <TopBar />}{children}</ScrollView>
   </SafeAreaView>
 );
+
+const coinListeners = new Set<() => void>();
+/** Wołaj po zmianie monet (np. zakup), żeby pasek u góry się odświeżył. */
+export const coinsChanged = () => coinListeners.forEach((f) => f());
+
+/** Pasek u góry: logo, monety i wejście do profilu. */
+function TopBar() {
+  const [coins, setCoins] = useState<number | null>(null);
+  const load = useCallback(async () => {
+    const { data: u } = await supabase.auth.getUser();
+    const { data } = await supabase.from('profiles').select('coins').eq('id', u.user?.id ?? '').maybeSingle();
+    setCoins(data?.coins ?? null);
+  }, []);
+  useFocusEffect(useCallback(() => { load(); }, [load]));
+  useEffect(() => { coinListeners.add(load); return () => { coinListeners.delete(load); }; }, [load]);
+  return (
+    <View style={s.top}>
+      <Text style={s.logo}>SCORE<Text style={[{ color: C.accent }, glow]}>BATTLE</Text></Text>
+      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+        {coins != null && <Text style={s.pill} accessibilityLabel={`${coins} monet`}>● {coins} mon.</Text>}
+        <Pressable accessibilityRole="button" accessibilityLabel="Twój profil" onPress={() => router.push('/profil')} style={s.avatar}>
+          <Text style={{ color: C.fg, fontFamily: F.display, fontSize: 16 }}>TY</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
 
 export const Eyebrow = ({ children }: { children: ReactNode }) => <Text style={s.eyebrow}>{children}</Text>;
 export const H1 = ({ children }: { children: ReactNode }) => <Text style={s.h1}>{children}</Text>;
@@ -103,6 +133,10 @@ export const Notice = ({ children }: { children: ReactNode }) => <Text style={s.
 
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.bg },
+  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: C.line },
+  logo: { color: C.fg, fontFamily: F.display, fontSize: 24, letterSpacing: 1 },
+  pill: { color: C.fg, fontSize: 12.5, fontWeight: '600', backgroundColor: C.surface2, borderColor: C.line, borderWidth: 1, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4, overflow: 'hidden' },
+  avatar: { width: 34, height: 34, borderRadius: 17, borderWidth: 2, borderColor: C.accent, backgroundColor: C.surface2, alignItems: 'center', justifyContent: 'center' },
   content: { padding: 16, gap: 14, paddingBottom: 40, maxWidth: 520, width: '100%', alignSelf: 'center' },
   eyebrow: { color: C.muted, fontSize: 11, letterSpacing: 1.2, textTransform: 'uppercase', fontWeight: '600' },
   h1: { color: C.fg, fontFamily: F.display, fontSize: 34, lineHeight: 36, textTransform: 'uppercase', letterSpacing: 1 },

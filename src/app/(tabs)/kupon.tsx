@@ -1,12 +1,21 @@
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Text, View } from 'react-native';
+import { router } from 'expo-router';
 import { Box, Btn, Chip, Eyebrow, H1, Notice, P, Screen } from '../../components/ui';
 import { errText, supabase } from '../../lib/supabase';
 import { fmt, useDuel } from '../../lib/useDuel';
-import { BANS_PER_PLAYER, PICKS_PER_PLAYER, RISKY_ODDS, goalValue, maxGoals } from '../../../supabase/functions/_shared/rules.ts';
+import { BANS_PER_PLAYER, PICKS_PER_PLAYER, RISKY_ODDS, goalValue, maxGoals, outcomeOf } from '../../../supabase/functions/_shared/rules.ts';
 import { C } from '../../lib/theme';
 
 const LBL = ['1', 'X', '2'];
+const DONE = ['FT', 'AET', 'PEN'];
+
+/** Etykiety "Twoja karta: Haaland" przy meczu drużyny piłkarza z ręki. */
+function MyCards({ names }: { names: string[] }) {
+  return names.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+    {names.map((n) => <Text key={n} style={{ fontSize: 11.5, fontWeight: '700', color: C.accentInk, backgroundColor: C.accent, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, overflow: 'hidden' }}>Twoja karta: {n}</Text>)}
+  </View> : null;
+}
 
 export default function Kupon() {
   const { view, matches, oppNick, reload } = useDuel();
@@ -24,6 +33,8 @@ export default function Kupon() {
   const r = view.round, now = Date.now();
   const odds = (m: (typeof matches)[number]) => [m.odds_home, m.odds_draw, m.odds_away].map((o) => Number(o) || 0);
   const bannedForMe = view.banned_for_me ?? [];
+  const cardsIn = (m: (typeof matches)[number]) => view.hand.filter((c) => c.team_id != null && (c.team_id === m.home_team_id || c.team_id === m.away_team_id))
+    .map((c) => c.name.split(' ').slice(-1)[0]);
 
   if (now < Date.parse(r.bans_deadline)) {
     const toggle = (id: number) => setBans((b) => (b.includes(id) ? b.filter((x) => x !== id) : b.length < BANS_PER_PLAYER ? [...b, id] : b));
@@ -46,6 +57,7 @@ export default function Kupon() {
               <P muted>{fmt(m.kickoff)} · {odds(m).map((o, i) => `${LBL[i]} ${o.toFixed(2)}`).join(' · ')}</P>
               <Chip label={bans.includes(m.id) ? 'SKREŚLONY' : 'skreśl'} on={bans.includes(m.id)} onPress={() => toggle(m.id)} />
             </View>
+            <MyCards names={cardsIn(m)} />
           </Box>
         ))}
         <Btn title={`Zatwierdź ${bans.length}/${BANS_PER_PLAYER}`} disabled={bans.length !== BANS_PER_PLAYER} onPress={save} />
@@ -72,17 +84,29 @@ export default function Kupon() {
     <Screen>
       <Eyebrow>Kolejka {r.number} · krok 2 · do {fmt(r.picks_deadline)}</Eyebrow>
       <H1>Typy = gole</H1>
-      <P muted>Wybierz 5 z 8 meczów. Trafiony typ to gol w Twoim meczu z {oppNick}. Ryzykowny typ (kurs {RISKY_ODDS.toFixed(2)} lub wyższy) daje 2 gole.</P>
+      <P muted>Wybierz 5 z 8 meczów. Trafiony typ to gol w Twoim meczu z {oppNick}. Ryzykowny typ (kurs {RISKY_ODDS.toFixed(2)} lub wyższy) daje 2 gole. Złote etykiety pokazują, gdzie grają Twoje karty piłkarzy.</P>
+      {bannedForMe.length > 0 && <Box style={{ borderColor: C.loss }}>
+        <Eyebrow>Skreślone przez rywala ({oppNick})</Eyebrow>
+        {matches.filter((m) => bannedForMe.includes(m.id)).map((m) => <P key={m.id} style={{ fontWeight: '700' }}>{m.home} – {m.away}</P>)}
+        <P muted>Twoje karty piłkarzy z tych meczów nic nie dadzą. Ty skreśliłeś: {matches.filter((m) => view.my_bans.includes(m.id)).map((m) => `${m.home} – ${m.away}`).join(', ') || 'nic'}.</P>
+      </Box>}
+      {locked && <Btn title="Podsumowanie meczu" onPress={() => router.push(`/mecz/${view.duel.id}`)} />}
       {matches.map((m) => {
         const x = bannedForMe.includes(m.id);
+        const mine = picks[m.id], done = DONE.includes(m.status) && m.home_goals != null;
+        const hit = mine !== undefined && done ? outcomeOf({ id: m.id, homeTeamId: 0, awayTeamId: 0, homeGoals: m.home_goals!, awayGoals: m.away_goals!, goals: [], bookedPlayerIds: [] }) === mine : null;
         return (
           <Box key={m.id} style={x ? { opacity: 0.5, borderColor: C.loss } : undefined}>
             <P style={{ fontWeight: '700', textDecorationLine: x ? 'line-through' : 'none' }}>{m.home} – {m.away}</P>
-            <P muted>{x ? 'skreślony przez rywala' : fmt(m.kickoff)}</P>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <P muted>{x ? 'skreślony przez rywala' : done ? `wynik ${m.home_goals}:${m.away_goals}` : fmt(m.kickoff)}</P>
+              {hit != null && <Text style={{ fontWeight: '800', fontSize: 12, color: hit ? C.win : C.loss }}>{hit ? 'TRAFIONY' : 'PUDŁO'}</Text>}
+            </View>
             {!x && <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
               {odds(m).map((o, i) => <Chip key={i} label={`${LBL[i]} · ${o.toFixed(2)} · ${goalValue(o)} gol${goalValue(o) > 1 ? 'e' : ''}`}
                 on={picks[m.id] === i} onPress={() => !locked && pick(m.id, i as 0 | 1 | 2)} />)}
             </View>}
+            {!x && <MyCards names={cardsIn(m)} />}
           </Box>
         );
       })}
