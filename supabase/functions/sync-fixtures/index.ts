@@ -1,9 +1,10 @@
 // Dane Premier League z football-data.org (darmowy plan, 10 zapytań na minutę) i kursy z The Odds API (500 kredytów na miesiąc).
 // Akcje (body JSON):
+//   {"action":"auto"}              bieżąca i następna kolejka wg football-data (harmonogram raz dziennie, 1 kredyt kursów)
 //   {"action":"round","round":13}  terminarz kolejki, kursy 1X2 (1 kredyt) i tabela strzelców "przed kolejką"
 //   {"action":"players"}           karty piłkarzy ze składów wszystkich drużyn, cena z formy (2 zapytania)
 //   {"action":"live"} (domyślnie)   wyniki rozpoczętych meczów, a po kolejce gole piłkarzy z różnicy tabeli strzelców
-// Sekrety: FOOTBALL_DATA_KEY, ODDS_API_KEY, CRON_SECRET (supabase secrets set ...).
+// Sekrety Edge Functions: FOOTBALL_DATA_KEY, ODDS_API_KEY. Dostęp: nagłówek x-cron-secret (Vault, patrz server.ts).
 import { admin, guard, json } from '../_shared/server.ts';
 import { cardCost, TIER_PRICE } from '../_shared/rules.ts';
 import { assignTiers, mapPosition, mapStatus, oddsFor, roundGoals, type Tally } from '../_shared/sources.ts';
@@ -38,7 +39,23 @@ function warsaw(day: Date, addDays: number, hour: number) {
   return new Date(d.getTime() - Number(off.replace('GMT', '') || 0) * 3600_000);
 }
 
-async function syncRound(number: number) {
+// Jedno zapytanie = kursy wszystkich nadchodzących meczów PL (1 kredyt). Kursy służą tylko do oznaczenia ryzykownych typów.
+async function fetchOdds() {
+  const r = await fetch(`https://api.the-odds-api.com/v4/sports/soccer_epl/odds?regions=uk&markets=h2h&oddsFormat=decimal&apiKey=${Deno.env.get('ODDS_API_KEY')}`);
+  return { events: r.ok ? await r.json() : [], status: r.status, left: r.headers.get('x-requests-remaining') };
+}
+
+/** Bieżąca kolejka z football-data i następna: jedno pobranie kursów na obie. */
+async function syncAuto() {
+  const cur: number = (await fd('/competitions/PL')).currentSeason?.currentMatchday;
+  if (!cur) return { error: 'no currentMatchday' };
+  const odds = await fetchOdds();
+  const rounds = [];
+  for (const n of [cur, cur + 1]) if (n <= 38) rounds.push(await syncRound(n, odds));
+  return { current: cur, oddsLeft: odds.left, rounds };
+}
+
+async function syncRound(number: number, odds?: Awaited<ReturnType<typeof fetchOdds>>) {
   const db = admin();
   const fx: any[] = (await fd(`/competitions/PL/matches?season=${SEASON}&matchday=${number}`)).matches ?? [];
   if (!fx.length) return { round: number, matches: 0 };
@@ -49,14 +66,12 @@ async function syncRound(number: number) {
     season: SEASON, number,
     bans_deadline: warsaw(wed, 0, 20).toISOString(),
     bans_reveal: warsaw(wed, 1, 8).toISOString(),
-    picks_deadline: warsaw(wed, 2, 20).toISOString(),
+    picks_deadline: new Date(Math.min(warsaw(wed, 2, 20).getTime(), first.getTime())).toISOString(), // mecz w piątek przed 20:00
     reveal_at: first.toISOString(),
   }, { onConflict: 'season,number' }).select().single();
   if (error) throw error;
 
-  // Jedno zapytanie = kursy wszystkich nadchodzących meczów PL. Kursy służą tylko do oznaczenia ryzykownych typów.
-  const or = await fetch(`https://api.the-odds-api.com/v4/sports/soccer_epl/odds?regions=uk&markets=h2h&oddsFormat=decimal&apiKey=${Deno.env.get('ODDS_API_KEY')}`);
-  const events = or.ok ? await or.json() : [];
+  const or = odds ?? await fetchOdds(), events = or.events;
   let withOdds = 0;
   for (const f of fx) {
     const odds = oddsFor(events, f.homeTeam.name, f.awayTeam.name, f.utcDate);
@@ -65,6 +80,7 @@ async function syncRound(number: number) {
       id: f.id, round_id: round.id, kickoff: f.utcDate,
       home: f.homeTeam.shortName ?? f.homeTeam.name, away: f.awayTeam.shortName ?? f.awayTeam.name,
       home_team_id: f.homeTeam.id, away_team_id: f.awayTeam.id, status: mapStatus(f.status),
+      home_goals: f.score.fullTime.home, away_goals: f.score.fullTime.away, // bez wyniku "live" pominąłby mecz już FT
       ...(odds ?? {}), // brak dopasowania nie kasuje kursów z poprzedniego pobrania
     });
     if (e) throw e;
@@ -145,10 +161,10 @@ async function syncPlayers() {
 }
 
 Deno.serve(async (req) => {
-  const denied = guard(req); if (denied) return denied;
+  const denied = await guard(req); if (denied) return denied;
   const body = await req.json().catch(() => ({}));
   try {
-    return json(body.action === 'round' ? await syncRound(Number(body.round)) : body.action === 'players' ? await syncPlayers() : await syncLive());
+    return json(body.action === 'auto' ? await syncAuto() : body.action === 'round' ? await syncRound(Number(body.round)) : body.action === 'players' ? await syncPlayers() : await syncLive());
   } catch (e) {
     return json({ error: String(e) }, 500);
   }

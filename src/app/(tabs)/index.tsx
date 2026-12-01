@@ -5,7 +5,7 @@ import { fmt, useDuel } from '../../lib/useDuel';
 import { supabase } from '../../lib/supabase';
 
 export default function Start() {
-  const { view, oppNick, loading } = useDuel();
+  const { view, matches, roundNo, oppNick, loading } = useDuel();
   const now = Date.now();
   const r = view?.round;
   const step = !r ? '' : now < Date.parse(r.bans_deadline) ? 'bans' : now < Date.parse(r.bans_reveal) ? 'wait' : now < Date.parse(r.picks_deadline) ? 'picks' : 'locked';
@@ -13,13 +13,23 @@ export default function Start() {
 
   return (
     <Screen>
-      <Eyebrow>{r ? `Kolejka ${r.number}` : 'ScoreBattle'}</Eyebrow>
+      <Eyebrow>{roundNo ? `Kolejka ${roundNo}` : 'ScoreBattle'}</Eyebrow>
       <H1>Twój weekend</H1>
       {loading ? <P muted>Ładuję…</P> : !view ? (
+        <>
         <Box>
-          <P>Nie masz meczu w tej kolejce. Załóż ligę albo dołącz kodem od znajomego w zakładce Liga.</P>
+          <P>Nie masz meczu w tej kolejce. Pojedynki są w kolejkach weekendowych ligi, która wystartowała. Załóż ligę albo dołącz kodem od znajomego.</P>
           <Btn title="Przejdź do ligi" onPress={() => router.push('/liga')} />
         </Box>
+        {matches.length ? (
+          <Box>
+            <Eyebrow>Mecze Premier League · kolejka {roundNo}</Eyebrow>
+            {matches.map((m) => (
+              <P key={m.id}>{m.home} {m.home_goals ?? ''}{m.home_goals != null ? ':' : '–'}{m.away_goals ?? ''} {m.away} <P muted>· {fmt(m.kickoff)}</P></P>
+            ))}
+          </Box>
+        ) : null}
+        </>
       ) : (
         <>
           <Box>

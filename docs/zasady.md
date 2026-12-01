@@ -17,6 +17,8 @@ Liga znajomych (do 10 osób) gra cyklami: w cyklu każdy z każdym raz, a zwyci�
 | pierwszy gwizdek soboty | Odkrycie kart obu graczy. Mecz H2H "trwa" przez cały weekend. |
 | po ostatnim meczu | Serwer rozlicza wynik i monety. |
 
+Gramy tylko kolejki weekendowe (pierwszy mecz od piątku do niedzieli). Kolejka Premier League w środku tygodnia nie ma pojedynków, bo jej terminy nachodzą na weekend. Jeśli mecz w piątek zaczyna się przed 20:00, typy zamykają się z jego pierwszym gwizdkiem.
+
 ## Gole
 
 - Trafiony typ = 1 gol. Trafiony typ z kursem 3.50 lub wyższym = 2 gole (próg podniesiony z 3.00, żeby remisy nie dawały zawsze 2 goli). Kursy służą tylko do oznaczenia ryzyka.

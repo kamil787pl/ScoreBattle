@@ -43,8 +43,8 @@ npm run typecheck
 2. Wgraj schemat: zawartość `supabase/migrations/` (SQL Editor albo `npx supabase db push`).
 3. Authentication > Sign In / Providers > Email: wyłącz „Confirm email” (logujemy e-mailem i hasłem, bez maili, dopóki nie ma własnego SMTP).
 4. Do `.env` wpisz Project URL i klucz publishable/anon. Klucz `service_role` nigdy nie trafia do aplikacji ani do repozytorium.
-5. Edge Functions: `npx supabase functions deploy sync-fixtures settle-round`, sekrety: `npx supabase secrets set FOOTBALL_DATA_KEY=... ODDS_API_KEY=... CRON_SECRET=...`.
-6. Harmonogram (pg_cron): w poniedziałek `sync-fixtures` z `{"action":"round","round":N}` i `{"action":"players"}`, w weekend co 20 minut `sync-fixtures` (wyniki), po meczach `settle-round`. Każde wywołanie z nagłówkiem `x-cron-secret`.
+5. Edge Functions: `npx supabase functions deploy sync-fixtures settle-round --no-verify-jwt`, sekrety: `npx supabase secrets set FOOTBALL_DATA_KEY=... ODDS_API_KEY=...` (albo w panelu: Edge Functions > Secrets).
+6. Harmonogram: uruchom raz `supabase/cron.sql` w SQL Editor (pg_cron + pg_net, sekret crona powstaje w Vault). Codziennie terminarz i kursy bieżącej i następnej kolejki, co 15 minut wyniki, we wtorek karty piłkarzy, co godzinę rozliczenie.
 
 ## Testy ze znajomymi przez GitHub Pages
 
