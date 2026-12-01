@@ -21,11 +21,12 @@ export interface DuelView {
   opp_plays: { name: string; match_id: number | null }[] | null;
 }
 
-/** Bieżący pojedynek zalogowanego gracza (pierwsza nierozliczona kolejka) + mecze kolejki + nick rywala. */
+/** Bieżący pojedynek zalogowanego gracza (najbliższa nierozliczona kolejka z jego meczem, inaczej najbliższa kolejka) + mecze + nick rywala. */
 export function useDuel() {
   const [view, setView] = useState<DuelView | null>(null);
   const [matches, setMatches] = useState<Match[]>([]);
   const [oppNick, setOppNick] = useState('Rywal');
+  const [roundNo, setRoundNo] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -33,10 +34,13 @@ export function useDuel() {
     setLoading(true); setError('');
     const { data: u } = await supabase.auth.getUser();
     const me = u.user?.id;
-    const { data: round } = await supabase.from('rounds').select('id').is('settled_at', null).order('number').limit(1).maybeSingle();
-    if (!me || !round) { setView(null); setLoading(false); return; }
-    const { data: duel } = await supabase.from('duels').select('id').eq('round_id', round.id)
-      .or(`home_user.eq.${me},away_user.eq.${me}`).limit(1).maybeSingle();
+    const { data: rounds } = await supabase.from('rounds').select('id, number').is('settled_at', null).order('number');
+    if (!me || !rounds?.length) { setView(null); setLoading(false); return; }
+    // Kolejka w środku tygodnia nie ma pojedynków, więc nie zasłania weekendowej.
+    const { data: mine } = await supabase.from('duels').select('id, round_id').is('settled_at', null).or(`home_user.eq.${me},away_user.eq.${me}`);
+    const duel = rounds.map((r) => mine?.find((d) => d.round_id === r.id)).find(Boolean);
+    const round = rounds.find((r) => r.id === duel?.round_id) ?? rounds[0];
+    setRoundNo(round.number);
     const { data: ms } = await supabase.from('matches').select('*').eq('round_id', round.id).order('kickoff');
     setMatches(ms ?? []);
     if (!duel) { setView(null); setLoading(false); return; }
@@ -50,7 +54,7 @@ export function useDuel() {
   }, []);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
-  return { view, matches, oppNick, loading, error, reload: load };
+  return { view, matches, roundNo, oppNick, loading, error, reload: load };
 }
 
 export const fmt = (iso: string) =>

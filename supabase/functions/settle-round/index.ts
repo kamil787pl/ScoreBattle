@@ -6,7 +6,7 @@ import { coinsFor, settleDuel, type MatchFacts, type PlayedCard, type Side, type
 const DONE = ['FT', 'AET', 'PEN', 'PST', 'CANC', 'ABD'];
 
 Deno.serve(async (req) => {
-  const denied = guard(req); if (denied) return denied;
+  const denied = await guard(req); if (denied) return denied;
   const db = admin();
   const { data: rounds } = await db.from('rounds').select('id').is('settled_at', null).not('scorers_at', 'is', null).lt('reveal_at', new Date().toISOString()); // scorers_at: gole piłkarzy już policzone (sync-fixtures live)
   const out: unknown[] = [];

@@ -23,7 +23,7 @@ test('migracje, uprawnienia i przebieg kolejki', async () => {
   await db.exec(`grant usage on schema public to authenticated;
     insert into auth.users values ('${A}', 'ala@x.pl'), ('${B}', 'bartek@x.pl');
     insert into public.rounds(season, number, bans_deadline, bans_reveal, picks_deadline, reveal_at)
-      values (2026, 13, now() + interval '1 day', now() + interval '2 days', now() + interval '3 days', now() + interval '4 days');
+      values (2026, 13, now() + interval '1 day', now() + interval '2 days', now() + interval '3 days', date_trunc('week', now()) + interval '19 days 12 hours'); -- sobota: kolejka weekendowa
     insert into public.matches(id, round_id, kickoff, home, away, home_team_id, away_team_id, odds_home, odds_draw, odds_away)
       select g, 1, now() + interval '5 days', 'H' || g, 'A' || g, g * 10, g * 10 + 1, 1.5, 3.4, 5.0 from generate_series(1, 10) g;`);
 
@@ -119,14 +119,17 @@ test('liga: zaproszenie, cykle, admin', async () => {
   await as(E, `select public.create_league('Inna', 2026)`);
   await assert.rejects(as(E, `select public.join_league($1)`, [L.invite_code]), /one_league/);
 
-  // Nowy cykl dopiero po rozliczeniu poprzedniego; nowi gracze wchodzą od niego
+  // Nowy cykl dopiero po rozliczeniu poprzedniego; nowi gracze wchodzą od niego.
+  // Kolejka 14 jest w środku tygodnia (pierwszy mecz we wtorek): bez pojedynków.
   await db.exec(`insert into public.rounds(season, number, bans_deadline, bans_reveal, picks_deadline, reveal_at)
-    select 2026, n, now() + n * interval '7 days', now() + n * interval '7 days' + interval '1 hour', now() + n * interval '7 days' + interval '2 hours', now() + n * interval '7 days' + interval '3 hours' from generate_series(14, 16) n`);
+    select 2026, n, w + interval '2 days', w + interval '3 days', w + interval '4 days', w + interval '5 days 12 hours'
+    from generate_series(14, 17) n, lateral (select date_trunc('week', now()) + n * interval '7 days' - case when n = 14 then interval '4 days' else interval '0' end w) x`);
   assert.equal((await db.query('select public.schedule_all() n')).rows[0].n, 0);
   await db.exec(`update public.duels set home_score = 3, away_score = 1, settled_at = now() where cycle = 1`);
   await db.query(`select public.after_round(1)`);
   const c2 = (await db.query(`select round_id, home_user, away_user from public.duels where league_id = '${L.id}' and cycle = 2`)).rows;
   assert.equal(c2.length, 6); // 4 graczy: 3 kolejki po 2 pojedynki
+  assert.equal((await db.query(`select count(*)::int n from public.duels d join public.rounds r on r.id = d.round_id where r.number = 14`)).rows[0].n, 0);
   const pairs = new Set(c2.map((d) => [d.home_user, d.away_user].sort().join()));
   assert.equal(pairs.size, 6); // każdy z każdym raz
   assert.ok(c2.some((d) => [d.home_user, d.away_user].includes(C)));
@@ -153,4 +156,16 @@ test('liga: zaproszenie, cykle, admin', async () => {
   await as(A, `select public.join_league($1)`, [code2]); // powrót tym samym kontem
   await as(C, `select public.delete_league($1)`, [L.id]);
   assert.equal((await db.query(`select count(*)::int n from public.duels where league_id = '${L.id}'`)).rows[0].n, 0);
+});
+
+test('harmonogram: sekret crona tylko z Vault i tylko dla serwera', async () => {
+  await db.exec(`create schema vault; create table vault.decrypted_secrets(name text, decrypted_secret text);
+    insert into vault.decrypted_secrets values ('cron_secret', 's3cret');`);
+  await assert.rejects(as(A, `select public.cron_ok('s3cret')`), /permission/);
+  await db.exec('set role service_role');
+  try {
+    assert.equal((await db.query(`select public.cron_ok('s3cret') ok`)).rows[0].ok, true);
+    assert.equal((await db.query(`select public.cron_ok('zle') ok`)).rows[0].ok, false);
+    assert.equal((await db.query(`select public.cron_ok(null) ok`)).rows[0].ok, false);
+  } finally { await db.exec('reset role'); }
 });
