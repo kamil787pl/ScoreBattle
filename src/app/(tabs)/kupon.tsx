@@ -44,7 +44,7 @@ export default function Kupon() {
       <Screen>
         <Eyebrow>Kolejka {r.number} · krok 1 · do {fmt(r.bans_deadline)}</Eyebrow>
         <H1>Skreśl rywalowi 2 mecze</H1>
-        <P muted>{oppNick} nie będzie mógł ich typować. Skreślasz w ciemno, a on w tym samym czasie skreśla Tobie. Karty piłkarzy działają tylko w meczach, które się typuje.</P>
+        <P muted>{oppNick} nie będzie mógł ich typować. Skreślasz w ciemno, a on w tym samym czasie skreśla Tobie. Jego karty piłkarzy z tych meczów też nie zagrają.</P>
         <Box>
           <Eyebrow>Talia rywala</Eyebrow>
           {view.spy_seen ? <P>Szpieg widział: {view.spy_seen.join(', ') || 'nic'}.</P>
@@ -66,7 +66,7 @@ export default function Kupon() {
     );
   }
 
-  if (now < Date.parse(r.bans_reveal)) return <Screen><H1>Kupon</H1><P muted>Skreślenia odkryjemy {fmt(r.bans_reveal)}. Potem typujesz 5 z 8 meczów.</P></Screen>;
+  if (now < Date.parse(r.bans_reveal)) return <Screen><H1>Kupon</H1><P muted>Skreślenia odkryjemy {fmt(r.bans_reveal)}. Potem typujesz {PICKS_PER_PLAYER} z 8 meczów.</P></Screen>;
 
   const locked = now >= Date.parse(r.picks_deadline);
   const chosen = Object.entries(picks).map(([id, o]) => ({ matchId: +id, outcome: o, odds: odds(matches.find((m) => m.id === +id)!)[o] }));
@@ -84,7 +84,7 @@ export default function Kupon() {
     <Screen>
       <Eyebrow>Kolejka {r.number} · krok 2 · do {fmt(r.picks_deadline)}</Eyebrow>
       <H1>Typy = gole</H1>
-      <P muted>Wybierz 5 z 8 meczów. Trafiony typ to gol w Twoim meczu z {oppNick}. Ryzykowny typ (kurs {RISKY_ODDS.toFixed(2)} lub wyższy) daje 2 gole. Złote etykiety pokazują, gdzie grają Twoje karty piłkarzy.</P>
+      <P muted>Wybierz {PICKS_PER_PLAYER} z 8 meczów. Trafiony typ to gol w Twoim meczu z {oppNick}. Ryzykowny typ (kurs {RISKY_ODDS.toFixed(2)} lub wyższy) daje 2 gole. Złote etykiety pokazują, gdzie grają Twoje karty piłkarzy: typ na wygraną ich drużyny daje combo +1.</P>
       {bannedForMe.length > 0 && <Box style={{ borderColor: C.loss }}>
         <Eyebrow>Skreślone przez rywala ({oppNick})</Eyebrow>
         {matches.filter((m) => bannedForMe.includes(m.id)).map((m) => <P key={m.id} style={{ fontWeight: '700' }}>{m.home} – {m.away}</P>)}

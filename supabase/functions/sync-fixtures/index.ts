@@ -138,8 +138,8 @@ async function syncLive() {
 }
 
 const DESC: Record<string, string> = {
-  FWD: 'Strzeli w typowanym meczu? +2 gole.', MID: 'W typowanym meczu: +1 za gola, +1 za asystę.',
-  DEF: 'W typowanym meczu: +1 za czyste konto, +1 za gola.', GK: 'Czyste konto jego drużyny kasuje gola rywala.',
+  FWD: 'Strzeli w meczu swojej drużyny? +2 gole.', MID: 'W meczu swojej drużyny: +1 za gola, +1 za asystę.',
+  DEF: 'W meczu swojej drużyny: +1 za czyste konto, +1 za gola.', GK: 'Czyste konto jego drużyny kasuje gola rywala.',
 };
 
 /** Karty wszystkich piłkarzy ze składów (także bramkarze). Kolor z formy w sezonie, z koloru cena i koszt w minutach. */

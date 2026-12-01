@@ -2,7 +2,7 @@
 // Wynik liczy wyłącznie serwer; aplikacja używa tych funkcji tylko do podpowiedzi typu "możesz strzelić do X goli".
 
 export const BANS_PER_PLAYER = 2;
-export const PICKS_PER_PLAYER = 5;
+export const PICKS_PER_PLAYER = 3; // 1.12: mniej typów, więcej kart
 export const MATCHES_PER_ROUND = 10;
 export const DECK_SIZE = 15;
 export const DECK_MAX_SPECIAL = 2;
@@ -14,7 +14,7 @@ export const SPY_COST = 15;
 export const SPY_REVEALS = 2;
 export const RISKY_ODDS = 3.5; // remisy (~3.30) nie dają już zawsze 2 goli
 export const MAX_SPECIAL_PER_WEEKEND = 1;
-export const COINS = { win: 40, draw: 20, loss: 10, perGoal: 5 } as const;
+export const COINS = { win: 30, draw: 20, loss: 15, perGoal: 5 } as const; // spłaszczone, żeby lepsza talia nie odjeżdżała
 
 export type Outcome = 0 | 1 | 2; // 0 = gospodarz, 1 = remis, 2 = gość
 
@@ -71,9 +71,9 @@ export function coinsFor(my: number, opp: number) {
 
 export const maxGoals = (picks: Pick[]) => picks.reduce((s, p) => s + goalValue(p.odds), 0);
 
-/** Punkty karty piłkarza w typowanym meczu: NAP +2 za gola, POM +1 gol +1 asysta, OBR +1 czyste konto +1 gol.
+/** Punkty karty piłkarza w meczu jego drużyny (typ niepotrzebny): NAP +2 za gola, POM +1 gol +1 asysta, OBR +1 czyste konto +1 gol.
  *  Combo: +1, gdy karta coś dała i trafiłeś typ "wygra jego drużyna". */
-export function playerPoints(c: PlayedCard, m: MatchFacts, pick: Pick): number {
+export function playerPoints(c: PlayedCard, m: MatchFacts, pick?: Pick): number {
   const home = c.teamId === m.homeTeamId;
   const scored = m.goals.some((g) => g.playerId === c.playerId && !g.ownGoal);
   const assisted = m.goals.some((g) => g.assistId === c.playerId);
@@ -83,7 +83,7 @@ export function playerPoints(c: PlayedCard, m: MatchFacts, pick: Pick): number {
   if (c.position === 'MID') n += (scored ? 1 : 0) + (assisted ? 1 : 0);
   if (c.position === 'DEF') n += (scored ? 1 : 0) + (cleanSheet ? 1 : 0);
   const teamWin: Outcome = home ? 0 : 2;
-  if (n > 0 && pick.outcome === teamWin && outcomeOf(m) === teamWin) n++;
+  if (n > 0 && pick?.outcome === teamWin && outcomeOf(m) === teamWin) n++;
   return n;
 }
 
@@ -93,7 +93,6 @@ interface Unit { src: Src; playerId?: number; matchId: number }
 /** Gole jednej strony przed odjęciami rywala. Zwraca listę jednostek-goli w kolejności meczów. */
 function rawGoals(me: Side, opp: Side, facts: Map<number, MatchFacts>, side: 'a' | 'b', log: LogEntry[]): Unit[] {
   const units: Unit[] = [];
-  const typed = new Set(me.picks.map((p) => p.matchId));
   const pewniak = me.cards.find((c) => c.code === 'pewniak')?.matchId;
   const add = (n: number, u: Unit, text: string, code?: string, src: LogEntry['src'] = u.src === 'typ' ? 'typ' : 'card') => {
     for (let i = 0; i < n; i++) units.push(u);
@@ -112,10 +111,10 @@ function rawGoals(me: Side, opp: Side, facts: Map<number, MatchFacts>, side: 'a'
   }
 
   for (const c of me.cards) {
-    if (c.kind === 'player' && c.matchId && typed.has(c.matchId)) {
+    if (c.kind === 'player' && c.matchId) {
       const m = facts.get(c.matchId);
       if (m) {
-        const n = playerPoints(c, m, me.picks.find((p) => p.matchId === c.matchId)!);
+        const n = playerPoints(c, m, me.picks.find((p) => p.matchId === c.matchId));
         if (n) add(n, { src: 'scorer', playerId: c.playerId, matchId: c.matchId }, 'karta piłkarza', c.code);
       }
     }
@@ -129,7 +128,7 @@ function rawGoals(me: Side, opp: Side, facts: Map<number, MatchFacts>, side: 'a'
 }
 
 /** Odejmuje od goli `victim` efekty kart obronnych strony `defender`. */
-function applyDefence(victim: Unit[], defender: Side, facts: Map<number, MatchFacts>, defSide: 'a' | 'b', defTyped: Set<number>, log: LogEntry[]) {
+function applyDefence(victim: Unit[], defender: Side, facts: Map<number, MatchFacts>, defSide: 'a' | 'b', log: LogEntry[]) {
   const goals = [...victim];
   const removeFirst = (pred: (u: Unit) => boolean, text: string, code: string) => {
     const i = goals.findIndex(pred);
@@ -143,7 +142,7 @@ function applyDefence(victim: Unit[], defender: Side, facts: Map<number, MatchFa
     if (c.code === 'mur' && c.matchId) removeFirst((u) => u.matchId === c.matchId, 'Mur: pierwszy gol rywala w tym meczu anulowany', 'mur');
   }
   for (const c of defender.cards) {
-    if (c.kind !== 'gk' || !c.matchId || !defTyped.has(c.matchId)) continue;
+    if (c.kind !== 'gk' || !c.matchId) continue;
     const m = facts.get(c.matchId);
     if (!m) continue;
     const conceded = c.teamId === m.homeTeamId ? m.awayGoals : m.homeGoals;
@@ -159,8 +158,8 @@ export function settleDuel(a: Side, b: Side, matches: MatchFacts[]): DuelResult 
   const ra = rawGoals(a, b, facts, 'a', log);
   const rb = rawGoals(b, a, facts, 'b', log);
   return {
-    a: applyDefence(ra, b, facts, 'b', new Set(b.picks.map((p) => p.matchId)), log),
-    b: applyDefence(rb, a, facts, 'a', new Set(a.picks.map((p) => p.matchId)), log),
+    a: applyDefence(ra, b, facts, 'b', log),
+    b: applyDefence(rb, a, facts, 'a', log),
     log,
   };
 }

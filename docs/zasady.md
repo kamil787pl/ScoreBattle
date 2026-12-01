@@ -1,4 +1,4 @@
-# ScoreBattle: aktualne zasady (28.11.2026: odchudzone karty i nowy cennik)
+# ScoreBattle: aktualne zasady (1.12.2026: karty bez typowania, 3 typy, nowe nagrody)
 
 Źródło prawdy: klikalny prototyp (`docs/prototyp.html`, online: https://claude.ai/artifact/1XbddduhpCr5TWTK8LNHeN).
 Starszy design doc (`docs/design-doc-v1.1.md`) opisuje skład i strzelców, które zastąpiły karty. Karty specjalne są na razie wycofane: `docs/karty-specjalne.md`. Prototyp może jeszcze pokazywać starsze karty.
@@ -13,7 +13,7 @@ Liga znajomych (do 10 osób) gra cyklami: w cyklu każdy z każdym raz, a zwyci�
 | --- | --- |
 | do środy 20:00 | Skreślasz rywalowi w ciemno 2 z 10 meczów kolejki. Możesz wysłać szpiega (15 minut z puli kart): podejrzy 2 losowe karty z talii rywala. |
 | czwartek rano | Odkrycie skreśleń. Zostaje Ci 8 meczów. |
-| do piątku 20:00 | Typujesz 5 z 8 meczów (1X2), możesz raz wymienić do 2 kart z ręki i zagrywasz karty. |
+| do piątku 20:00 | Typujesz 3 z 8 meczów (1X2), możesz raz wymienić do 2 kart z ręki i zagrywasz karty. |
 | pierwszy gwizdek soboty | Odkrycie kart obu graczy. Mecz H2H "trwa" przez cały weekend. |
 | po ostatnim meczu | Serwer rozlicza wynik i monety. |
 
@@ -34,17 +34,17 @@ Gramy tylko kolejki weekendowe (pierwszy mecz od piątku do niedzieli). Kolejka 
 
 | Karta | Rodzaj | Koszt | Efekt |
 | --- | --- | --- | --- |
-| Napastnik (np. Haaland) | piłkarz | brąz 10', srebro 20', złoto 30' | Strzeli w typowanym meczu: +2 gole. |
-| Pomocnik (np. Rice) | piłkarz | brąz 10', srebro i złoto 20' | W typowanym meczu: +1 za gola, +1 za asystę. |
-| Obrońca (np. Gabriel) | piłkarz | brąz 10', srebro i złoto 20' | W typowanym meczu: +1 za czyste konto, +1 za gola. |
+| Napastnik (np. Haaland) | piłkarz | brąz 10', srebro 20', złoto 30' | Strzeli w meczu swojej drużyny: +2 gole. |
+| Pomocnik (np. Rice) | piłkarz | brąz 10', srebro i złoto 20' | W meczu swojej drużyny: +1 za gola, +1 za asystę. |
+| Obrońca (np. Gabriel) | piłkarz | brąz 10', srebro i złoto 20' | W meczu swojej drużyny: +1 za czyste konto, +1 za gola. |
 | Combo | dla piłkarzy z pola | | +1, gdy karta coś dała, a Ty trafiłeś typ "wygra jego drużyna". |
-| Bramkarz (np. Raya) | bramkarz | 10' | Czyste konto jego drużyny w typowanym meczu kasuje 1 gola rywala. |
+| Bramkarz (np. Raya) | bramkarz | 10' | Czyste konto jego drużyny kasuje 1 gola rywala. |
 | Pewniak | taktyka | 30' | Wybrany własny typ liczy się podwójnie. |
 | Kontra | taktyka | 10' | Typ rywala w wybranym meczu nie wejdzie? +1 gol. |
 | Mur | taktyka | 20' | Kasuje pierwszego gola rywala w wybranym meczu. |
 | VAR | reakcja | 20' | Kasuje pierwszy punkt z karty piłkarza rywala. |
 
-- Karta piłkarza liczy się w meczu swojej drużyny, tylko jeśli go typujesz. Meczu skreślonego Tobie nie zagrasz.
+- Karta piłkarza (i bramkarza) liczy się w meczu swojej drużyny, nawet jeśli go nie typujesz. Typ na wygraną jego drużyny daje combo +1. Meczu skreślonego Tobie nie zagrasz.
 - Pewniak tylko na własny typ. Kontra i Mur na mecz, który rywal może typować.
 - Kolor karty piłkarza wynika z formy w sezonie w obrębie pozycji: złoto = top 10%, srebro = następne 30%, reszta brąz. Na darmowych danych forma to gole i asysty, więc bramkarze są na razie brązowi.
 - Ocena na karcie (60–92) też wynika z formy: złoto 82–92, srebro 72–81, brąz 60–71; w obrębie koloru i pozycji najlepszy dostaje górę przedziału, najsłabszy dół. Bez goli i asyst: 60.
@@ -54,7 +54,7 @@ Gramy tylko kolejki weekendowe (pierwszy mecz od piątku do niedzieli). Kolejka 
 
 ## Monety
 
-- Tylko z meczu H2H: wygrana 40, remis 20, porażka 10, plus 5 za każdego swojego gola.
+- Tylko z meczu H2H: wygrana 30, remis 20, porażka 15, plus 5 za każdego swojego gola (spłaszczone 1.12, żeby lepsza talia nie odjeżdżała).
 - Za monety kupujesz karty piłkarzy w sklepie (na zawsze): brąz 15, srebro 40, złoto 80. Złota karta to ok. 2 kolejki oszczędzania.
 - Monet nie da się kupić ani wypłacić (prawo hazardowe). Brak stawek i żetonów.
 

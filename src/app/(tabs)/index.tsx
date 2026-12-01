@@ -5,6 +5,7 @@ import { Box, Btn, Eyebrow, H1, Notice, P, Score, Screen } from '../../component
 import { fmt, useDuel } from '../../lib/useDuel';
 import { type DuelRow, RESULT, loadDuels, loadNicks, mySide, resultOf } from '../../lib/history';
 import { C, F } from '../../lib/theme';
+import { COINS, PICKS_PER_PLAYER } from '../../../supabase/functions/_shared/rules.ts';
 
 /** "2 dni 6 h", "5 h 20 min", "12 min" */
 const left = (ms: number) => {
@@ -86,7 +87,7 @@ export default function Start() {
             <P muted>
               {step === 'bans' ? `Skreśl rywalowi 2 mecze do ${fmt(r!.bans_deadline)}. ${view.my_bans.length}/2 gotowe.`
                 : step === 'wait' ? `Skreślenia odkryjemy ${fmt(r!.bans_reveal)}.`
-                : step === 'picks' ? `Wybierz 5 z 8 meczów do ${fmt(r!.picks_deadline)}. ${view.my_picks.length}/5 gotowe.`
+                : step === 'picks' ? `Wybierz ${PICKS_PER_PLAYER} z 8 meczów do ${fmt(r!.picks_deadline)}. ${view.my_picks.length}/${PICKS_PER_PLAYER} gotowe.`
                 : 'Typy zamknięte.'}
             </P>
             <Btn title="Kupon" onPress={() => router.push('/kupon')} ghost />
@@ -115,7 +116,7 @@ export default function Start() {
       })()}
       <Box>
         <P style={{ fontWeight: '700' }}>Rozbuduj talię</P>
-        <P muted>Monety dostajesz tylko za mecze H2H: wygrana 40, remis 20, porażka 10, plus 5 za każdego swojego gola.</P>
+        <P muted>Monety dostajesz tylko za mecze H2H: wygrana {COINS.win}, remis {COINS.draw}, porażka {COINS.loss}, plus {COINS.perGoal} za każdego swojego gola.</P>
         <Btn ghost title="Sklep i talia" onPress={() => router.push('/sklep')} />
       </Box>
       <Notice>Gole strzelasz trafionymi typami. Karty dokładają gole, podwajają typy albo kasują gole rywala. Monet nie da się kupić ani wypłacić.</Notice>

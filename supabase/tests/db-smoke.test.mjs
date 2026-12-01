@@ -55,7 +55,7 @@ test('migracje, uprawnienia i przebieg kolejki', async () => {
   await assert.rejects(as(A, `select public.submit_bans($1, array[1,1]::bigint[])`, [duel]));
   await as(B, `select public.submit_bans($1, array[3,4]::bigint[])`, [duel]);
   // Typy dopiero po odkryciu skreśleń
-  await assert.rejects(as(B, `select public.submit_picks($1, '[{"match_id":5,"outcome":0},{"match_id":6,"outcome":0},{"match_id":7,"outcome":0},{"match_id":8,"outcome":0},{"match_id":9,"outcome":0}]')`, [duel]));
+  await assert.rejects(as(B, `select public.submit_picks($1, '[{"match_id":5,"outcome":0},{"match_id":6,"outcome":0},{"match_id":7,"outcome":0}]')`, [duel]));
 
   const spy = (await as(A, `select public.send_spy($1) s`, [duel]))[0].s;
   assert.equal(spy.length, 2);
@@ -94,10 +94,11 @@ test('migracje, uprawnienia i przebieg kolejki', async () => {
   // Pewniak tylko na własny typ; po zmianie typów znika z odtypowanego meczu
   await db.exec(`update public.rounds set bans_deadline = now() - interval '3 days', bans_reveal = now() - interval '1 day'`);
   const picks = (ids) => as(B, `select public.submit_picks($1, $2)`, [duel, JSON.stringify(ids.map((match_id) => ({ match_id, outcome: 0 })))]);
-  await picks([3, 4, 5, 6, 7]);
+  await assert.rejects(picks([3, 4, 5, 6, 7]), /count/); // 3 typy, nie 5
+  await picks([3, 5, 6]);
   await assert.rejects(play([{ card_id: await cardB('pewniak'), match_id: 8 }]), /match/);
   await play([{ card_id: await cardB('pewniak'), match_id: 5 }, { card_id: await cardB('kontra'), match_id: 1 }]);
-  await picks([3, 4, 6, 7, 8]);
+  await picks([3, 6, 8]);
   const left = await db.query(`select count(*)::int n from public.plays where user_id = '${B}'`);
   assert.equal(left.rows[0].n, 1); // została tylko Kontra
   // Karta bez wyboru meczu (VAR) nie zapisuje meczu podanego przez klienta
