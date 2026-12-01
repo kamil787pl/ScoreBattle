@@ -4,6 +4,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { type DuelRow, loadDuels, mySide, resultOf } from '../../lib/history';
 import * as Linking from 'expo-linking';
 import { Box, Btn, Chip, Eyebrow, H1, Icon, Notice, P, Screen, Title } from '../../components/ui';
+import { Rise } from '../../components/fx';
 import { errText, supabase } from '../../lib/supabase';
 import { C, F } from '../../lib/theme';
 
@@ -77,6 +78,18 @@ export default function Liga() {
     .map((d) => { const x = mySide(d, id); return resultOf(x.me, x.opp); });
   const next = duels.filter((d) => !d.settled_at), nextRound = Math.min(...next.map((d) => d.round_id));
   const pairs = next.filter((d) => d.round_id === nextRound);
+  // Ruch w tabeli: miejsce teraz i przed ostatnią rozliczoną kolejką cyklu (ex aequo = to samo miejsce, jak w league_table: pkt, bilans, gole).
+  const cyc = duels.filter((d) => d.settled_at && d.cycle === league.cycle), lastRound = Math.max(...cyc.map((d) => d.round_id));
+  const rank = (ds: DuelRow[]) => {
+    const t = new Map(rows.map((r) => [r.user_id, [0, 0, 0]]));
+    ds.forEach((d) => [d.home_user, d.away_user].forEach((u) => { const x = mySide(d, u), v = t.get(u); if (v) { v[0] += { w: 3, d: 1, l: 0 }[resultOf(x.me, x.opp)]; v[1] += x.me - x.opp; v[2] += x.me; } }));
+    const better = (a: number[], b: number[]) => a[0] > b[0] || (a[0] === b[0] && (a[1] > b[1] || (a[1] === b[1] && a[2] > b[2])));
+    return (u: string) => 1 + [...t.values()].filter((v) => better(v, t.get(u)!)).length;
+  };
+  const now = rank(cyc), before = rank(cyc.filter((d) => d.round_id !== lastRound));
+  const move = (u: string) => (cyc.some((d) => d.round_id !== lastRound) ? before(u) - now(u) : 0);
+  // Seria: wygrane z rzędu (cała historia ligi).
+  const streak = (id: string) => { const f = duels.filter((d) => d.settled_at && (d.home_user === id || d.away_user === id)).map((d) => { const x = mySide(d, id); return resultOf(x.me, x.opp); }); let n = 0; while (f.at(-1 - n) === 'w') n++; return n; };
   const myLast = duels.filter((d) => d.settled_at && (d.home_user === me || d.away_user === me)).at(-1);
   const invite = async () => {
     const link = inviteLink(league.invite_code);
@@ -100,20 +113,21 @@ export default function Liga() {
 
       <Box>
         <View style={s.row}>{['Gracz', 'M', 'Z', 'R', 'P', 'Bramki', 'Pkt', 'Forma'].map((h, i) => <Text key={h} style={[s.th, i === 0 && s.name, i === 7 && s.form]}>{h}</Text>)}</View>
-        {rows.map((r, n) => (
-          <View key={r.user_id} style={[s.row, r.user_id === me && { backgroundColor: 'rgba(255,176,0,0.12)' }]}>
+        {rows.map((r, n) => { const mv = move(r.user_id), sr = streak(r.user_id); return (
+          <Rise key={r.user_id} from={r.user_id === me && mv > 0 ? 30 : 0} delay={r.user_id === me ? 300 : 0} style={[s.row, r.user_id === me && { backgroundColor: 'rgba(255,176,0,0.12)' }]}>
             <View style={[s.name, { flexDirection: 'row', alignItems: 'center', gap: 4 }]}>
               <Text style={s.pos}>{n + 1}</Text>
-              <Text style={[s.td, { flexGrow: 0, flexShrink: 1, flexBasis: 'auto', textAlign: 'left' }]} numberOfLines={1}>{r.nick}</Text>
+              <Icon name={mv > 0 ? 'menu-up' : mv < 0 ? 'menu-down' : 'minus'} size={mv ? 16 : 10} color={mv > 0 ? C.win : mv < 0 ? C.loss : C.line} />
+              <Text style={[s.td, { flexGrow: 0, flexShrink: 1, flexBasis: 'auto', textAlign: 'left', minWidth: 44 }]} numberOfLines={1}>{r.nick}</Text>
               {r.user_id === league.owner_id && <Icon name="crown" size={13} color={C.accent} />}
             </View>
             {[r.played, r.won, r.drawn, r.lost, `${r.gf}:${r.ga}`].map((v, i) => <Text key={i} style={s.td}>{v}</Text>)}
             <Text style={[s.td, s.pts]}>{r.pts}</Text>
             <View style={[s.form, { flexDirection: 'row', gap: 2, justifyContent: 'center', alignItems: 'center' }]}>
+              {sr >= 2 && <Text style={s.streak} accessibilityLabel={`${sr} wygrane z rzędu`}>{sr}W</Text>}
               {form(r.user_id).map((x, i) => <View key={i} style={[s.dot, { backgroundColor: { w: C.win, d: C.draw, l: C.loss }[x] }]} />)}
             </View>
-          </View>
-        ))}
+          </Rise>); })}
       </Box>
       {pairs.length > 0 && <Box>
         <Eyebrow icon="sword-cross">Pary kolejki</Eyebrow>
@@ -173,4 +187,5 @@ const s = StyleSheet.create({
   pos: { color: C.muted, fontFamily: F.display, fontSize: 16, width: 14 },
   pts: { color: C.accent, fontFamily: F.display, fontSize: 18, lineHeight: 19 },
   dot: { width: 7, height: 7, borderRadius: 2 },
+  streak: { color: C.accentInk, fontSize: 9.5, fontWeight: '800', backgroundColor: C.accent, borderRadius: 999, paddingHorizontal: 4, overflow: 'hidden', flexShrink: 0 },
 });

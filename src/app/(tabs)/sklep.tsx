@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { Box, Btn, Card, CardSections, Chip, Coin, Eyebrow, H1, Icon, Notice, P, POS_ICON, Screen, Title, coinsChanged } from '../../components/ui';
+import { Flip, Overlay, buzz } from '../../components/fx';
 import { errText, supabase } from '../../lib/supabase';
 import { C, F } from '../../lib/theme';
 import { DECK_SIZE, DECK_MIN_GK, TACTIC_PRICE, TIER_PRICE } from '../../../supabase/functions/_shared/rules.ts';
@@ -22,6 +23,7 @@ export default function Sklep() {
   const [coins, setCoins] = useState(0);
   const [sel, setSel] = useState<Item[]>([]); // koszyk: kilka kart naraz
   const [msg, setMsg] = useState('');
+  const [bought, setBought] = useState<Item[]>([]); // odsłona kart po zakupie
   const [pos, setPos] = useState<string>('FWD');
   const [tier, setTier] = useState<string | null>(null);
   const [q, setQ] = useState('');
@@ -47,7 +49,7 @@ export default function Sklep() {
   const pick = (c: Item) => setSel(picked(c) ? sel.filter((x) => x.code !== c.code) : [...sel, c]);
   const buy = async () => {
     const { error } = await supabase.rpc('buy_cards', { p_codes: sel.map((c) => c.code) });
-    setMsg(error ? errText(error) : `Kupione: ${sel.map((c) => c.name).join(', ')}`); if (!error) setSel([]); load(); coinsChanged();
+    setMsg(error ? errText(error) : `Kupione: ${sel.map((c) => c.name).join(', ')}`); if (!error) { setBought(sel); setSel([]); buzz.win(); } load(); coinsChanged();
   };
   const saveDeck = async () => {
     const { error } = await supabase.rpc('set_deck', { p_cards: deck });
@@ -104,6 +106,14 @@ export default function Sklep() {
         <Btn icon="content-save-outline" title="Zapisz talię" disabled={inDeck.length !== DECK_SIZE || gks < DECK_MIN_GK} onPress={saveDeck} />
       </Box>
       {msg ? <Notice>{msg}</Notice> : null}
+      {bought.length > 0 && <Overlay onClose={() => setBought([])}>
+        <Text style={st.new}>{bought.length === 1 ? 'Nowa karta' : `Nowe karty · ${bought.length}`}</Text>
+        <View style={st.reveal}>{bought.map((c, i) => (
+          <Flip key={c.code} delay={300 + i * 350} style={[st.slot, { width: bought.length > 4 ? '30%' : bought.length > 1 ? '45%' : '55%' }]}>
+            <Card code={c.code} name={c.name} kind={c.kind} cost={c.cost} price={c.price} rating={c.rating} position={c.position} goals={c.goals} assists={c.assists} clean_sheets={c.clean_sheets} effect={c.team_name ?? c.description} />
+          </Flip>))}</View>
+        <Btn icon="check-bold" title="Do talii" onPress={() => setBought([])} />
+      </Overlay>}
       <Notice>Taktyki są jednorazowe: po kolejce znikają. Każda kosztuje {TACTIC_PRICE} monet, możesz mieć ich kilka. Kolor piłkarza zależy od formy w sezonie: brąz 15, srebro 40, złoto 80 monet. Monet nie da się kupić ani wypłacić.</Notice>
     </Screen>
   );
@@ -114,5 +124,8 @@ const st = StyleSheet.create({
   input: { flex: 1, paddingHorizontal: 4, paddingVertical: 9, color: C.fg, fontSize: 14 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  new: { color: C.accent, fontFamily: F.display, fontSize: 36, lineHeight: 38, textAlign: 'center', textTransform: 'uppercase', textShadowColor: 'rgba(255,176,0,0.7)', textShadowRadius: 12 },
+  reveal: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10 },
+  slot: { borderTopLeftRadius: 16, borderBottomRightRadius: 16, boxShadow: '0 0 26px rgba(255,176,0,0.45)' },
   sum: { color: C.accent, fontFamily: F.display, fontSize: 24, lineHeight: 26 },
 });
