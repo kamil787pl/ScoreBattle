@@ -129,6 +129,7 @@ export default function Kupon() {
   const [picks, setPicks] = useState<Record<number, 0 | 1 | 2>>({});
   const [msg, setMsg] = useState('');
   const [now, setNow] = useState(Date.now());
+  const [edit, setEdit] = useState(false); // po zapisie skreśleń: ekran "co dalej", chyba że gracz chce je zmienić
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30e3); return () => clearInterval(t); }, []);
 
   useEffect(() => {
@@ -146,9 +147,32 @@ export default function Kupon() {
   // Krok 1: skreślenia
   if (now < Date.parse(r.bans_deadline)) {
     const toggle = (id: number) => setBans((b) => (b.includes(id) ? b.filter((x) => x !== id) : b.length < BANS_PER_PLAYER ? [...b, id] : b));
-    const save = async () => { const { error } = await supabase.rpc('submit_bans', { p_duel: view.duel.id, p_matches: bans }); setMsg(error ? errText(error) : 'Skreślenia zapisane.'); reload(); };
+    const save = async () => { const { error } = await supabase.rpc('submit_bans', { p_duel: view.duel.id, p_matches: bans }); setMsg(error ? errText(error) : ''); if (!error) { buzz.win(); setEdit(false); } reload(); };
     const spy = async () => { const { error } = await supabase.rpc('send_spy', { p_duel: view.duel.id }); setMsg(error ? errText(error) : 'Szpieg wrócił z treningu.'); reload(); };
     const full = bans.length >= BANS_PER_PLAYER;
+    if (!edit && view.my_bans.length === BANS_PER_PLAYER) return (
+      <Screen footer={<>
+        <Btn icon="cards-outline" title="Dalej: zagraj karty" onPress={() => router.push('/reka')} />
+        <Btn ghost icon="pencil-outline" title="Zmień skreślenia" onPress={() => setEdit(true)} />
+      </>}>
+        <Phase step={0} round={r.number} deadline={r.bans_deadline} now={now} title="Skreślenia zapisane"
+          hint={`Możesz je zmienić do ${fmt(r.bans_deadline)}. Potem zobaczysz, co skreślił Ci ${oppNick}.`} />
+        <Box style={{ borderColor: C.loss, gap: 6 }}>
+          <View style={s.day}><Icon name="close-circle" size={14} color={C.loss} /><Text style={[s.eyebrow, { color: C.loss }]}>Skreśliłeś rywalowi</Text></View>
+          {matches.filter((m) => view.my_bans.includes(m.id)).map((m) => <Text key={m.id} style={[s.team, { textDecorationLine: 'line-through' }]}>{m.home} – {m.away}</Text>)}
+        </Box>
+        <Box style={{ gap: 12 }}>
+          <Text style={s.eyebrow}>Co dalej</Text>
+          {([['cards-outline', 'Teraz', 'Zagraj karty z ręki: piłkarzy i taktyki.'],
+            ['ticket-outline', fmt(r.bans_reveal), `Odkrywamy skreślenia. Typujesz ${PICKS_PER_PLAYER} z 8 meczów, które Ci zostały.`],
+            ['whistle', fmt(r.picks_deadline), 'Pierwszy gwizdek: typy i karty się zamykają.']] as [IconName, string, string][]).map(([icon, when, what]) => (
+            <View key={icon} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+              <Icon name={icon} size={20} color={C.accent} />
+              <View style={{ flex: 1 }}><Text style={[s.eyebrow, { color: C.fg }]}>{when}</Text><P muted>{what}</P></View>
+            </View>))}
+        </Box>
+      </Screen>
+    );
     return (
       <Screen footer={<>
         <Counter n={bans.length} of={BANS_PER_PLAYER} label="skreślone mecze" sub={full ? 'Gotowe, zatwierdź.' : `Stuknij krzyżyk przy ${BANS_PER_PLAYER - bans.length === 1 ? 'jeszcze jednym meczu' : 'dwóch meczach'}.`} />
