@@ -1,11 +1,18 @@
 import { useCallback, useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { Box, Btn, Card, CardSections, Chip, Eyebrow, H1, Notice, P, Screen } from '../../components/ui';
 import { errText, supabase } from '../../lib/supabase';
-import { DECK_SIZE, DECK_MAX_SPECIAL, DECK_MIN_GK } from '../../../supabase/functions/_shared/rules.ts';
+import { C } from '../../lib/theme';
+import { DECK_SIZE, DECK_MAX_SPECIAL, DECK_MIN_GK, TIER_PRICE } from '../../../supabase/functions/_shared/rules.ts';
 
 interface Item { code: string; kind: string; name: string; price: number; cost: number; team_name: string | null; position: string | null; description: string }
+const POSITIONS = [['FWD', 'Napastnicy'], ['MID', 'Pomocnicy'], ['DEF', 'Obrońcy'], ['GK', 'Bramkarze']] as const;
+const TIERS = [['gold', 'Złote'], ['silver', 'Srebrne'], ['bronze', 'Brązowe']] as const;
+const PAGE = 12;
+// Polskie znaki i wielkość liter bez znaczenia: "odegaard" znajdzie "Ødegaard", "city" znajdzie "Manchester City FC".
+const norm = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ø/gi, 'o').replace(/ł/gi, 'l').toLowerCase();
+
 interface Owned { id: string; code: string; cat: { kind: string; name: string } }
 
 export default function Sklep() {
@@ -15,6 +22,11 @@ export default function Sklep() {
   const [coins, setCoins] = useState(0);
   const [sel, setSel] = useState<Item | null>(null);
   const [msg, setMsg] = useState('');
+  const [pos, setPos] = useState<string>('FWD');
+  const [tier, setTier] = useState<string | null>(null);
+  const [q, setQ] = useState('');
+  const [limit, setLimit] = useState(PAGE);
+  const filter = (f: () => void) => { f(); setLimit(PAGE); setSel(null); };
 
   const load = useCallback(async () => {
     const { data: u } = await supabase.auth.getUser();
@@ -38,6 +50,10 @@ export default function Sklep() {
     const { error } = await supabase.rpc('set_deck', { p_cards: deck });
     setMsg(error ? errText(error) : 'Talia zapisana.'); load();
   };
+  const nq = norm(q.trim());
+  // Szukanie przeszukuje wszystkie pozycje, żeby "Arsenal" pokazał cały klub.
+  const shown = items.filter((c) => (nq ? norm(`${c.name} ${c.team_name ?? ''}`).includes(nq) : c.position === pos)
+    && (!tier || c.price === TIER_PRICE[tier as keyof typeof TIER_PRICE]));
   const ownedCodes = new Set(owned.map((o) => o.code));
   const inDeck = owned.filter((o) => deck.includes(o.id));
   const specials = inDeck.filter((o) => o.cat.kind === 'special').length, gks = inDeck.filter((o) => o.cat.kind === 'gk').length;
@@ -47,10 +63,20 @@ export default function Sklep() {
       <Eyebrow>Masz {coins} monet · zarabiasz je tylko meczami H2H</Eyebrow>
       <H1>Sklep kart</H1>
       {items.length === 0 && <P muted>Sklep jest pusty, dopóki serwer nie pobierze piłkarzy z API.</P>}
-      <CardSections items={items} render={(c) => <Card key={c.code} code={c.code} name={c.name} kind={c.kind} cost={c.cost} price={c.price} position={c.position}
+      {items.length > 0 && <Box style={{ gap: 8 }}>
+        <TextInput style={st.input} value={q} onChangeText={(t) => filter(() => setQ(t))} placeholder="Szukaj: nazwisko albo klub"
+          placeholderTextColor={C.muted} autoCapitalize="none" autoCorrect={false} accessibilityLabel="Szukaj piłkarza" />
+        {!nq && <View style={st.row}>{POSITIONS.map(([k, label]) =>
+          <Chip key={k} label={`${label} ${items.filter((c) => c.position === k).length}`} on={pos === k} onPress={() => filter(() => setPos(k))} />)}</View>}
+        <View style={st.row}>{TIERS.map(([k, label]) =>
+          <Chip key={k} label={`${label} · ${TIER_PRICE[k]}`} on={tier === k} onPress={() => filter(() => setTier(tier === k ? null : k))} />)}</View>
+      </Box>}
+      {items.length > 0 && <P muted>{shown.length === 0 ? 'Nic nie pasuje. Zmień filtr albo wpisz inne nazwisko.' : `Pokazuję ${Math.min(limit, shown.length)} z ${shown.length} · od najdroższych`}</P>}
+      <CardSections items={shown.slice(0, limit)} render={(c) => <Card key={c.code} code={c.code} name={c.name} kind={c.kind} cost={c.cost} price={c.price} position={c.position}
         effect={c.team_name ?? c.description} on={sel?.code === c.code}
         badge={ownedCodes.has(c.code) ? { text: '✓ masz', tone: 'ok' } : { text: `${c.price} mon.`, tone: coins < c.price ? 'bad' : 'info' }}
         onPress={() => !ownedCodes.has(c.code) && setSel(c)} />} />
+      {shown.length > limit && <Btn ghost title={`Pokaż więcej (${shown.length - limit})`} onPress={() => setLimit(limit + PAGE)} />}
       {sel && <Btn title={`Kup ${sel.name} · ${sel.price}`} disabled={coins < sel.price} onPress={buy} />}
 
       <Box>
@@ -67,3 +93,8 @@ export default function Sklep() {
     </Screen>
   );
 }
+
+const st = StyleSheet.create({
+  input: { borderWidth: 1, borderColor: C.line, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, color: C.fg, backgroundColor: C.bg, fontSize: 14 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+});
