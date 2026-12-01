@@ -4,15 +4,14 @@ import { Box, Btn, Eyebrow, H1, Notice, P, Screen } from '../components/ui';
 import { configured, errText, supabase } from '../lib/supabase';
 import { C } from '../lib/theme';
 
-// Kreator konta w 3 krokach: e-mail → kod z maila (bez haseł) → nick.
-// Ten sam ekran loguje stałych graczy: kto ma już nick, po kodzie od razu wchodzi do gry.
-// W Supabase szablon maila musi zawierać {{ .Token }}.
-type Step = 'email' | 'code' | 'nick';
+// Kreator konta w 2 krokach: e-mail + hasło → nick. Bez maili (w Supabase wyłączone „Confirm email”,
+// bo nie mamy jeszcze własnej skrzynki SMTP). Ten sam ekran loguje stałych graczy.
+type Step = 'email' | 'nick';
 
 export default function Login() {
   const [step, setStep] = useState<Step>('email');
   const [email, setEmail] = useState('');
-  const [code, setCode] = useState('');
+  const [pass, setPass] = useState('');
   const [nick, setNick] = useState('');
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
@@ -28,17 +27,22 @@ export default function Login() {
     supabase.auth.getSession().then(({ data }) => { if (data.session) toNick(data.session.user.id); });
   }, []);
 
-  const run = async (fn: () => Promise<{ error: { message?: string } | null }>, next?: Step) => {
+  const run = async (fn: () => Promise<{ error: { message?: string } | null }>) => {
     setBusy(true);
     const { error } = await fn();
     setBusy(false);
     setMsg(errText(error));
-    if (!error && next) setStep(next);
   };
 
-  const send = () => run(() => supabase.auth.signInWithOtp({ email: email.trim() }), 'code');
-  const verify = () => run(async () => {
-    const r = await supabase.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'email' });
+  // Najpierw logowanie; nie wyszło = zakładamy konto. Konto już jest = złe hasło.
+  const enter = () => run(async () => {
+    const creds = { email: email.trim(), password: pass };
+    let r = await supabase.auth.signInWithPassword(creds);
+    if (r.error?.code === 'invalid_credentials') {
+      const up = await supabase.auth.signUp(creds);
+      if (up.error?.code === 'user_already_exists') return { error: { message: 'pass' } };
+      r = up as typeof r;
+    }
     if (r.data.user && !r.data.user.user_metadata?.nick_ok) toNick(r.data.user.id);
     return r;
   });
@@ -48,29 +52,22 @@ export default function Login() {
     return r.error ? r : supabase.auth.updateUser({ data: { nick_ok: true } });
   });
 
-  const nr = { email: 1, code: 2, nick: 3 }[step];
+  const nr = step === 'email' ? 1 : 2;
 
   return (
     <Screen>
-      <Eyebrow>{`Krok ${nr}/3`}</Eyebrow>
+      <Eyebrow>{`Krok ${nr}/2`}</Eyebrow>
       <H1>ScoreBattle</H1>
       {!configured && <Notice>Brak kluczy Supabase. Skopiuj .env.example do .env i uzupełnij (instrukcja w README).</Notice>}
       <Box>
         {step === 'email' && <>
           <P>Załóż konto albo zaloguj się</P>
-          <P muted>Podaj e-mail, wyślemy Ci 6-cyfrowy kod. Bez haseł.</P>
+          <P muted>Nowy e-mail = nowe konto. Hasło co najmniej 6 znaków.</P>
           <TextInput style={s.input} value={email} onChangeText={setEmail} placeholder="e-mail" placeholderTextColor={C.muted}
-            autoCapitalize="none" keyboardType="email-address" autoComplete="email" accessibilityLabel="E-mail" onSubmitEditing={send} />
-          <Btn title="Wyślij kod" onPress={send} disabled={busy || !/^\S+@\S+\.\S+$/.test(email.trim())} />
-        </>}
-
-        {step === 'code' && <>
-          <P>Sprawdź skrzynkę</P>
-          <P muted>{`Kod wysłaliśmy na ${email.trim()}. Nie ma? Zajrzyj do spamu.`}</P>
-          <TextInput style={[s.input, s.code]} value={code} onChangeText={t => setCode(t.replace(/\D/g, '').slice(0, 6))} placeholder="000000"
-            placeholderTextColor={C.muted} keyboardType="number-pad" autoComplete="one-time-code" accessibilityLabel="Kod z maila" maxLength={6} />
-          <Btn title="Dalej" onPress={verify} disabled={busy || code.length < 6} />
-          <Btn ghost title="Zmień e-mail" onPress={() => { setStep('email'); setCode(''); setMsg(''); }} />
+            autoCapitalize="none" keyboardType="email-address" autoComplete="email" accessibilityLabel="E-mail" />
+          <TextInput style={s.input} value={pass} onChangeText={setPass} placeholder="hasło" placeholderTextColor={C.muted}
+            secureTextEntry autoCapitalize="none" autoComplete="password" accessibilityLabel="Hasło" onSubmitEditing={enter} />
+          <Btn title="Dalej" onPress={enter} disabled={busy || !/^\S+@\S+\.\S+$/.test(email.trim()) || pass.length < 6} />
         </>}
 
         {step === 'nick' && <>
@@ -89,5 +86,4 @@ export default function Login() {
 
 const s = StyleSheet.create({
   input: { borderWidth: 1, borderColor: C.line, borderRadius: 10, padding: 12, color: C.fg, backgroundColor: C.surface2, fontSize: 16 },
-  code: { fontSize: 28, letterSpacing: 8, textAlign: 'center', color: C.accent },
 });

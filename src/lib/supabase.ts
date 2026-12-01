@@ -37,5 +37,6 @@ const MSG: Record<string, string> = {
   owner: 'To może zrobić tylko admin ligi.',
   players: 'Potrzeba co najmniej 2 graczy.',
   nick: 'Nick musi mieć od 2 do 24 znaków.',
+  pass: 'Złe hasło do tego e-maila.',
 };
 export const errText = (e: { message?: string } | null) => (e ? MSG[e.message ?? ''] ?? e.message ?? 'Coś poszło nie tak.' : '');
