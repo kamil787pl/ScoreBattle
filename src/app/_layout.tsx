@@ -1,0 +1,42 @@
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, View } from 'react-native';
+import { Stack, usePathname, useRouter, useSegments } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useFonts, Teko_500Medium, Teko_600SemiBold } from '@expo-google-fonts/teko';
+import type { Session } from '@supabase/supabase-js';
+import { supabase } from '../lib/supabase';
+import { C } from '../lib/theme';
+
+// Link z zaproszeniem otwarty przed zalogowaniem: wracamy do niego po logowaniu.
+let pending: string | null = null;
+
+export default function Root() {
+  const [fonts] = useFonts({ Teko_500Medium, Teko_600SemiBold });
+  const [session, setSession] = useState<Session | null | undefined>(undefined);
+  const segments = useSegments();
+  const router = useRouter();
+  const path = usePathname();
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => setSession(data.session));
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (session === undefined) return;
+    const onLogin = segments[0] === 'login';
+    if (!session && !onLogin) { if (segments[0] === 'dolacz') pending = path; router.replace('/login'); }
+    if (session && onLogin) { router.replace((pending ?? '/') as '/'); pending = null; }
+  }, [session, segments, router, path]);
+
+  if (!fonts || session === undefined)
+    return <View style={{ flex: 1, backgroundColor: C.bg, justifyContent: 'center' }}><ActivityIndicator color={C.accent} /></View>;
+
+  return (
+    <>
+      <StatusBar style="light" />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg } }} />
+    </>
+  );
+}

@@ -1,0 +1,40 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { createClient } from '@supabase/supabase-js';
+
+// Tylko publiczne wartości (EXPO_PUBLIC_*). Klucza service_role nigdy nie dajemy do aplikacji.
+const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
+const key = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+
+export const configured = Boolean(url && key);
+
+export const supabase = createClient(url ?? 'http://localhost', key ?? 'brak-klucza', {
+  auth: { storage: AsyncStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+});
+
+/** Komunikaty błędów z RPC (raise exception '<kod>') po polsku. */
+const MSG: Record<string, string> = {
+  deadline: 'Termin minął albo jeszcze się nie zaczął.',
+  count: 'Zła liczba meczów.',
+  pick: 'Tego meczu nie możesz typować.',
+  minutes: 'Za mało minut na te karty.',
+  special: 'W weekendzie zagrasz tylko 1 kartę specjalną.',
+  match: 'Ta karta potrzebuje meczu, który możesz typować.',
+  coins: 'Za mało monet.',
+  owned: 'Masz już tę kartę.',
+  code: 'Nie ma ligi z takim kodem.',
+  started: 'Liga już wystartowała.',
+  one_league: 'Grasz już w innej lidze. Na razie można grać tylko w jednej.',
+  self: 'Nie możesz wyrzucić siebie. Użyj „Wyjdź z ligi”.',
+  member: 'Ten gracz nie jest w lidze.',
+  full: 'Liga jest pełna.',
+  used: 'Szpieg już był w tej kolejce.',
+  swapped: 'Wymianę w tej kolejce już wykorzystałeś.',
+  pool: 'W talii nie ma tylu kart do dobrania.',
+  banned: 'Mecz tego piłkarza jest Ci skreślony, karta by przepadła.',
+  deck: 'Talia musi mieć dokładnie 15 kart.',
+  deck_special: 'W talii możesz mieć najwyżej 2 karty specjalne.',
+  deck_gk: 'W talii musi być co najmniej 1 bramkarz.',
+  owner: 'To może zrobić tylko admin ligi.',
+  players: 'Potrzeba co najmniej 2 graczy.',
+};
+export const errText = (e: { message?: string } | null) => (e ? MSG[e.message ?? ''] ?? e.message ?? 'Coś poszło nie tak.' : '');

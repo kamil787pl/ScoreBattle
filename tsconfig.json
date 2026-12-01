@@ -1,0 +1,14 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "allowImportingTsExtensions": true
+  },
+  "exclude": [
+    "supabase/functions/sync-fixtures",
+    "supabase/functions/settle-round",
+    "supabase/functions/_shared/server.ts",
+    "node_modules",
+    "supabase/functions/_shared/*.test.ts"
+  ]
+}

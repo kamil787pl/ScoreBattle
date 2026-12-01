@@ -1,0 +1,156 @@
+// Test dymny schematu bez Supabase: Postgres w pamięci (PGlite) + atrapa schematu auth.
+// Uruchom: npm run test:db
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { PGlite } from '@electric-sql/pglite';
+
+const dir = new URL('../migrations/', import.meta.url);
+const db = new PGlite();
+const A = '00000000-0000-0000-0000-00000000000a', B = '00000000-0000-0000-0000-00000000000b';
+const as = async (uid, sql, params) => {
+  await db.exec(`reset role; select set_config('test.uid', '${uid}', false); set role authenticated;`);
+  try { return (await db.query(sql, params)).rows; } finally { await db.exec('reset role'); }
+};
+
+test('migracje, uprawnienia i przebieg kolejki', async () => {
+  await db.exec(`
+    create role anon; create role authenticated; create role service_role;
+    create schema auth; create table auth.users(id uuid primary key, email text);
+    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
+    grant usage on schema auth to authenticated; grant execute on function auth.uid() to authenticated;`);
+  for (const f of readdirSync(dir).sort()) await db.exec(readFileSync(new URL(f, dir), 'utf8'));
+  await db.exec(`grant usage on schema public to authenticated;
+    insert into auth.users values ('${A}', 'ala@x.pl'), ('${B}', 'bartek@x.pl');
+    insert into public.rounds(season, number, bans_deadline, bans_reveal, picks_deadline, reveal_at)
+      values (2026, 13, now() + interval '1 day', now() + interval '2 days', now() + interval '3 days', now() + interval '4 days');
+    insert into public.matches(id, round_id, kickoff, home, away, home_team_id, away_team_id, odds_home, odds_draw, odds_away)
+      select g, 1, now() + interval '5 days', 'H' || g, 'A' || g, g * 10, g * 10 + 1, 1.5, 3.4, 5.0 from generate_series(1, 10) g;`);
+
+  // Startowa talia i monety
+  assert.equal((await as(A, 'select count(*)::int n from public.user_cards'))[0].n, 4); // Pewniak, Kontra, Mur, VAR
+  // Kolekcja do 15 kart: 4 startowe, 10 piłkarzy z pola i bramkarz
+  await db.exec(`insert into public.card_catalog(code, kind, name, cost, price, player_id, team_id, position)
+      select 'p:' || g, 'player', 'Piłkarz ' || g, 15, 30, g, 10, 'FWD' from generate_series(1, 10) g;
+    insert into public.card_catalog(code, kind, name, cost, price, player_id, team_id, position) values ('g:1', 'gk', 'Bramkarz', 15, 30, 100, 10, 'GK');
+    insert into public.user_cards(user_id, code) select '${A}', code from public.card_catalog where code like 'p:%' or code = 'g:1';`);
+  const mine = (await as(A, 'select array_agg(id) ids from public.user_cards'))[0].ids;
+  assert.equal(mine.length, 15);
+  await assert.rejects(as(A, 'select public.set_deck($1::uuid[])', [mine.slice(1)]));
+  await as(A, 'select public.set_deck($1::uuid[])', [mine]);
+  assert.equal((await as(A, 'select * from public.decks')).length, 1);
+  assert.equal((await as(B, 'select * from public.decks')).length, 0); // cudzej talii nie widać
+  assert.equal((await as(A, 'select coins from public.profiles where id = auth.uid()'))[0].coins, 100);
+  // Bezpośredni zapis zablokowany
+  await assert.rejects(as(A, `update public.profiles set coins = 9999`));
+  await assert.rejects(as(A, `select * from public.picks`));
+
+  const code = (await as(A, `select public.create_league('Piątkowa Paka', 2026) c`))[0].c;
+  await as(B, `select public.join_league($1)`, [code]);
+  assert.equal((await as(A, `select public.start_season(id) n from public.leagues`))[0].n, 1);
+  const duel = (await as(A, 'select id from public.duels'))[0].id;
+
+  await as(A, `select public.submit_bans($1, array[1,2]::bigint[])`, [duel]);
+  await assert.rejects(as(A, `select public.submit_bans($1, array[1,1]::bigint[])`, [duel]));
+  await as(B, `select public.submit_bans($1, array[3,4]::bigint[])`, [duel]);
+  // Typy dopiero po odkryciu skreśleń
+  await assert.rejects(as(B, `select public.submit_picks($1, '[{"match_id":5,"outcome":0},{"match_id":6,"outcome":0},{"match_id":7,"outcome":0},{"match_id":8,"outcome":0},{"match_id":9,"outcome":0}]')`, [duel]));
+
+  const spy = (await as(A, `select public.send_spy($1) s`, [duel]))[0].s;
+  assert.equal(spy.length, 2);
+  const hand = (await as(A, `select public.draw_hand($1) h`, [duel]))[0].h;
+  assert.equal(hand.length, 8);
+  const after = (await as(A, `select public.swap_cards($1, $2::uuid[]) h`, [duel, hand.slice(0, 2)]))[0].h;
+  assert.equal(after.length, 8);
+  assert.ok(!after.includes(hand[0]) && !after.includes(hand[1]));
+  await assert.rejects(as(A, `select public.swap_cards($1, $2::uuid[])`, [duel, after.slice(0, 1)]));
+  assert.equal((await as(B, `select public.draw_hand($1) h`, [duel]))[0].h.length, 4); // B ma tylko startowe karty
+  const view = (await as(A, `select public.my_duel($1) v`, [duel]))[0].v;
+  assert.equal(view.banned_for_me, null); // jeszcze przed czwartkiem
+  assert.equal(view.opp_picks, null);
+  const cards = view.hand;
+  const cost = (codes) => cards.filter((c) => codes.includes(c.code)).reduce((s, c) => s + c.cost, 0);
+  const free = cards.filter((c) => !c.needs_match && c.kind !== 'special');
+  if (free.length) {
+    const left = (await as(A, `select public.play_cards($1, $2) l`, [duel, JSON.stringify([{ card_id: free[0].id }])]))[0].l;
+    assert.equal(left, 90 - 15 - cost([free[0].code]));
+  }
+  const specials = cards.filter((c) => c.kind === 'special');
+  if (specials.length >= 2)
+    await assert.rejects(as(A, `select public.play_cards($1, $2)`, [duel, JSON.stringify(specials.slice(0, 2).map((c) => ({ card_id: c.id })))]));
+
+  await assert.rejects(as(A, `select public.buy_card('pewniak')`));
+
+  // B ma tylko 6 kart: wymiana nie ma czego dobrać i nie przepada
+  const handB = (await as(B, `select public.draw_hand($1) h`, [duel]))[0].h;
+  await assert.rejects(as(B, `select public.swap_cards($1, $2::uuid[])`, [duel, handB.slice(0, 1)]), /pool/);
+  const cardB = async (code) => (await as(B, `select id from public.user_cards where code = $1`, [code]))[0].id;
+  const play = (plays) => as(B, `select public.play_cards($1, $2)`, [duel, JSON.stringify(plays)]);
+  // Kontra celuje w mecz rywala: nie w mecz 3, który B mu skreślił
+  await assert.rejects(play([{ card_id: await cardB('kontra'), match_id: 3 }]), /match/);
+  await play([{ card_id: await cardB('kontra'), match_id: 1 }]);
+  // Pewniak tylko na własny typ; po zmianie typów znika z odtypowanego meczu
+  await db.exec(`update public.rounds set bans_deadline = now() - interval '3 days', bans_reveal = now() - interval '1 day'`);
+  const picks = (ids) => as(B, `select public.submit_picks($1, $2)`, [duel, JSON.stringify(ids.map((match_id) => ({ match_id, outcome: 0 })))]);
+  await picks([3, 4, 5, 6, 7]);
+  await assert.rejects(play([{ card_id: await cardB('pewniak'), match_id: 8 }]), /match/);
+  await play([{ card_id: await cardB('pewniak'), match_id: 5 }, { card_id: await cardB('kontra'), match_id: 1 }]);
+  await picks([3, 4, 6, 7, 8]);
+  const left = await db.query(`select count(*)::int n from public.plays where user_id = '${B}'`);
+  assert.equal(left.rows[0].n, 1); // została tylko Kontra
+  // Karta bez wyboru meczu (VAR) nie zapisuje meczu podanego przez klienta
+  await play([{ card_id: await cardB('var'), match_id: 9 }]);
+  assert.equal((await db.query(`select match_id from public.plays where user_id = '${B}'`)).rows[0].match_id, null);
+  const table = await as(A, `select * from public.league_table((select id from public.leagues))`);
+  assert.equal(table.length, 2);
+});
+
+test('liga: zaproszenie, cykle, admin', async () => {
+  const [C, D, E] = ['c', 'd', 'e'].map((x) => `00000000-0000-0000-0000-00000000000${x}`);
+  await db.exec(`insert into auth.users values ('${C}', 'c@x.pl'), ('${D}', 'd@x.pl'), ('${E}', 'e@x.pl')`);
+  const L = (await db.query('select id, invite_code from public.leagues')).rows[0];
+  await assert.rejects(as(A, `select public.create_league('Druga', 2026)`), /one_league/);
+  // Podgląd przed dołączeniem, dołączenie po starcie
+  const pv = (await as(C, `select public.league_preview($1) p`, [L.invite_code.toLowerCase()]))[0].p;
+  assert.deepEqual([pv.players, pv.member, pv.started], [2, false, true]);
+  assert.equal((await as(C, 'select * from public.leagues')).length, 0); // RLS: przed dołączeniem nie widać
+  await as(C, `select public.join_league($1)`, [L.invite_code]);
+  await as(D, `select public.join_league($1)`, [L.invite_code]);
+  await as(E, `select public.create_league('Inna', 2026)`);
+  await assert.rejects(as(E, `select public.join_league($1)`, [L.invite_code]), /one_league/);
+
+  // Nowy cykl dopiero po rozliczeniu poprzedniego; nowi gracze wchodzą od niego
+  await db.exec(`insert into public.rounds(season, number, bans_deadline, bans_reveal, picks_deadline, reveal_at)
+    select 2026, n, now() + n * interval '7 days', now() + n * interval '7 days' + interval '1 hour', now() + n * interval '7 days' + interval '2 hours', now() + n * interval '7 days' + interval '3 hours' from generate_series(14, 16) n`);
+  assert.equal((await db.query('select public.schedule_all() n')).rows[0].n, 0);
+  await db.exec(`update public.duels set home_score = 3, away_score = 1, settled_at = now() where cycle = 1`);
+  await db.query(`select public.after_round(1)`);
+  const c2 = (await db.query(`select round_id, home_user, away_user from public.duels where league_id = '${L.id}' and cycle = 2`)).rows;
+  assert.equal(c2.length, 6); // 4 graczy: 3 kolejki po 2 pojedynki
+  const pairs = new Set(c2.map((d) => [d.home_user, d.away_user].sort().join()));
+  assert.equal(pairs.size, 6); // każdy z każdym raz
+  assert.ok(c2.some((d) => [d.home_user, d.away_user].includes(C)));
+  // A nie typował w kolejce 1: licznik pominięć
+  assert.equal((await db.query(`select skipped from public.league_members where user_id = '${A}'`)).rows[0].skipped, 1);
+
+  assert.equal((await as(A, `select * from public.league_table($1)`, [L.id])).length, 4);
+  const champ = await as(A, `select * from public.league_champions($1)`, [L.id]);
+  assert.equal(champ.length, 1);
+  assert.equal(champ[0].cycle, 1);
+
+  // Admin: tylko właściciel wyrzuca; wyrzucony zostaje w tabeli cyklu
+  await assert.rejects(as(B, `select public.kick_member($1, $2)`, [L.id, D]), /owner/);
+  await as(A, `select public.kick_member($1, $2)`, [L.id, D]);
+  assert.equal((await as(D, 'select * from public.leagues')).length, 0);
+  assert.ok((await as(A, `select * from public.league_table($1)`, [L.id])).some((r) => r.user_id === D));
+  // Wyjście admina: admin przechodzi na najdłużej grającego
+  await as(A, `select public.leave_league($1)`, [L.id]);
+  assert.equal((await db.query(`select owner_id from public.leagues where id = '${L.id}'`)).rows[0].owner_id, B);
+  await as(B, `select public.transfer_admin($1, $2)`, [L.id, C]);
+  const code2 = (await as(C, `select public.reset_code($1) c`, [L.id]))[0].c;
+  assert.notEqual(code2, L.invite_code);
+  await assert.rejects(as(A, `select public.join_league($1)`, [L.invite_code]), /code/);
+  await as(A, `select public.join_league($1)`, [code2]); // powrót tym samym kontem
+  await as(C, `select public.delete_league($1)`, [L.id]);
+  assert.equal((await db.query(`select count(*)::int n from public.duels where league_id = '${L.id}'`)).rows[0].n, 0);
+});

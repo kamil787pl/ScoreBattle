@@ -1,0 +1,78 @@
+// Czyste funkcje do danych z football-data.org i The Odds API (bez sieci, testowane w sources.test.ts).
+import type { MatchFacts, Tier } from './rules.ts';
+
+type Pos = 'GK' | 'DEF' | 'MID' | 'FWD';
+
+/** Status football-data → nasz kod (settle-round zna FT/PST/CANC/ABD). */
+export function mapStatus(s: string): string {
+  return ({ IN_PLAY: 'LIVE', PAUSED: 'HT', FINISHED: 'FT', AWARDED: 'FT', POSTPONED: 'PST', SUSPENDED: 'ABD', CANCELLED: 'CANC' } as Record<string, string>)[s] ?? 'NS';
+}
+
+/** Pozycja ze składu football-data ("Goalkeeper", "Defence", "Midfield", "Offence" albo szczegółowa, np. "Centre-Back"). */
+export function mapPosition(p?: string | null): Pos {
+  const s = (p ?? '').toLowerCase();
+  if (s.includes('goal')) return 'GK';
+  if (s.includes('defen') || s.includes('back')) return 'DEF';
+  if (s.includes('midfield')) return 'MID';
+  return 'FWD';
+}
+
+/** "Brighton & Hove Albion FC" i "Brighton and Hove Albion" → ta sama nazwa. */
+export const normTeam = (n: string) => n.toLowerCase().replace(/&/g, 'and').replace(/\ba?fc\b/g, '').replace(/[^a-z]/g, '');
+
+export interface OddsEvent {
+  commence_time: string; home_team: string; away_team: string;
+  bookmakers: { markets: { key: string; outcomes: { name: string; price: number }[] }[] }[];
+}
+
+/** Średni kurs 1X2 z bukmacherów dla meczu; dopasowanie po nazwach, a awaryjnie po godzinie i początku nazwy. */
+export function oddsFor(events: OddsEvent[], home: string, away: string, kickoff: string) {
+  const h = normTeam(home), a = normTeam(away), t = Date.parse(kickoff);
+  const e = events.find((x) => normTeam(x.home_team) === h && normTeam(x.away_team) === a)
+    ?? events.find((x) => Math.abs(Date.parse(x.commence_time) - t) < 3 * 3600_000
+      && (normTeam(x.home_team).slice(0, 5) === h.slice(0, 5) || normTeam(x.away_team).slice(0, 5) === a.slice(0, 5)));
+  if (!e) return null;
+  const avg = (name: string) => {
+    const ps = e.bookmakers.flatMap((b) => b.markets.filter((m) => m.key === 'h2h').flatMap((m) => m.outcomes.filter((o) => o.name === name).map((o) => o.price)));
+    return ps.length ? Math.round((ps.reduce((s, p) => s + p, 0) / ps.length) * 100) / 100 : null;
+  };
+  return { odds_home: avg(e.home_team), odds_draw: avg('Draw'), odds_away: avg(e.away_team) };
+}
+
+/** Stan tabeli strzelców sezonu dla jednego piłkarza. */
+export interface Tally { playerId: number; teamId: number; goals: number; assists: number }
+
+/**
+ * Darmowy football-data nie podaje strzelców w meczu, więc gole kolejki = różnica tabeli strzelców przed i po kolejce,
+ * przypisana do meczu drużyny piłkarza. Asysta to osobny wpis z playerId 0 (nie liczy się jako czyjś gol).
+ * shortcut: przy dwóch meczach drużyny w kolejce wszystko trafia do pierwszego; minuty goli nieznane (0).
+ */
+export function roundGoals(before: Tally[], after: Tally[], matches: { id: number; homeTeamId: number; awayTeamId: number }[]) {
+  const prev = new Map(before.map((t) => [t.playerId, t]));
+  const out = new Map<number, MatchFacts['goals']>(matches.map((m) => [m.id, []]));
+  for (const p of after) {
+    const m = matches.find((x) => x.homeTeamId === p.teamId || x.awayTeamId === p.teamId);
+    if (!m) continue;
+    const list = out.get(m.id)!;
+    for (let i = 0; i < p.goals - (prev.get(p.playerId)?.goals ?? 0); i++) list.push({ playerId: p.playerId, teamId: p.teamId, minute: 0 });
+    for (let i = 0; i < p.assists - (prev.get(p.playerId)?.assists ?? 0); i++) list.push({ playerId: 0, teamId: p.teamId, minute: 0, assistId: p.playerId });
+  }
+  return out;
+}
+
+/**
+ * Kolor karty z formy w sezonie w obrębie pozycji: top 10% złoto, następne 30% srebro, reszta brąz.
+ * Bez formy (0) zawsze brąz. shortcut: forma = gole + asysty, więc bramkarze są brązowi, dopóki nie ma danych o czystych kontach.
+ */
+export function assignTiers(players: { position: Pos; form: number }[]): Tier[] {
+  const out: Tier[] = players.map(() => 'bronze');
+  for (const pos of ['GK', 'DEF', 'MID', 'FWD'] as Pos[]) {
+    const idx = players.map((p, i) => i).filter((i) => players[i].position === pos).sort((x, y) => players[y].form - players[x].form);
+    idx.forEach((i, rank) => {
+      if (players[i].form <= 0) return;
+      if (rank < Math.ceil(idx.length * 0.1)) out[i] = 'gold';
+      else if (rank < Math.ceil(idx.length * 0.4)) out[i] = 'silver';
+    });
+  }
+  return out;
+}

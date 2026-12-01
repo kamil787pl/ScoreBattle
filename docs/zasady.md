@@ -1,0 +1,74 @@
+# ScoreBattle: aktualne zasady (28.11.2026: odchudzone karty i nowy cennik)
+
+Źródło prawdy: klikalny prototyp (`docs/prototyp.html`, online: https://claude.ai/artifact/1XbddduhpCr5TWTK8LNHeN).
+Starszy design doc (`docs/design-doc-v1.1.md`) opisuje skład i strzelców, które zastąpiły karty. Karty specjalne są na razie wycofane: `docs/karty-specjalne.md`. Prototyp może jeszcze pokazywać starsze karty.
+
+## W skrócie
+
+Liga znajomych (do 10 osób) gra cyklami: w cyklu każdy z każdym raz, a zwycięzca cyklu dostaje trofeum. Kolejny cykl startuje sam, a nowi gracze wchodzą od następnego cyklu. Co weekend grasz mecz H2H z jednym rywalem. Gole strzelasz trafionymi typami na prawdziwe mecze Premier League, a karty dokładają gole, podwajają typy albo kasują gole rywala. Tabela: wygrana 3 pkt, remis 1, porażka 0, potem bilans bramek.
+
+## Tydzień kolejki (czas polski)
+
+| Kiedy | Co |
+| --- | --- |
+| do środy 20:00 | Skreślasz rywalowi w ciemno 2 z 10 meczów kolejki. Możesz wysłać szpiega (15 minut z puli kart): podejrzy 2 losowe karty z talii rywala. |
+| czwartek rano | Odkrycie skreśleń. Zostaje Ci 8 meczów. |
+| do piątku 20:00 | Typujesz 5 z 8 meczów (1X2), możesz raz wymienić do 2 kart z ręki i zagrywasz karty. |
+| pierwszy gwizdek soboty | Odkrycie kart obu graczy. Mecz H2H "trwa" przez cały weekend. |
+| po ostatnim meczu | Serwer rozlicza wynik i monety. |
+
+## Gole
+
+- Trafiony typ = 1 gol. Trafiony typ z kursem 3.50 lub wyższym = 2 gole (próg podniesiony z 3.00, żeby remisy nie dawały zawsze 2 goli). Kursy służą tylko do oznaczenia ryzyka.
+- Mecz przełożony się nie liczy: typ i karty na niego przepadają.
+- Wynik nie spada poniżej 0.
+
+## Karty
+
+- Talia: 15 kart z kolekcji, co najmniej 1 bramkarz. Dopóki kolekcja jest mniejsza, talią jest cała kolekcja.
+- Ręka: 8 kart losowanych z talii na kolejkę. Raz na kolejkę możesz wymienić do 2 kart na losowe z talii.
+- Budżet: 90 minut na weekend, tyle samo dla każdego. Minuty to tylko waluta (bez okien czasowych). Szpieg kosztuje 15 minut.
+- Lepsza talia daje wybór, nie przewagę.
+
+| Karta | Rodzaj | Koszt | Efekt |
+| --- | --- | --- | --- |
+| Napastnik (np. Haaland) | piłkarz | brąz 10', srebro 20', złoto 30' | Strzeli w typowanym meczu: +2 gole. |
+| Pomocnik (np. Rice) | piłkarz | brąz 10', srebro i złoto 20' | W typowanym meczu: +1 za gola, +1 za asystę. |
+| Obrońca (np. Gabriel) | piłkarz | brąz 10', srebro i złoto 20' | W typowanym meczu: +1 za czyste konto, +1 za gola. |
+| Combo | dla piłkarzy z pola | | +1, gdy karta coś dała, a Ty trafiłeś typ "wygra jego drużyna". |
+| Bramkarz (np. Raya) | bramkarz | 10' | Czyste konto jego drużyny w typowanym meczu kasuje 1 gola rywala. |
+| Pewniak | taktyka | 30' | Wybrany własny typ liczy się podwójnie. |
+| Kontra | taktyka | 10' | Typ rywala w wybranym meczu nie wejdzie? +1 gol. |
+| Mur | taktyka | 20' | Kasuje pierwszego gola rywala w wybranym meczu. |
+| VAR | reakcja | 20' | Kasuje pierwszy punkt z karty piłkarza rywala. |
+
+- Karta piłkarza liczy się w meczu swojej drużyny, tylko jeśli go typujesz. Meczu skreślonego Tobie nie zagrasz.
+- Pewniak tylko na własny typ. Kontra i Mur na mecz, który rywal może typować.
+- Kolor karty piłkarza wynika z formy w sezonie w obrębie pozycji: złoto = top 10%, srebro = następne 30%, reszta brąz. Na darmowych danych forma to gole i asysty, więc bramkarze są na razie brązowi.
+- Start: 100 monet i 4 karty: Pewniak, Kontra, Mur, VAR.
+- Usunięte 28.11: Krycie, Spalony i Doliczony czas (Mur dublował Spalonego, Krycie prawie nic nie dawało, Doliczony czas nie działa bez minut goli).
+
+## Monety
+
+- Tylko z meczu H2H: wygrana 40, remis 20, porażka 10, plus 5 za każdego swojego gola.
+- Za monety kupujesz karty piłkarzy w sklepie (na zawsze): brąz 15, srebro 40, złoto 80. Złota karta to ok. 2 kolejki oszczędzania.
+- Monet nie da się kupić ani wypłacić (prawo hazardowe). Brak stawek i żetonów.
+
+## Wygląd i prawo
+
+- Szata "Tablica wyników": czarna tablica LED, bursztynowe świecące cyfry (#ffb000), font Teko.
+- Karty: własny wzór, tylko imię, nazwisko, pozycja, drużyna tekstem i statystyki. Bez zdjęć piłkarzy, herbów, strojów i logo ligi; nie kopiujemy wyglądu kart FIFA/EA FC.
+- Kursy pokazujemy bez nazw i logo bukmacherów.
+
+## Dane
+
+football-data.org (darmowy plan, 10 zapytań na minutę): terminarz, wyniki, składy z pozycjami, tabela strzelców z sezonu. The Odds API (darmowy plan, 500 kredytów na miesiąc, ok. 1 na kolejkę): kursy 1X2.
+
+Darmowy football-data nie podaje strzelców w meczu, minut goli ani kartek. Gole i asysty piłkarzy liczymy z różnicy tabeli strzelców przed i po kolejce, dlatego rozliczenie czeka ok. 4 godziny po ostatnim meczu. Liczby kosztów i progów są na oko, do strojenia po kilku kolejkach.
+
+## Otwarte decyzje
+
+- Pewniak na typie 3.50+ daje 4 gole. Może lepiej +1 zamiast podwojenia.
+- Czy ta sama karta piłkarza może być u kilku graczy w lidze (teraz: tak).
+- Karty specjalne i nagrody (wyzwania tygodnia): na razie brak, do zaprojektowania od nowa albo zbędne w MVP.
+- Asysty: tabela strzelców football-data może nie wypisywać piłkarzy z asystą bez gola. Jeśli się potwierdzi, pomocnik dostaje +1 tylko za gola.

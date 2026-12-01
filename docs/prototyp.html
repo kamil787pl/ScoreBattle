@@ -1,0 +1,909 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>ScoreBattle prototyp</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Teko:wght@500;600&family=Permanent+Marker&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: one phone-sized column (max 420px) centered on desktop; sticky top bar, bottom tab bar. Deliberately single dark theme: stadium at night. */
+:root{
+  --bg:#0b1712; --surface:#12241b; --surface2:#183026; --line:#264536;
+  --fg:#eaf2ec; --muted:#8ea999; --accent:#f3c44f; --accent-ink:#1d1606;
+  --win:#5fd38d; --loss:#ef6b5b; --draw:#a9b7ae;
+  --gk:#e0a83a; --def:#4f8fe0; --mid:#3fb27a; --fwd:#e0604f; --tac:#8a63d8; --spc:#c8406f; --rea:#3a3f4a;
+  --display:"Barlow Condensed","Arial Narrow",sans-serif;
+  --body:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+  color-scheme:dark;
+}
+/* Szaty graficzne do porównania (prototyp): data-skin na <html> */
+:root[data-skin="murawa"]{--bg:#1d5e34;--surface:#174a2a;--surface2:#1f5a35;--line:rgba(255,255,255,.38);--fg:#ffffff;--muted:#cfe3d4;--accent:#ffffff;--accent-ink:#14432a;--win:#b6f28f;--loss:#ff9a8a;--draw:#d9e6dc;color-scheme:dark}
+:root[data-skin="murawa"] .app{background:repeating-linear-gradient(180deg,#22693b 0 70px,#1d5e34 70px 140px)}
+:root[data-skin="murawa"] .top,:root[data-skin="murawa"] body::before{background:#1a5530}
+:root[data-skin="murawa"] .box,:root[data-skin="murawa"] .step,:root[data-skin="murawa"] .match{border:2px solid var(--line);background:rgba(16,58,32,.82)}
+:root[data-skin="led"]{--bg:#090909;--surface:#141414;--surface2:#1e1e1e;--line:#2c2c2c;--fg:#f5f5f5;--muted:#9b9b9b;--accent:#ffb000;--accent-ink:#1a1100;--win:#3ee06a;--loss:#ff4747;--draw:#a0a0a0;--display:"Teko","Arial Narrow",sans-serif;color-scheme:dark}
+:root[data-skin="led"] .app{background:radial-gradient(rgba(255,176,0,.08) 1px,transparent 1.6px) 0 0/7px 7px,#090909}
+:root[data-skin="led"] .score,:root[data-skin="led"] .logo b,:root[data-skin="led"] .tile b{color:var(--accent);text-shadow:0 0 10px rgba(255,176,0,.7)}
+:root[data-skin="led"] h1{font-size:34px;letter-spacing:.04em}
+:root[data-skin="taktyka"]{--bg:#1f2d27;--surface:#26372f;--surface2:#2e4238;--line:rgba(242,240,230,.28);--fg:#f2f0e6;--muted:#b9c3b9;--accent:#ffd84d;--accent-ink:#1f2d27;--win:#9be37f;--loss:#ff8a7a;--draw:#c9cfc6;--display:"Permanent Marker","Comic Sans MS",cursive;color-scheme:dark}
+:root[data-skin="taktyka"] .app{background:radial-gradient(60% 40% at 25% 15%,rgba(255,255,255,.06),transparent 70%),radial-gradient(50% 35% at 80% 70%,rgba(255,255,255,.04),transparent 70%),#1f2d27}
+:root[data-skin="taktyka"] .box,:root[data-skin="taktyka"] .step,:root[data-skin="taktyka"] .match{border:2px dashed var(--line)}
+:root[data-skin="taktyka"] h1,:root[data-skin="taktyka"] h2,:root[data-skin="taktyka"] .logo{text-transform:none;letter-spacing:0}
+*{box-sizing:border-box}
+html,body{background:var(--bg);color:var(--fg)}
+body{font-family:var(--body);font-size:14px;line-height:1.45}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.app{max-width:420px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column;background:var(--bg);border-inline:1px solid var(--line)}
+@media (max-width:440px){.app{border-inline:0}}
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);display:flex;align-items:center;justify-content:space-between;gap:8px;padding-block:12px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));border-bottom:1px solid var(--line)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.logo{font-family:var(--display);font-weight:800;font-size:22px;letter-spacing:.02em;text-transform:uppercase}
+.logo b{color:var(--accent)}
+.wallet{display:flex;gap:6px}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;background:var(--surface2);border:1px solid var(--line);font-weight:600;font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.dot.t{background:transparent;border:2px solid var(--fg)}
+main{flex:1;padding-block:16px 96px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:16px}
+h1,h2,h3{font-family:var(--display);font-weight:700;text-transform:uppercase;letter-spacing:.02em;margin:0;text-wrap:balance}
+h1{font-size:28px;line-height:1}
+h2{font-size:19px}
+.eyebrow{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);font-weight:600}
+.muted{color:var(--muted)}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px}
+.row{display:flex;align-items:center;gap:10px}
+.between{justify-content:space-between}
+.stack{display:flex;flex-direction:column;gap:10px}
+.btn{border:0;border-radius:12px;padding:12px 14px;font-weight:700;background:var(--accent);color:var(--accent-ink);text-align:center;width:100%}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)}
+.btn.sm{width:auto;padding:7px 12px;font-size:13px;border-radius:10px}
+.num{font-variant-numeric:tabular-nums}
+.proto{font-size:11.5px;color:var(--muted);border:1px dashed var(--line);border-radius:10px;padding:8px 10px}
+
+/* steps on home */
+.steps{display:grid;gap:8px}
+.step{display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:center;padding:12px;border-radius:12px;background:var(--surface);border:1px solid var(--line);text-align:left;width:100%}
+.step .n{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-family:var(--display);font-weight:800;font-size:18px;background:var(--surface2);border:1px solid var(--line)}
+.step.done .n{background:var(--win);color:#06170d;border-color:var(--win)}
+.step.now{border-color:var(--accent)}
+.step.now .n{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.step small{display:block;color:var(--muted)}
+.vs{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;text-align:center}
+.vs .who{font-weight:700}
+.vs .score{font-family:var(--display);font-weight:800;font-size:40px;line-height:1;font-variant-numeric:tabular-nums}
+
+/* coupon */
+.match{display:grid;gap:8px;padding:12px;border-radius:12px;background:var(--surface);border:1px solid var(--line)}
+.teams{display:flex;justify-content:space-between;gap:8px;font-weight:600}
+.odds{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.odd{border:1px solid var(--line);background:var(--surface2);border-radius:9px;padding:7px 4px;display:flex;flex-direction:column;align-items:center;font-variant-numeric:tabular-nums}
+.odd span{font-size:11px;color:var(--muted)}
+.odd b{font-size:15px}
+.odd.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.odd.on span{color:var(--accent-ink)}
+.stakes{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.chip{border:1px solid var(--line);background:transparent;border-radius:999px;padding:4px 10px;font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums}
+.chip.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.slip{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(64px + env(safe-area-inset-bottom,0px));width:min(420px,100%);padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));background:var(--surface2);border-top:1px solid var(--line);z-index:6;display:flex;gap:10px;align-items:center}
+.slip .info{flex:1;min-width:0;font-size:12.5px}
+.slip .info b{font-size:15px}
+.res{font-size:12px;font-weight:700;padding:2px 7px;border-radius:6px}
+.res.w{background:color-mix(in srgb,var(--win) 22%,transparent);color:var(--win)}
+.res.l{background:color-mix(in srgb,var(--loss) 22%,transparent);color:var(--loss)}
+
+/* cards */
+.filters{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.TAC{--c:var(--tac)} .SPC{--c:var(--spc)} .REA{--c:var(--rea)} .GK{--c:var(--gk)} .DEF{--c:var(--def)} .MID{--c:var(--mid)} .FWD{--c:var(--fwd)}
+.card{position:relative;display:flex;flex-direction:column;gap:6px}
+.card .btn{padding:6px 4px;font-size:11.5px}
+/* Own collectible shape: two clipped corners, foil streak, generic silhouette (no photos/crests). */
+.fc{--cut:13%;position:relative;aspect-ratio:5/7;width:100%;color:#fff;overflow:hidden;
+  clip-path:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%,0 var(--cut));
+  background:
+    linear-gradient(115deg,transparent 38%,rgba(255,255,255,.28) 46%,transparent 54%),
+    repeating-linear-gradient(60deg,rgba(255,255,255,.05) 0 2px,transparent 2px 9px),
+    radial-gradient(120% 70% at 70% 0%,color-mix(in srgb,var(--c) 90%,#fff) 0,var(--c) 35%,color-mix(in srgb,var(--c) 45%,#000) 80%);
+  display:flex;flex-direction:column;padding:9% 9% 8%}
+.fc::before{content:"";position:absolute;inset:3px;border:1px solid rgba(255,255,255,.35);clip-path:inherit;pointer-events:none}
+.fc .rt{position:absolute;top:9%;left:10%;display:flex;flex-direction:column;align-items:center;line-height:.85;z-index:1;text-shadow:0 2px 6px rgba(0,0,0,.35)}
+.fc .rt b{font-family:var(--display);font-weight:800;font-size:26px}
+.fc .rt span{font-family:var(--display);font-weight:700;font-size:11px;letter-spacing:.06em}
+.fc .rt i{font-style:normal;font-size:8px;font-weight:700;opacity:.85;margin-top:3px;max-width:34px;text-align:center;line-height:1.1}
+.fc .sil{position:relative;flex:1;min-height:0;margin-left:28%;
+  background:
+    radial-gradient(circle at 50% 34%,rgba(255,255,255,.32) 0 17%,transparent 17.5%),
+    radial-gradient(70% 46% at 50% 100%,rgba(255,255,255,.26) 0 99%,transparent 100%)}
+.fc .nm{font-family:var(--display);font-weight:800;font-size:13px;text-transform:uppercase;text-align:center;letter-spacing:.03em;line-height:1;padding-top:6px;border-top:1px solid rgba(255,255,255,.35);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fc .sts{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;margin-top:6px;font-variant-numeric:tabular-nums}
+.fc .sts b{display:block;font-family:var(--display);font-weight:800;font-size:13px;line-height:1}
+.fc .sts small{font-size:7.5px;font-weight:700;letter-spacing:.08em;opacity:.8}
+.owned{position:absolute;top:4px;right:4px;background:var(--win);color:#06170d;font-size:9px;font-weight:700;padding:2px 7px;border-radius:6px;z-index:2}
+
+/* pitch */
+.pitch{position:relative;border-radius:16px;padding:14px 8px;display:flex;flex-direction:column;gap:14px;
+  background:repeating-linear-gradient(180deg,#14402a 0 44px,#174a31 44px 88px);border:2px solid #2f6b4b}
+.pitch::before{content:"";position:absolute;left:12%;right:12%;bottom:-2px;height:18%;border:2px solid rgba(255,255,255,.25);border-bottom:0}
+.pitch::after{content:"";position:absolute;left:0;right:0;top:-2px;height:0;border-top:2px solid rgba(255,255,255,.25)}
+.line{display:flex;justify-content:space-evenly;gap:4px;position:relative;z-index:1}
+.slot{width:64px;display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:0;padding:0}
+.slot .tok{width:44px;height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;color:#fff;
+  clip-path:polygon(22% 0,100% 0,100% 82%,78% 100%,0 100%,0 18%);
+  background:linear-gradient(115deg,transparent 40%,rgba(255,255,255,.3) 48%,transparent 56%),radial-gradient(120% 80% at 70% 0%,color-mix(in srgb,var(--c) 90%,#fff),var(--c) 40%,color-mix(in srgb,var(--c) 45%,#000))}
+.slot .tok b{font-family:var(--display);font-weight:800;font-size:20px}
+.slot .tok small{font-family:var(--display);font-weight:700;font-size:11px;opacity:.9}
+.slot.empty .tok{clip-path:none;background:rgba(0,0,0,.3);border:2px dashed rgba(255,255,255,.55);border-radius:8px;color:rgba(255,255,255,.8);font-family:var(--display);font-weight:800;font-size:22px}
+.slot .lbl{font-size:10.5px;font-weight:600;background:rgba(0,0,0,.55);padding:1px 5px;border-radius:5px;max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seg{display:flex;background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px}
+.seg button{flex:1;border:0;background:transparent;border-radius:7px;padding:6px;font-weight:700;font-size:13px}
+.seg button.on{background:var(--fg);color:var(--bg)}
+
+/* sheet */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{width:min(420px,100%);max-height:75vh;overflow:auto;background:var(--surface);border-radius:18px 18px 0 0;padding-block:14px calc(18px + env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:10px}
+.pick{display:grid;grid-template-columns:40px 1fr auto;gap:10px;align-items:center;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--surface2);text-align:left;width:100%}
+.pick .tok{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-family:var(--display);font-weight:800;background:color-mix(in srgb,var(--c) 75%,#000)}
+
+/* match */
+.events{display:flex;flex-direction:column}
+.ev{display:grid;grid-template-columns:44px 1fr auto;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);align-items:start}
+.ev:last-child{border-bottom:0}
+.ev .min{font-family:var(--display);font-weight:700;font-size:16px;color:var(--muted)}
+.ev .what small{display:block;color:var(--muted);font-size:12px}
+.ev .eff{font-family:var(--display);font-weight:800;font-size:15px;white-space:nowrap}
+.me{color:var(--accent)} .opp{color:var(--loss)} .cancel{color:var(--muted);text-decoration:line-through}
+
+.lv-bar{height:4px;border-radius:2px;background:var(--surface2);margin-top:10px;overflow:hidden}
+.lv-bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .4s}
+.score.pop{animation:pop .5s ease-out}
+@keyframes pop{0%{transform:scale(1.35);color:var(--accent)}100%{transform:scale(1)}}
+.ev.new{animation:slide .35s ease-out}
+@keyframes slide{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.score.pop,.ev.new{animation:none}}
+/* v19: ręka jako czytelna lista kart */
+.hgroup{display:grid;gap:8px}
+.hgroup>h3{margin:6px 0 0;font:600 13px var(--body);text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.hl{display:grid;grid-template-columns:64px 1fr auto;gap:12px;align-items:stretch;width:100%;text-align:left;padding:0;border-radius:12px;background:var(--surface);border:1px solid var(--line);color:var(--fg);overflow:hidden;font:inherit}
+.hl.on{border:2px solid var(--accent);background:linear-gradient(90deg,rgba(255,176,0,.12),var(--surface) 60%)}
+.hl-ic{display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--k);color:#fff;font-family:var(--display);line-height:1;padding:8px 0}
+.hl-ic b{font-size:30px}.hl-ic small{font-size:13px;letter-spacing:.08em;opacity:.9}
+.hl-mid{display:grid;gap:3px;padding:10px 0;min-width:0}
+.hl-nm{font-size:16px;font-weight:700;line-height:1.2}
+.hl-kind{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.hl-ef{font-size:13.5px;line-height:1.35}
+.hl-st{font-size:12px;font-weight:600;display:flex;gap:6px;align-items:center}
+.hl-st:before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}
+.hl-st.ok{color:var(--win)}.hl-st.bad{color:var(--loss)}.hl-st.warn{color:var(--accent)}.hl-st.info{color:var(--muted)}
+.hl-cost{align-self:center;margin-right:12px;min-width:46px;text-align:center;padding:6px 8px;border-radius:10px;background:var(--surface2);border:1px solid var(--line);font:600 22px/1 var(--display)}
+.hl.on .hl-cost{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.hl.off{opacity:.55}
+.k-FWD{--k:var(--fwd)}.k-MID{--k:var(--mid)}.k-DEF{--k:var(--def)}.k-GK{--k:var(--gk)}.k-T{--k:var(--tac)}.k-R{--k:#5b6270}.k-S{--k:var(--spc)}
+/* v20: ręka = przegląd całej ręki naraz + szczegóły po stuknięciu */
+.zone{border:2px dashed var(--line);border-radius:14px;padding:10px;display:grid;gap:8px}
+.zone.full{border-style:solid;border-color:var(--accent)}
+.zone-h{display:flex;justify-content:space-between;align-items:center;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700}
+.zone-h b{font:600 22px/1 var(--display);color:var(--accent);letter-spacing:0}
+.mbar{height:8px;border-radius:4px;background:var(--surface2);overflow:hidden}.mbar i{display:block;height:100%;background:var(--accent)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.pchip{display:inline-flex;gap:6px;align-items:center;padding:6px 10px;border-radius:999px;background:var(--k);color:#fff;font-weight:700;font-size:13px;border:0}
+.pchip small{font-weight:600;opacity:.85}
+.hand2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mc2{position:relative;display:grid;gap:4px;align-content:start;min-height:112px;padding:10px 10px 10px 12px;border-radius:12px;border:0;text-align:left;color:#fff;font:inherit;
+ background:linear-gradient(160deg,color-mix(in srgb,var(--k) 92%,#fff 8%),color-mix(in srgb,var(--k) 55%,#000 45%));box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+.mc2-top{display:flex;justify-content:space-between;align-items:center;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.9}
+.mc2-cost{font:600 20px/1 var(--display);background:rgba(0,0,0,.35);padding:3px 7px;border-radius:8px;letter-spacing:0;opacity:1}
+.mc2-nm{font:600 26px/1 var(--display);letter-spacing:.02em;text-transform:uppercase}
+.mc2-ef{font-size:13px;line-height:1.25;font-weight:600}
+.mc2-bd{justify-self:start;margin-top:2px;font-size:11px;font-weight:800;padding:2px 7px;border-radius:6px;background:#fff;color:#111}
+.mc2-bd.bad{background:#111;color:#ff6b6b}.mc2-bd.warn{background:#ffe08a}
+.mc2.off{filter:grayscale(.85);opacity:.55}
+.big2{border-radius:16px;padding:16px;color:#fff;display:grid;gap:6px;background:linear-gradient(160deg,color-mix(in srgb,var(--k) 92%,#fff 8%),color-mix(in srgb,var(--k) 55%,#000 45%))}
+.big2 .mc2-nm{font-size:34px}.big2 p{margin:0;font-size:15px;line-height:1.4}
+/* v21: JEDNA karta w całej aplikacji (styl Tablica wyników). Kolor ramki = typ karty. */
+.t-P{--k:#ffb000}.t-GK{--k:#ffb000}.t-T{--k:#3ad0ff}.t-R{--k:#d9dde5}.t-S{--k:#ff3b5c}
+.sbc{position:relative;display:grid;gap:4px;align-content:start;padding:9px 10px 10px;border-radius:12px;text-align:left;font:inherit;color:var(--k);
+ background:radial-gradient(color-mix(in srgb,var(--k) 16%,transparent) 1px,transparent 1.4px) 0 0/5px 5px,#060606;
+ border:2px solid var(--k);box-shadow:0 0 12px color-mix(in srgb,var(--k) 35%,transparent),inset 0 0 16px color-mix(in srgb,var(--k) 12%,transparent)}
+.sbc-top{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+.sbc-top>span:first-child{overflow:hidden;text-overflow:ellipsis}
+.sbc-cost{font:600 20px/1 Teko,var(--display);border:1px solid var(--k);border-radius:6px;padding:3px 6px 0;text-shadow:0 0 6px var(--k);letter-spacing:0}
+.sbc-id{display:flex;align-items:baseline;gap:8px;min-width:0}
+.sbc-rt{font:600 34px/.9 Teko,var(--display);text-shadow:0 0 8px var(--k);flex:none}
+.sbc-nm{font:600 24px/.95 Teko,var(--display);color:#fff;text-transform:uppercase;letter-spacing:.03em;text-shadow:0 0 8px color-mix(in srgb,var(--k) 70%,transparent);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sbc-ef{font-size:12.5px;line-height:1.3;color:#ececec;font-weight:500}
+.sbc-bd{justify-self:start;font-size:11px;font-weight:700;padding:1px 7px;border-radius:5px;border:1px solid currentColor}
+.sbc-bd.ok{color:var(--win)}.sbc-bd.warn{color:#ffb000}.sbc-bd.bad{color:var(--loss)}.sbc-bd.info{color:#bbb}
+.sbc.off{filter:saturate(.15) brightness(.6)}
+.sbc.lg{padding:16px;gap:8px}.sbc.lg .sbc-rt{font-size:56px}.sbc.lg .sbc-nm{font-size:38px;white-space:normal}.sbc.lg .sbc-ef{font-size:15px}.sbc.lg .sbc-top{font-size:12px}.sbc.lg .sbc-cost{font-size:26px}
+.pchip.sbcchip{background:#060606;color:var(--k);border:1.5px solid var(--k);box-shadow:0 0 8px color-mix(in srgb,var(--k) 35%,transparent)}
+.pchip.sbcchip small{color:#ddd}
+.shopgrid .sbc{min-height:0}
+.hand2>*{min-width:0}
+.sbc-nm.long{font-size:19px;white-space:normal;line-height:.95}
+/* v22: pionowa karta kolekcjonerska (własny kształt, bez logo/zdjęć). Kolor = typ, u piłkarzy brąz/srebro/złoto wg oceny. */
+.fx{--a:#f7e08a;--b:#b8862b;--ink:#2a1c00;position:relative;width:100%;aspect-ratio:.68;padding:10px 10px 9px;border:0;font:inherit;text-align:center;color:var(--ink);
+ display:flex;flex-direction:column;clip-path:polygon(16% 0,84% 0,100% 8%,100% 92%,84% 100%,16% 100%,0 92%,0 8%);
+ background:linear-gradient(115deg,transparent 38%,rgba(255,255,255,.38) 47%,transparent 56%),repeating-linear-gradient(135deg,rgba(255,255,255,.07) 0 2px,transparent 2px 9px),linear-gradient(160deg,var(--a),var(--b))}
+.fx:after{content:"";position:absolute;inset:5px;clip-path:inherit;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--ink) 35%,transparent);pointer-events:none}
+.fx.bronze{--a:#f0c39b;--b:#8a5332;--ink:#2b1408}.fx.silver{--a:#f2f5f8;--b:#8a94a2;--ink:#1b2129}.fx.gold{--a:#fbe9a0;--b:#b8862b;--ink:#2a1c00}
+.fx.t-T{--a:#7fdcff;--b:#1d4e9e;--ink:#fff}.fx.t-R{--a:#8ff0d2;--b:#127566;--ink:#fff}.fx.t-S{--a:#ff86a3;--b:#6e0a25;--ink:#fff}
+.fx-rt{position:absolute;top:9%;left:11%;display:grid;justify-items:center;line-height:.85;z-index:1}
+.fx-rt b{font:600 40px/.85 Teko,var(--display)}.fx-rt small{font-size:12px;font-weight:800;letter-spacing:.06em}
+.fx-cost{position:absolute;top:8%;right:9%;z-index:1;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:rgba(0,0,0,.72);color:#ffb000;font:600 19px/1 Teko,var(--display);padding-top:3px;box-shadow:0 0 0 2px color-mix(in srgb,var(--ink) 30%,transparent)}
+.fx-art{height:40%;margin-top:4%;display:grid;place-items:end center;position:relative}
+.fx-art svg{height:100%;width:auto;fill:color-mix(in srgb,var(--ink) 30%,transparent)}
+.fx-sym{font:600 64px/1 Teko,var(--display);align-self:center;text-shadow:0 2px 0 rgba(0,0,0,.2)}
+.fx-nm{font:600 25px/1 Teko,var(--display);text-transform:uppercase;letter-spacing:.03em;padding:4px 0 2px;border-top:1.5px solid color-mix(in srgb,var(--ink) 40%,transparent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fx-nm.long{font-size:19px}
+.fx-st{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1.5px solid color-mix(in srgb,var(--ink) 40%,transparent);padding-bottom:3px}
+.fx-st b{display:block;font:600 19px/1 Teko,var(--display)}.fx-st small{font-size:8.5px;font-weight:800;letter-spacing:.06em}
+.fx-ef{font-size:11.5px;line-height:1.2;font-weight:700;margin-top:4px}
+.fx-bd{position:absolute;left:50%;bottom:4px;transform:translateX(-50%);z-index:1;white-space:nowrap;font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;background:#111;color:#fff;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.fx-bd.ok{background:#1f9d55}.fx-bd.warn{background:#ffb000;color:#1a1100}.fx-bd.bad{background:#c62828}
+.fx.off{filter:grayscale(.9) brightness(.55)}
+.fx.lg{width:230px;margin:0 auto}.fx.lg .fx-rt b{font-size:56px}.fx.lg .fx-nm{font-size:32px;white-space:normal}.fx.lg .fx-st b{font-size:24px}.fx.lg .fx-ef{font-size:13px}
+.fxbox{display:grid;gap:6px}
+/* v23: małe karty, 3 w rzędzie, sekcje wg pozycji/typu */
+.secgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 8px}.secgrid>*{min-width:0}
+.sec-h{white-space:nowrap;overflow:hidden}
+.hand3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.hand3>*{min-width:0}
+.sec{display:grid;gap:6px}.sec-h{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.sec-h i{width:10px;height:10px;border-radius:3px;background:var(--c)}.sec-h span{margin-left:auto;font-weight:600;letter-spacing:0;text-transform:none}
+.fx.sm{padding:7px 6px 6px;aspect-ratio:.72}
+.fx.sm .fx-rt{top:7%;left:9%}.fx.sm .fx-rt b{font-size:27px}.fx.sm .fx-rt small{font-size:9.5px}
+.fx.sm .fx-cost{width:26px;height:26px;font-size:14px;top:6%;right:7%}
+.fx.sm .fx-art{height:38%;margin-top:6%}.fx.sm .fx-sym{font-size:40px}
+.fx.sm .fx-nm{font-size:17px;padding:3px 0 1px}.fx.sm .fx-nm.long{font-size:13px}
+.fx.sm .fx-ef{font-size:10px;line-height:1.15;margin-top:2px}
+.fx.sm .fx-st b{font-size:15px}.fx.sm .fx-st small{font-size:7.5px}
+.fx.sm .fx-bd{font-size:9px;padding:1px 6px;bottom:2px}
+.fx.sm .fx-rt small[style]{font-size:8px!important}
+.fx.sel{outline:none;filter:none;transform:translateY(-4px)}.fx.sel:before{content:"⇄ wymień";position:absolute;inset:auto 0 38% 0;z-index:2;text-align:center;font:800 12px var(--body);color:#fff;background:#111c;padding:3px 0}
+/* v25: podsumowanie meczu */
+.sum{display:grid;gap:12px}
+.sum-hero{text-align:center;display:grid;gap:6px;padding:16px;border-radius:14px;border:2px solid var(--rc);background:radial-gradient(circle at 50% 0,color-mix(in srgb,var(--rc) 22%,transparent),transparent 70%),var(--surface)}
+.sum-hero .big{font:600 64px/0.9 Teko,var(--display);color:var(--rc);text-shadow:0 0 14px color-mix(in srgb,var(--rc) 60%,transparent)}
+.sum-hero .lbl{font:600 26px/1 Teko,var(--display);letter-spacing:.06em;color:var(--rc)}
+.cmp{display:grid;grid-template-columns:28px 1fr 96px 1fr 28px;gap:6px;align-items:center;font-size:13px}
+.cmp b{font:600 22px/1 Teko,var(--display);text-align:center}.cmp .l{text-align:center;color:var(--muted);font-size:12px}
+.cmp .bar{height:8px;border-radius:4px;background:var(--surface2);display:flex}.cmp .bar i{display:block;height:100%;border-radius:4px}
+.cmp .bar.me{justify-content:flex-end}.cmp .bar.me i{background:var(--accent)}.cmp .bar.op i{background:var(--loss)}
+.mvp{display:grid;grid-template-columns:104px 1fr;gap:12px;align-items:center}
+.res-row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:13px}
+.res-row:first-of-type{border-top:0}.res-row small{display:block;color:var(--muted);font-size:12px}
+.tag{font-size:12px;font-weight:800;padding:2px 8px;border-radius:6px;white-space:nowrap}.tag.g{background:color-mix(in srgb,var(--win) 20%,transparent);color:var(--win)}.tag.b{background:color-mix(in srgb,var(--loss) 20%,transparent);color:var(--loss)}.tag.n{background:var(--surface2);color:var(--muted)}
+.typs{display:flex;flex-wrap:wrap;gap:6px}
+.pay{display:grid;gap:4px;font-size:13.5px}.pay div{display:flex;justify-content:space-between}.pay .tot{border-top:1px solid var(--line);padding-top:6px;font-weight:800;font-size:15px;color:var(--accent)}
+details.feedbox summary{cursor:pointer;font-weight:700;padding:4px 0}
+/* v19: oś weekendu */
+.tl{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;position:relative}
+.tl div{display:grid;gap:2px;justify-items:center;text-align:center;font-size:11.5px;color:var(--muted);position:relative;padding-top:18px}
+.tl div:before{content:"";position:absolute;top:4px;width:12px;height:12px;border-radius:50%;background:var(--surface2);border:2px solid var(--line);z-index:1}
+.tl div:after{content:"";position:absolute;top:9px;left:50%;width:100%;height:2px;background:var(--line)}
+.tl div:last-child:after{display:none}
+.tl div.done:before{background:var(--win);border-color:var(--win)}.tl div.done:after{background:var(--win)}
+.tl div.now:before{background:var(--accent);border-color:var(--accent);box-shadow:0 0 10px var(--accent)}
+.tl div.now{color:var(--fg)}.tl b{font-size:12.5px}
+.cd{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:10px;background:var(--surface2);font-size:13px}
+.cd b{font:600 22px/1 var(--display);color:var(--accent)}
+.rules{display:grid;gap:6px;margin:0;padding:0;list-style:none;font-size:13px}
+.rules li{display:grid;grid-template-columns:22px 1fr;gap:8px;align-items:start}
+.rules i{font-style:normal;width:22px;height:22px;border-radius:6px;display:grid;place-items:center;font-weight:800;font-size:12px;background:var(--surface2);color:var(--accent)}
+/* v19: Twoje karty w meczu + czytelne kursy */
+.mycards{display:flex;flex-wrap:wrap;gap:6px}
+.mc{font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--k);color:#fff}
+.ominis{display:flex;flex-wrap:wrap;gap:6px;font-size:12px}
+.omini{padding:2px 7px;border-radius:6px;background:var(--surface2);color:var(--muted);font-variant-numeric:tabular-nums}
+.omini.risky{color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.odd .on2{font-size:10.5px}
+.odd.risky:not(.on){border-color:var(--accent)}
+.hc{position:relative;background:none;border:0;padding:0;text-align:left;transition:transform .15s}
+.hc.on{transform:translateY(-6px)}
+.hc.on .fc{outline:3px solid var(--accent);outline-offset:-3px}
+.hc .cost{position:absolute;top:7%;right:9%;z-index:2;min-width:22px;padding:0 5px;height:22px;border-radius:11px;display:grid;place-items:center;background:var(--accent);color:var(--accent-ink);font-family:var(--display);font-weight:800;font-size:14px}
+.hc .owned{top:-8px;left:50%;right:auto;transform:translateX(-50%);background:var(--accent);color:var(--accent-ink);white-space:nowrap}
+.hc .fc .nm{white-space:normal}
+.fc .desc{font-size:8.5px;line-height:1.25;text-align:center;opacity:.92;margin-top:5px;min-height:3.75em}
+.pips{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
+.pips i{height:10px;border-radius:3px;background:var(--accent)}
+.pips i.used{background:var(--surface2);border:1px solid var(--line)}
+.ev.reveal{background:color-mix(in srgb,var(--tac) 18%,transparent);border-radius:10px;padding-inline:8px;border-bottom:0}
+.avatar{width:32px;height:32px;border-radius:50%;border:2px solid var(--accent);background:var(--surface2);color:var(--fg);font-family:var(--display);font-weight:800;font-size:13px;display:grid;place-items:center;padding:0}
+.avatar.big{width:60px;height:60px;font-size:22px;flex:none}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+.box .tile{background:var(--surface2)}
+.tile b{font-family:var(--display);font-weight:800;font-size:26px;line-height:1}
+.tile span{font-size:11.5px;color:var(--muted)}
+.bars{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;height:120px;align-items:end;border-bottom:1px solid var(--line);padding-bottom:2px}
+.bars .col{display:flex;flex-direction:column;align-items:center;gap:4px;height:100%}
+.bars .pair{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:2px}
+.bars .pair i{width:40%;border-radius:3px 3px 0 0;min-height:2px}
+.bars span{font-size:10px;font-weight:700;font-variant-numeric:tabular-nums}
+.bars span.w{color:var(--win)} .bars span.d{color:var(--draw)} .bars span.l{color:var(--loss)}
+.legend{font-size:11px;color:var(--muted);display:flex;align-items:center;gap:5px}
+.legend i,.sw{display:inline-block;width:10px;height:10px;border-radius:3px}
+.stackbar{display:flex;height:14px;border-radius:7px;overflow:hidden;gap:2px}
+.ach{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.badge{border:1px dashed var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:3px;opacity:.55}
+.badge.on{border:1px solid var(--accent);opacity:1;background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.badge b{font-family:var(--display);font-size:17px;text-transform:uppercase}
+.badge span{font-size:11.5px;color:var(--muted)}
+.banrow{width:100%;text-align:left;color:inherit;font:inherit}
+.match.banned{opacity:.55;border-color:var(--loss)}
+.match.banned .teams span:first-child{text-decoration:line-through}
+.bell{position:relative;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:var(--surface2);display:grid;place-items:center;padding:0}
+.bell svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.dotn{position:absolute;top:-4px;right:-4px;min-width:17px;height:17px;border-radius:9px;background:var(--loss);color:#fff;font-size:10.5px;font-weight:700;display:grid;place-items:center;padding:0 4px}
+.news{display:grid;grid-template-columns:36px 1fr;gap:10px;padding:12px;border-radius:12px;background:var(--surface);border:1px solid var(--line)}
+.news.unread{border-color:var(--accent)}
+.ni{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-size:17px;background:var(--surface2)}
+.ni.k-mecz{color:var(--accent)} .ni.k-kontuzje{color:var(--loss)} .ni.k-karty{color:var(--win)}
+/* table */
+.tablewrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:8px 4px;text-align:center;border-bottom:1px solid var(--line);font-size:13px}
+th{font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+td.n,th.n{text-align:left}
+tr.you td{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+tr.you td.n{font-weight:700}
+td.pts{font-weight:800}
+.form5{display:flex;gap:2px;justify-content:center}
+.form5 i{width:8px;height:8px;border-radius:2px;background:var(--draw)}
+.form5 i.w{background:var(--win)} .form5 i.l{background:var(--loss)}
+
+/* tabs */
+.tabs{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(420px,100%);display:grid;grid-template-columns:repeat(5,1fr);background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);z-index:7}
+.tabs button{background:none;border:0;padding:8px 0 10px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:600;color:var(--muted)}
+.tabs button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tabs button.on{color:var(--accent)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(64px + env(safe-area-inset-top,0px));background:var(--fg);color:var(--bg);padding:9px 14px;border-radius:10px;font-weight:600;font-size:13px;z-index:30;max-width:calc(100% - 32px)}
+@media (prefers-reduced-motion:no-preference){.screen{animation:in .18s ease-out}@keyframes in{from{opacity:.4;transform:translateY(4px)}to{opacity:1;transform:none}}}
+</style>
+
+<div class="app">
+  <header class="top">
+    <div class="logo">Score<b>Battle</b></div>
+    <div class="wallet">
+      <span class="pill" title="Monety na karty"><i class="dot"></i><span id="w-coin"></span> mon.</span>
+      <button class="bell" data-go="news" aria-label="Centrum wiadomości"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span id="w-unread" class="dotn">5</span></button>
+      <button class="avatar" data-go="profil" aria-label="Twój profil">TY</button>
+    </div>
+  </header>
+  <main id="view"></main>
+  <div id="slip"></div>
+  <nav class="tabs" id="tabs"></nav>
+</div>
+<div id="overlay"></div>
+<div id="toast" hidden class="toast"></div>
+
+<script>
+const ICONS={
+  home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+  kupon:'<path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+  sklep:'<rect x="4" y="3" width="11" height="15" rx="2"/><path d="M9 21h9a2 2 0 0 0 2-2V7"/>',
+  reka:'<rect x="3" y="6" width="9" height="14" rx="1.5" transform="rotate(-12 7 13)"/><rect x="11" y="4" width="9" height="14" rx="1.5" transform="rotate(10 15 11)"/>',
+  liga:'<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H4a3 3 0 0 0 4 4M16 6h4a3 3 0 0 1-4 4M12 13v4M8 21h8M9 17h6"/>'
+};
+const TABS=[['home','Start'],['kupon','Kupon'],['sklep','Sklep'],['reka','Ręka'],['liga','Liga']];
+
+// Przykładowe dane. Kolejka 13, weekend 28–30 listopada 2026. Kursy i wyniki zmyślone.
+const MATCHES=[
+  {id:1,h:'Arsenal',a:'Brentford',when:'Sob 13:30',o:[1.42,4.60,7.00],r:0,sc:'2:0'},
+  {id:2,h:'Man City',a:'Fulham',when:'Sob 16:00',o:[1.38,5.00,7.50],r:0,sc:'3:1'},
+  {id:3,h:'Everton',a:'Newcastle',when:'Sob 16:00',o:[3.10,3.30,2.30],r:2,sc:'1:2'},
+  {id:8,h:'Wolves',a:'Nottingham Forest',when:'Sob 16:00',o:[2.60,3.30,2.70],r:2,sc:'0:1'},
+  {id:4,h:'Bournemouth',a:'Aston Villa',when:'Sob 18:30',o:[2.45,3.40,2.80],r:1,sc:'1:1'},
+  {id:9,h:'Leeds',a:'Crystal Palace',when:'Ndz 15:00',o:[2.50,3.30,2.90],r:0,sc:'2:1'},
+  {id:5,h:'Tottenham',a:'Brighton',when:'Ndz 15:00',o:[2.05,3.60,3.40],r:0,sc:'2:1'},
+  {id:6,h:'Chelsea',a:'Liverpool',when:'Ndz 17:30',o:[2.70,3.50,2.50],r:1,sc:'1:1'},
+  {id:10,h:'Sunderland',a:'Burnley',when:'Pon 19:00',o:[2.10,3.30,3.60],r:1,sc:'1:1'},
+  {id:7,h:'Man United',a:'West Ham',when:'Pon 21:00',o:[1.75,3.90,4.40],r:0,sc:'2:0'},
+];
+const P=(id,n,t,pos,price,form)=>({id,n,t,pos,price,form});
+const PLAYERS=[
+  P(1,'David Raya','Arsenal','GK',30,'8 czystych kont'),
+  P(2,'Alisson','Liverpool','GK',28,'6 czystych kont'),
+  P(3,'Jordan Pickford','Everton','GK',20,'5 czystych kont'),
+  P(4,'William Saliba','Arsenal','DEF',30,'1 gol, 8 cz.k.'),
+  P(5,'Gabriel','Arsenal','DEF',32,'3 gole, 8 cz.k.'),
+  P(6,'Virgil van Dijk','Liverpool','DEF',28,'2 gole, 6 cz.k.'),
+  P(7,'Joško Gvardiol','Man City','DEF',26,'2 gole, 5 cz.k.'),
+  P(8,'Marc Cucurella','Chelsea','DEF',22,'1 gol, 4 cz.k.'),
+  P(9,'Pedro Porro','Tottenham','DEF',22,'1 gol, 3 cz.k.'),
+  P(10,'Declan Rice','Arsenal','MID',36,'4 gole'),
+  P(11,'Cole Palmer','Chelsea','MID',48,'6 goli'),
+  P(12,'Bruno Fernandes','Man United','MID',40,'4 gole'),
+  P(13,'Florian Wirtz','Liverpool','MID',42,'3 gole'),
+  P(14,'Morgan Rogers','Aston Villa','MID',30,'4 gole'),
+  P(15,'Bukayo Saka','Arsenal','MID',44,'5 goli'),
+  P(16,'Erling Haaland','Man City','FWD',60,'14 goli'),
+  P(17,'Alexander Isak','Liverpool','FWD',50,'6 goli'),
+  P(18,'Antoine Semenyo','Bournemouth','FWD',38,'7 goli'),
+  P(19,'Ollie Watkins','Aston Villa','FWD',34,'5 goli'),
+  P(20,'Jarrod Bowen','West Ham','FWD',30,'4 gole'),
+];
+// [gole, asysty, czyste konta] w tym sezonie (przykładowe)
+const ST={1:[0,0,8],2:[0,0,6],3:[0,0,5],4:[1,1,8],5:[3,0,8],6:[2,1,6],7:[2,2,5],8:[1,3,4],9:[1,4,3],10:[4,3,2],11:[6,5,0],12:[4,6,0],13:[3,5,0],14:[4,4,0],15:[5,6,0],16:[14,2,0],17:[6,2,0],18:[7,3,0],19:[5,3,0],20:[4,4,0]};
+const rating=p=>Math.min(92,60+Math.round(p.price/2));
+const POS={GK:'BR',DEF:'OBR',MID:'POM',FWD:'NAP'};
+const OPP='Marek „Kopacz”';
+const MIN=90; // waluta kart: każdy gracz ma co weekend 90 minut
+// Talia gracza: na ten weekend wylosowane 6 kart (w prawdziwej grze losowane z talii 12 kart)
+const CARDS=[
+  {id:'c16',kind:'P',pid:16,cost:30},
+  {id:'c10',kind:'P',pid:10,cost:15},
+  {id:'c1',kind:'GK',pid:1,cost:15},
+  {id:'pew',kind:'T',name:'Pewniak',cost:30,need:'typ',desc:'Wybrany typ liczy się podwójnie.'},
+  {id:'kon',kind:'T',name:'Kontra',cost:15,need:'match',desc:'Jeśli typ rywala w tym meczu nie wejdzie, masz +1 gola.'},
+  {id:'var',kind:'R',name:'VAR',cost:10,desc:'Kasuje pierwszego gola strzelca rywala.'},
+  // Karty specjalne: rzadkie, max 1 zagrana na weekend
+  {id:'cze',kind:'S',name:'Czerwona kartka',cost:30,desc:'Piłkarz rywala z kartką? Jego gol się nie liczy.'},
+  {id:'spa',kind:'S',name:'Spalony',cost:20,desc:'Kasuje pierwszego gola rywala z typu.'},
+  {id:'mur',kind:'T',name:'Mur',cost:20,desc:'Kasuje pierwszego gola rywala w kolejce.'},
+  {id:'c19',kind:'P',pid:19,cost:15},{id:'c20',kind:'P',pid:20,cost:15},{id:'c12',kind:'P',pid:12,cost:20},
+  {id:'c14',kind:'P',pid:14,cost:15},{id:'c5',kind:'P',pid:5,cost:15},{id:'c4',kind:'P',pid:4,cost:10},
+];
+// Talia 15 kart (z kolekcji, max 2 specjalne). Co kolejkę losujesz 8, raz możesz wymienić do 2.
+// shortcut: los ustalony na sztywno, żeby demo było powtarzalne; w aplikacji tasowanie talii.
+const HAND0=['c16','c10','c1','pew','kon','var','cze','c19'];
+const DRAW0=['c12','spa','c20','mur','c14','c5','c4']; // kolejność dobierania przy wymianie
+const DECK_N=15, HAND_N=8, SWAP_N=2;
+const STOPPAGE={4:"90+1'",7:"90+3'"}; // przykładowe gole w doliczonym czasie
+// Skreślenia: każdy skreśla rywalowi 2 mecze w ciemno do środy 20:00
+const BANS=2, PICKS=5, SPY=15; // szpieg kosztuje minuty z weekendowej puli
+const RIVAL_BANS=[2,7]; // Marek skreśla Ci mecze City i Man United (jego szpieg podejrzał Haalanda)
+// Ulubione typy Marka w kolejności; bierze 5 pierwszych, których mu nie skreśliłeś. Pewniak idzie na pierwszy.
+const RIVAL_PREF=[[2,0],[1,0],[5,0],[9,0],[6,2],[3,1],[10,1],[7,2],[4,0],[8,2]];
+const rivalPicks=()=>RIVAL_PREF.filter(([m])=>!S.bans.includes(m)).slice(0,PICKS);
+const mLabel=(m,i)=>i===1?'remis':(i===0?m.h:m.a)+' wygra';
+function rivalEv(){
+  const rp=rivalPicks(), ev=rp.map(([id,i],k)=>{const m=M(id),hit=m.r===i;return {m:id,t:`Typ Marka: ${mLabel(m,i)}${k===0?' + Pewniak':''}`,d:hit?gv(m,i)*(k===0?2:1):0,typ:1}});
+  const isak=rp.some(([id])=>id===6);
+  ev.push(isak?{m:6,t:'Karta Marka: Alexander Isak',d:1,scorer:1,note:'strzelił gola'}:{m:6,t:'Karta Marka: Alexander Isak',d:0,note:'strzelił, ale Marek nie typował tego meczu, karta przepada'});
+  return ev;
+}
+const rivalCards=()=>`Alexander Isak, Pewniak na ${M(rivalPicks()[0][0]).h}, Mur`;
+
+const S={
+  tab:'home', coins:58, goals:null,
+  picks:{}, // matchId -> 0|1|2
+  played:{}, // cardId -> matchId (albo 0, gdy karta nie potrzebuje meczu)
+  placed:false, settled:false,
+  bans:[], bansDone:false, spy:false, ban_me:()=>RIVAL_BANS,
+  hand:[...HAND0], draw:[...DRAW0], swapMode:false, swapSel:[], swapped:false,
+  spent:new Set(), // zagrane karty specjalne są jednorazowe
+  owned:new Set([1,4,5,6,8,10,12,14,16,19,20,9]),
+  posFilter:'ALL',
+};
+const pl=id=>PLAYERS.find(p=>p.id===id);
+const $=s=>document.querySelector(s);
+const M=id=>MATCHES.find(m=>m.id==id);
+const C=id=>CARDS.find(c=>c.id===id);
+const LBL=['1','X','2'];
+const RISKY=3.5; // balans v27: próg podniesiony z 3.00, żeby remisy (zwykle ~3.30) nie dawały zawsze 2 goli
+const gv=(m,i)=>m.o[i]>=RISKY?2:1;
+const nPicks=()=>Object.keys(S.picks).length;
+const maxGoals=()=>Object.entries(S.picks).reduce((a,[id,i])=>a+gv(M(id),i),0);
+const used=()=>Object.keys(S.played).reduce((a,id)=>a+C(id).cost,0)+(S.spy?SPY:0);
+const kartText=n=>n===1?'1 karta':n%10>1&&n%10<5&&(n<10||n>20)?n+' karty':n+' kart';
+const golText=n=>n===1?'1 gol':n>1&&n<5?n+' gole':n+' goli';
+const teamMatch=t=>MATCHES.find(m=>m.h===t||m.a===t);
+const cardName=c=>c.pid?pl(c.pid).n:c.name;
+const PDESC={FWD:'Strzeli w typowanym meczu? +2 gole.',MID:'W typowanym meczu: +1 za gola, +1 za asystę.',DEF:'W typowanym meczu: +1 za czyste konto, +1 za gola.'};
+const PSHORT={FWD:'+2 gole, gdy strzeli',MID:'+1 gol / +1 asysta',DEF:'+1 cz. konto / +1 gol',GK:'Czyste konto = −1 gol rywala'};
+const shortOf=c=>c.pid?PSHORT[c.kind==='GK'?'GK':pl(c.pid).pos]:SHORT[c.id];
+const cardDesc=c=>c.kind==='P'?PDESC[pl(c.pid).pos]+' Combo: +1, jeśli typujesz wygraną jego drużyny.':c.kind==='GK'?'Czyste konto jego drużyny kasuje gola rywala.':c.desc;
+const KC=c=>c.pid?pl(c.pid).pos:c.kind; // klasa koloru karty
+const ICO={pew:'×2',kon:'+1',var:'VAR',cze:'■',spa:'⚑',dol:'90+'};
+const KIND={T:'Taktyka',R:'Reakcja',S:'Specjalna · jednorazowa'};
+const myCardsIn=m=>CARDS.filter(c=>c.pid&&S.hand.includes(c.id)&&!S.spent.has(c.id)&&teamMatch(pl(c.pid).t)===m);
+const myChips=m=>{const l=myCardsIn(m);return l.length?`<div class="mycards">${l.map(c=>`<span class="mc k-${KC(c)}">Twoja karta: ${pl(c.pid).n.split(' ').slice(-1)[0]}</span>`).join('')}</div>`:''};
+const side=(m,i)=>i===1?'Remis':i===0?m.h:m.a;
+function cardStatus(c){
+  const tgt=S.played[c.id];
+  if(c.pid){const m=teamMatch(pl(c.pid).t),l=`${m.h} – ${m.a}`;
+    if(S.bansDone&&S.ban_me().includes(m.id))return['bad',`${l}: skreślony, karta nic nie da`];
+    if(S.picks[m.id]!==undefined)return['ok',`${l}: typujesz`];
+    return['warn',`${l}: wytypuj ten mecz, żeby karta działała`];}
+  if(tgt)return['ok',`Zagrana na: ${M(tgt).h} – ${M(tgt).a}`];
+  if(c.need==='typ')return['info','Po zagraniu wybierasz jeden ze swoich typów'];
+  if(c.need==='match')return['info','Po zagraniu wybierasz mecz'];
+  return['info','Działa w całej kolejce'];
+}
+const SCORED=new Set([16,10,11,17,5,19]); // przykładowi strzelcy kolejki 13: Haaland, Rice, Palmer, Isak, Gabriel, Watkins
+const ASSIST=new Set([15,12,14]); // asysty: Saka, Fernandes, Rogers
+function playerPts(c,m,i){ // balans v27: punkty zależą od pozycji + combo z typem
+  const p=pl(c.pid),[h,a]=m.sc.split(':').map(Number),home=m.h===p.t,cs=(home?a:h)===0;
+  const parts=[];if(SCORED.has(p.id))parts.push(['strzelił gola',p.pos==='FWD'?2:1]);if(p.pos==='MID'&&ASSIST.has(p.id))parts.push(['asysta',1]);if(p.pos==='DEF'&&cs)parts.push(['czyste konto',1]);
+  let d=parts.reduce((x,y)=>x+y[1],0);const combo=d>0&&i===(home?0:2)&&m.r===i;if(combo){d++;parts.push(['combo z typem',1])}
+  return {d,note:parts.length?parts.map(x=>x[0]+' +'+x[1]).join(', '):'bez gola i asysty'};
+}
+// Karty i typy Marka (przykład): Pewniak na Man City, Isak, Mur
+
+function buildLive(){
+  const RIVAL_EV=rivalEv();
+  const ev=[{when:'Sob 13:30',head:`Ty: ${Object.keys(S.played).map(id=>cardName(C(id))).join(', ')||'bez kart'}`,txt:'Odkrycie kart',note:`Marek: ${rivalCards()}`,side:'info',d:0}];
+  let wallUsed=false, varUsed=false, spaUsed=false, murUsed=false;
+  const push=(e)=>{ev.push(e);if(e.d>0&&!wallUsed){wallUsed=true;ev.push({when:e.when,head:e.head,txt:'Mur Marka',note:'kasuje Twojego pierwszego gola',side:'oppshield',d:0,osh:1})}};
+  MATCHES.forEach(m=>{
+    const head=`${m.h} ${m.sc} ${m.a}`, i=S.picks[m.id];
+    if(i!==undefined){const hit=m.r===i, pew=S.played.pew===m.id;push({when:m.when,head,txt:`Twój typ: ${LBL[i]} @ ${m.o[i].toFixed(2)}${pew?' + Pewniak':''}`,side:hit?'me':'miss',d:hit?gv(m,i)*(pew?2:1):0})}
+    CARDS.filter(c=>c.id in S.played&&c.kind==='P'&&teamMatch(pl(c.pid).t)===m).forEach(c=>{const pp=playerPts(c,m,i),sc=pp.d>0,typed=i!==undefined,hit=sc&&typed;push({when:m.when,head,txt:`Twoja karta: ${pl(c.pid).n}`,side:hit?'me':'miss',d:hit?pp.d:0,note:!typed?(S.ban_me().includes(m.id)?'mecz skreślony przez Marka, karta przepada':'nie typowałeś tego meczu, karta przepada'):pp.note})});
+    if('dol' in S.played&&i!==undefined&&STOPPAGE[m.id])push({when:m.when,head,txt:'Twoja karta: Doliczony czas',note:`gol w ${STOPPAGE[m.id]}`,side:'me',d:1});
+    if('c1' in S.played&&teamMatch('Arsenal')===m&&i===undefined)ev.push({when:m.when,head,txt:'Twoja karta: David Raya',side:'miss',d:0,note:'nie typowałeś meczu Arsenalu, karta przepada'});
+    else if('c1' in S.played&&teamMatch('Arsenal')===m){const [h,a]=m.sc.split(':').map(Number);const cs=(m.h==='Arsenal'?a:h)===0;ev.push({when:m.when,head,txt:'Twoja karta: David Raya',side:cs?'shield':'miss',d:0,shield:cs?1:0,note:cs?'czyste konto, kasuje gola rywala':'stracił gola'})}
+    RIVAL_EV.filter(r=>r.m===m.id).forEach(r=>{
+      ev.push({when:m.when,head,txt:r.t,note:r.note,side:r.d?'opp':'miss',d:0,od:r.d});
+      if(r.scorer&&r.d&&'cze' in S.played){ev.push({when:m.when,head,txt:'Twoja karta: Czerwona kartka',note:"Isak dostał kartkę w 64', jego gol się nie liczy",side:'shield',d:0,shield:1})}
+      else if(r.scorer&&r.d&&'var' in S.played&&!varUsed){varUsed=true;ev.push({when:m.when,head,txt:'Twoja karta: VAR',note:'gol Isaka anulowany',side:'shield',d:0,shield:1})}
+      if(r.d&&'mur' in S.played&&!murUsed){murUsed=true;ev.push({when:m.when,head,txt:'Twoja karta: Mur',note:'pierwszy gol Marka anulowany',side:'shield',d:0,shield:1})}
+      if(r.typ&&r.d&&'spa' in S.played&&!spaUsed){spaUsed=true;ev.push({when:m.when,head,txt:'Twoja karta: Spalony',note:'pierwszy gol z typu Marka anulowany',side:'shield',d:0,shield:1})}
+      if(r.typ&&S.played.kon===m.id){const hit=!r.d;push({when:m.when,head,txt:'Twoja karta: Kontra',note:hit?'typ Marka nie wszedł':'typ Marka wszedł',side:hit?'me':'miss',d:hit?1:0})}
+    });
+    if(S.played.kon===m.id&&!RIVAL_EV.some(r=>r.m===m.id&&r.typ))ev.push({when:m.when,head,txt:'Twoja karta: Kontra',note:'Marek nie typował tego meczu',side:'miss',d:0});
+  });
+  return ev;
+}
+function liveScore(n){let me=0,opp=0,sh=0,osh=0;S.live.slice(0,n).forEach(e=>{me+=e.d;opp+=e.od||0;sh+=e.shield||0;osh+=e.osh||0});return{me:Math.max(0,me-osh),opp:Math.max(0,opp-sh),sh,osh}}
+
+function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>el.hidden=true,2200)}
+function go(t){if(t==='news'){S.newsRead=true;setTimeout(()=>{const u=$('#w-unread');if(u)u.hidden=true},1500)}S.tab=t;location.hash=t;render();window.scrollTo(0,0)}
+function header(){ $('#w-coin').textContent=S.coins }
+function tabs(){
+  $('#tabs').innerHTML=TABS.map(([k,l])=>`<button class="${S.tab===k||((S.tab==='mecz'&&k==='liga')||(S.tab==='live'&&k==='kupon'))?'on':''}" data-go="${k}" aria-label="${l}"><svg viewBox="0 0 24 24">${ICONS[k]}</svg>${l}</button>`).join('');
+}
+
+const SKINS=[['stadion','Stadion nocą'],['murawa','Murawa'],['led','Tablica wyników'],['taktyka','Tablica taktyczna']];
+const V={};
+V.home=()=>{
+  const c1=nPicks()===5, c2=Object.keys(S.played).length>0||S.placed;
+  const step=(n,t,d,done,now,to)=>`<button class="step ${done?'done':''} ${now?'now':''}" data-go="${to}"><span class="n">${done?'✓':n}</span><span><b>${t}</b><small>${d}</small></span><span class="muted">›</span></button>`;
+  return `
+  <div class="stack" style="gap:4px"><span class="eyebrow">Kolejka 13 · 28–30 listopada</span><h1>Twój weekend</h1></div>
+  ${(()=>{const now=!S.bansDone?0:!S.placed?2:3;const TL=[['Śr 20:00','Skreślenia'],['Czw rano','Odkrycie skreśleń'],['Pt 20:00','Typy i karty'],['Sob 13:30','Start meczu']];
+   const CD=[['Do końca skreśleń','2 dni 6 h'],,['Do zamknięcia typów i kart','1 dzień 4 h'],['Do startu meczu','17 h']][now];
+   return `<div class="box stack" style="gap:10px"><div class="tl">${TL.map(([w,t],i)=>`<div class="${i<now?'done':i===now?'now':''}"><b>${w}</b>${t}</div>`).join('')}</div><div class="cd"><span>${CD[0]}</span><b>${CD[1]}</b></div></div>`})()}
+  <div class="steps">
+    ${step(1,'Skreśl i typuj',c1?`5 typów · do ${golText(maxGoals())}`:S.bansDone?'Marek skreślił Ci 2 mecze. Wybierz 5 z 8. Do piątku 20:00.':'Skreśl Markowi 2 z 10 meczów do środy 20:00, potem typuj 5.',c1,!c1,'kupon')}
+    ${step(2,'Zagraj karty',c2?`Zagrane: ${kartText(Object.keys(S.played).length)} · ${used()}/${MIN} minut`:`Masz ${HAND_N} kart z talii ${DECK_N} i ${MIN} minut do wydania. Karty odkryjecie w sobotę o 13:30.`,c2,c1&&!c2,'reka')}
+    ${step(3,'Rozbuduj talię',`Masz ${S.coins} monet. Dostajesz je za mecze H2H.`,false,false,'sklep')}
+  </div>
+  <div class="box stack">
+    <div class="row between"><span class="eyebrow">Twój mecz w tej kolejce</span><span class="pill">Liga „Piątkowa Paka”</span></div>
+    <div class="vs"><div class="who">Ty<br><small class="muted">3. miejsce</small></div><div class="score ${S.goals?'':'muted'}">${S.goals?S.goals.me+':'+S.goals.opp:'vs'}</div><div class="who">${OPP}<br><small class="muted">2. miejsce</small></div></div>
+    <ul class="rules"><li><i>1</i><span>Trafiony typ = 1 gol, ryzykowny (kurs 3.50+) = 2 gole.</span></li><li><i>+</i><span>Piłkarze: napastnik +2 za gola, pomocnik i obrońca +1 za gol, asystę lub czyste konto. Combo +1 z typem na jego drużynę.</span></li><li><i>✕</i><span>Skreślony mecz = Twoje karty z niego nie działają.</span></li></ul>
+  </div>
+  <div class="box stack">
+    <div class="row between"><span class="eyebrow">Poprzednia kolejka</span><span class="res w">WYGRANA</span></div>
+    <div class="vs"><div class="who">Ty</div><div class="score">3:2</div><div class="who">Ola</div></div>
+    <button class="btn ghost" data-go="mecz">Zobacz przebieg meczu</button>
+  </div>
+  <p class="proto">Prototyp. Dane, kursy i wyniki są przykładowe. Nic się nie zapisuje.</p>`;
+};
+
+V.kupon=()=>{
+  if(S.placed){
+    const rows=Object.entries(S.picks).map(([id,i])=>{const m=M(id),hit=S.settled&&m.r===i;
+      return `<div class="match"><div class="teams"><span>${m.h} – ${m.a}</span><span class="muted">${m.when}</span></div>
+      <div class="row between"><span>Typ <b>${LBL[i]}</b> @ ${m.o[i].toFixed(2)}${S.played.pew==id?' · <b class="me">Pewniak</b>':''}</span>${S.settled?`<span class="res ${hit?'w':'l'}">${hit?'trafiony':'pudło'}</span>`:`<span class="muted">${golText(gv(m,i))}</span>`}</div></div>`}).join('');
+    const g=S.goals;
+    return `<div class="stack" style="gap:4px"><span class="eyebrow">Kolejka 13</span><h1>Twoje typy</h1></div>
+    ${S.settled&&!g?`<button class="btn" data-go="live">Wróć do meczu na żywo</button>`:''}${g?`<div class="box stack"><span class="eyebrow">Wynik meczu</span><div class="vs"><div class="who">Ty</div><div class="score ${g.me>g.opp?'me':g.me<g.opp?'opp':''}">${g.me}:${g.opp}</div><div class="who">${OPP}</div></div>
+      <p class="muted" style="margin:0;font-size:12.5px;text-align:center">Za mecz dostajesz <b style="color:var(--fg)">${g.pay} monet</b>.</p>
+      <div class="row"><button class="btn ghost sm" data-go="live" style="flex:1">Powtórka meczu</button><button class="btn sm" data-go="sklep" style="flex:1">Do sklepu</button></div></div>`
+      :S.settled?'':`<div class="box stack"><span class="muted">Typy i karty zamknięte. Odkrycie kart w sobotę o 13:30.</span><button class="btn" id="settle">Prototyp: rozegraj kolejkę na żywo</button></div>`}
+    <div class="stack">${rows}</div>`;
+  }
+  if(!S.bansDone) return `<div class="stack" style="gap:4px"><span class="eyebrow">Kolejka 13 · krok 1 · do środy 20:00</span><h1>Skreśl Markowi ${BANS} mecze</h1>
+  <p class="muted" style="margin:4px 0 0">Marek nie będzie mógł ich typować. Skreślasz w ciemno, a on w tym samym czasie skreśla Tobie. Karty piłkarzy działają tylko w meczach, które się typuje.</p></div>
+  <div class="box stack" style="gap:8px"><span class="eyebrow">Talia Marka</span>${S.spy?`<span style="font-size:13px">Szpieg widział na treningu: <b>Alexander Isak</b> (Liverpool) i <b>Mur</b>.</span><span class="muted" style="font-size:12.5px">Reszta talii Marka pozostaje tajemnicą. Wydałeś na to ${SPY}' z tego weekendu.</span>`:`<span class="muted" style="font-size:13px">Ukryta. Nie wiesz, jakie karty ma Marek, dopóki nie odkryjecie ich w sobotę.</span><button class="btn ghost" id="spy">Wyślij szpiega na trening · ${SPY}'</button><span class="muted" style="font-size:12px">Szpieg podejrzy 2 losowe karty z talii Marka. Kosztuje ${SPY} minut z Twojej puli na karty.</span>`}</div>
+  <div class="stack">${MATCHES.map(m=>{const on=S.bans.includes(m.id);return `<button class="match banrow ${on?'banned':''}" data-ban="${m.id}"><div class="teams"><span>${m.h} – ${m.a}</span><span class="muted" style="font-weight:500">${m.when}</span></div><div class="row between" style="gap:8px;align-items:center"><span class="ominis">${m.o.map((o,i)=>`<span class="omini ${o>=RISKY?'risky':''}">${side(m,i)} ${o.toFixed(2)}</span>`).join('')}</span><span class="res ${on?'l':''}">${on?'SKREŚLONY':'skreśl'}</span></div>${myChips(m)}</button>`}).join('')}</div>`;
+  const mine=S.ban_me().map(M);
+  return `<div class="stack" style="gap:4px"><span class="eyebrow">Kolejka 13 · krok 2 · do piątku 20:00</span><h1>Typy = gole</h1>
+  <p class="muted" style="margin:4px 0 0">Wybierz <b style="color:var(--fg)">${PICKS} z ${MATCHES.length-BANS} meczów</b>. Trafiony typ = 1 gol, ryzykowny (<span style="color:var(--accent)">żółta ramka</span>, kurs 3.50+) = 2 gole. Kolorowe etykiety pokazują, gdzie grają Twoje karty piłkarzy.</p></div>
+  <div class="box stack" style="gap:6px;border-color:var(--loss)"><span class="eyebrow">Marek skreślił Ci</span>${mine.map(m=>`<b>${m.h} – ${m.a}</b>`).join('')}<span class="muted" style="font-size:12.5px">Szpieg Marka podejrzał Twojego Haalanda. Haaland (City) nie zadziała w tej kolejce. Ty skreśliłeś mu: ${S.bans.map(id=>M(id).h+' – '+M(id).a).join(', ')}.</span></div>
+  <div class="stack">${MATCHES.map(m=>{const p=S.picks[m.id],x=S.ban_me().includes(m.id);
+    return `<div class="match ${x?'banned':''}"><div class="teams"><span>${m.h} – ${m.a}</span><span class="muted" style="font-weight:500">${x?'skreślony':m.when}</span></div>
+    ${x?'':`<div class="odds">${m.o.map((o,i)=>`<button class="odd ${p===i?'on':''} ${o>=RISKY?'risky':''}" data-pick="${m.id}:${i}"><span>${side(m,i)}</span><b>${golText(gv(m,i))}</b><span class="on2">kurs ${o.toFixed(2)}</span></button>`).join('')}</div>${myChips(m)}`}</div>`}).join('')}</div>`;
+};
+function slip(){
+  const n=nPicks();
+  if(S.tab==='kupon'&&!S.placed&&!S.bansDone) $('#slip').innerHTML=`<div class="slip"><div class="info"><b class="num">${S.bans.length}/${BANS}</b> skreślenia<br><span class="muted">Odkrycie skreśleń w czwartek rano</span></div><button class="btn sm" id="bansok" ${S.bans.length===BANS?'':'disabled'}>Zatwierdź</button></div>`;
+  else if(S.tab==='kupon'&&!S.placed) $('#slip').innerHTML=`<div class="slip"><div class="info"><b class="num">${n}/5</b> typów<br><span class="muted num">Możesz strzelić do ${golText(maxGoals())}</span></div><button class="btn sm" data-go="reka" ${n===5?'':'disabled'}>${n===5?'Dalej: zagraj karty':'Wybierz jeszcze '+(5-n)}</button></div>`;
+  else if(S.tab==='reka'&&!S.placed) $('#slip').innerHTML=`<div class="slip"><div class="info"><b class="num">${used()}/${MIN}</b> minut · ${kartText(Object.keys(S.played).length)}<br><span class="muted">${n===5?'Typy gotowe':'Brakuje '+(5-n)+' typów'}</span></div><button class="btn sm" id="place" ${n===5?'':'disabled'}>Zatwierdź</button></div>`;
+  else $('#slip').innerHTML='';
+}
+
+function cardHTML(p,action){
+  return `<div class="fxbox">${fxCard(p,null,{sm:true,cost:S.owned.has(p.id)?'✓':null})}${action}</div>`;
+}
+V.sklep=()=>{
+  const f=S.posFilter, list=PLAYERS.filter(p=>f==='ALL'||p.pos===f);
+  const F=[['ALL','Wszyscy'],['GK','Bramkarze'],['DEF','Obrońcy'],['MID','Pomocnicy'],['FWD','Napastnicy']];
+  return `<div class="stack" style="gap:4px"><span class="eyebrow">Ceny z formy, aktualizacja w poniedziałki</span><h1>Sklep kart</h1></div>
+  <div class="filters">${F.map(([k,l])=>`<button class="chip ${f===k?'on':''}" data-filter="${k}">${l}</button>`).join('')}</div>
+  ${sections(list,p=>p.pos,p=>cardHTML(p,S.owned.has(p.id)?`<button class="btn ghost sm" style="width:100%" disabled>W kolekcji</button>`:`<button class="btn sm" style="width:100%" data-buy="${p.id}" ${S.coins<p.price?'disabled':''}>Kup · ${p.price}</button>`))}
+  <p class="proto">Karty taktyki (Pewniak, Kontra, Mur, VAR) i rzadkie karty specjalne (Czerwona kartka, Spalony, Doliczony czas) zdobywasz w nagrodach za mecze i wyzwania. W prototypie są już w Twojej talii.</p>`;
+};
+
+const SHORT={mur:'Kasuje 1. gola rywala',c19:'+1 gol, gdy strzeli',c20:'+1 gol, gdy strzeli',c12:'+1 gol, gdy strzeli',c14:'+1 gol, gdy strzeli',c5:'+1 gol, gdy strzeli',c4:'+1 gol, gdy strzeli',c16:'+1 gol, gdy strzeli',c10:'+1 gol, gdy strzeli',c1:'Czyste konto = −1 gol rywala',pew:'Twój typ liczy się ×2',kon:'+1, gdy typ rywala nie wejdzie',var:'Kasuje 1. gola strzelca rywala',cze:'Gol ukaranego rywala nie liczy się',spa:'Kasuje 1. gola z typu rywala',dol:'Gol po 90. minucie = +1'};
+const shortName=c=>c.pid?pl(c.pid).n.split(' ').slice(-1)[0]:c.name;
+const kindTop=c=>c.pid?(c.kind==='GK'?'Bramkarz':POS[pl(c.pid).pos]==='POM'?'Pomocnik':'Napastnik')+' · '+pl(c.pid).t:({T:'Taktyka',R:'Reakcja',S:'Specjalna'})[c.kind];
+const BADGE={ok:'✓ typujesz',warn:'! wytypuj mecz',bad:'✕ skreślony'};
+const TC=c=>c.pid?'t-P':'t-'+c.kind;
+const SYM={mur:'▥',pew:'×2',kon:'+1',var:'◉',cze:'■',spa:'⚑',dol:'90+'};
+const topLbl=c=>c.pid?`${POS[pl(c.pid).pos]} · ${pl(c.pid).t}`:({T:'Taktyka',R:'Reakcja',S:'Specjalna'})[c.kind];
+const SIL='<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="30" r="20"/><path d="M8 100C8 70 26 56 50 56S92 70 92 100Z"/></svg>';
+const tier=r=>r>=80?'gold':r>=70?'silver':'bronze';
+const pStats=p=>{const [g,a,ck]=ST[p.id];return p.pos==='GK'||p.pos==='DEF'?[['CZ.K',ck],['GOL',g],['AST',a]]:[['GOL',g],['AST',a],['FORMA',Math.min(99,60+g*3+a*2)]]};
+function fxCard(p,c,{lg=false,sm=false,stats=true,off=false,cost=null,bd='',ef=''}={}){
+  const r=p?rating(p):0, nm=p?(lg?p.n:p.n.split(' ').slice(-1)[0]):c.name;
+  return `<${!lg&&c?'button':'div'} class="fx ${p?tier(r):'t-'+c.kind} ${lg?'lg':''} ${sm?'sm':''} ${off?'off':''}" ${!lg&&c?`data-card="${c.id}"`:''} aria-label="${nm}">
+  ${p?`<span class="fx-rt"><b>${r}</b><small>${POS[p.pos]}</small></span>`:`<span class="fx-rt"><small style="font-size:10px">${({T:'TAKTYKA',R:'REAKCJA',S:'SPECJALNA'})[c.kind]}</small></span>`}
+  ${cost!==null?`<span class="fx-cost">${cost}</span>`:''}
+  <span class="fx-art">${p?SIL:`<span class="fx-sym">${SYM[c.id]}</span>`}${bd}</span>
+  <span class="fx-nm ${!lg&&nm.length>(sm?8:10)?'long':''}">${nm}</span>
+  ${p&&stats?`<span class="fx-st">${pStats(p).map(([l,v])=>`<span><b>${v}</b><small>${l}</small></span>`).join('')}</span>`:''}
+  ${ef?`<span class="fx-ef">${ef}</span>`:''}</${!lg&&c?'button':'div'}>`;
+}
+const GROUPS=[['FWD','Napastnicy','var(--fwd)'],['MID','Pomocnicy','var(--mid)'],['DEF','Obrońcy','var(--def)'],['GK','Bramkarze','var(--gk)'],['T','Taktyka','#3ab0f0'],['R','Reakcje','#2fb8a0'],['S','Specjalne · max 1, jednorazowe','#ff5c80']];
+const grpOf=c=>c.pid?pl(c.pid).pos:c.kind;
+// sekcja zajmuje tyle kolumn, ile ma kart (max 3), więc małe sekcje dzielą jeden rząd
+const sections=(items,key,render)=>`<div class="secgrid">${GROUPS.map(([k,l,col])=>{const l2=items.filter(x=>key(x)===k),n=Math.min(3,l2.length);return n?`<section class="sec" style="grid-column:span ${n}"><div class="sec-h" style="--c:${col}"><i></i>${n<3?l.split(' · ')[0]:l}${n>1?`<span>${l2.length}</span>`:''}</div><div class="hand3" style="grid-template-columns:repeat(${n},1fr)">${l2.map(render).join('')}</div></section>`:''}).join('')}</div>`;
+function sbc(c,{lg=false,full=false}={}){
+  const [st]=cardStatus(c), on=c.id in S.played, p=c.pid&&pl(c.pid);
+  const off=!lg&&!on&&((c.kind==='S'&&Object.keys(S.played).some(k=>C(k).kind==='S'))||st==='bad'||used()+c.cost>MIN);
+  const bd=c.pid?`<span class="fx-bd ${st}">${BADGE[st]}</span>`:c.kind==='S'?'<span class="fx-bd">jednorazowa</span>':'';
+  return fxCard(p,c,{lg,sm:!lg,stats:lg,off,cost:c.cost+"'",bd,ef:full?cardDesc(c):shortOf(c)});
+}
+function miniCard(c){
+  const [st]=cardStatus(c), specBlocked=c.kind==='S'&&Object.keys(S.played).some(k=>C(k).kind==='S'), tooDear=used()+c.cost>MIN;
+  return `<button class="mc2 k-${KC(c)} ${specBlocked||st==='bad'||tooDear?'off':''}" data-card="${c.id}">
+  <span class="mc2-top"><span>${c.pid?kindTop(c).split(' · ')[1]:kindTop(c)}</span><span class="mc2-cost">${c.cost}'</span></span>
+  <span class="mc2-nm">${shortName(c)}</span><span class="mc2-ef">${shortOf(c)}</span>
+  ${c.pid?`<span class="mc2-bd ${st}">${BADGE[st]}</span>`:c.kind==='S'?'<span class="mc2-bd">jednorazowa</span>':''}</button>`;
+}
+function openCard(id){
+  const c=C(id), on=id in S.played, [st,txt]=cardStatus(c);
+  $('#overlay').innerHTML=`<div class="scrim" id="scrim"><div class="sheet stack" role="dialog" aria-label="${cardName(c)}">
+  ${sbc(c,{lg:true,full:true})}${c.kind==='S'?'<span class="muted" style="font-size:13px">Karta specjalna: zagrasz najwyżej jedną w weekendzie, po meczu znika.</span>':''}
+  <span class="hl-st ${on&&!c.pid&&!c.need?'ok':st}" style="font-size:14px">${on&&!c.pid&&!c.need?'Zagrana':txt}</span>
+  <div class="row"><button class="btn ghost" data-close style="flex:1">Zamknij</button><button class="btn" data-playc="${id}" style="flex:2" ${S.placed||(st==='bad'&&!on)?'disabled':''}>${on?'Cofnij kartę':st==='bad'?'Mecz skreślony':`Zagraj za ${c.cost}'`}</button></div>
+  </div></div>`;
+}
+function handRow(c){
+  const p=c.pid&&pl(c.pid), on=c.id in S.played, [st,txt]=cardStatus(c);
+  const specBlocked=!on&&c.kind==='S'&&Object.keys(S.played).some(k=>C(k).kind==='S');
+  return `<button class="hl k-${KC(c)} ${on?'on':''} ${specBlocked||st==='bad'?'off':''}" data-card="${c.id}" aria-pressed="${on}">
+  <span class="hl-ic">${p?`<b>${rating(p)}</b><small>${POS[p.pos]}</small>`:`<b style="font-size:${ICO[c.id].length>2?22:30}px">${ICO[c.id]}</b>`}</span>
+  <span class="hl-mid"><span class="hl-nm">${p?p.n:c.name}</span><span class="hl-kind">${p?(c.kind==='GK'?'Bramkarz':'Piłkarz')+' · '+p.t:KIND[c.kind]}</span>
+  <span class="hl-ef">${cardDesc(c)}</span><span class="hl-st ${on&&!c.pid&&!c.need?'ok':st}">${on&&!c.pid&&!c.need?'Zagrana':txt}</span></span>
+  <span class="hl-cost">${on?'✓ ':''}${c.cost}'</span></button>`;
+}
+function handCard(c){
+  const p=c.pid&&pl(c.pid), on=c.id in S.played, tgt=S.played[c.id];
+  return `<button class="hc ${on?'on':''}" data-card="${c.id}" aria-pressed="${on}">
+  <div class="fc ${p?p.pos:({R:'REA',S:'SPC',T:'TAC'})[c.kind]}">
+    <span class="cost" title="Koszt w minutach">${c.cost}'</span>
+    <div class="rt"><b>${p?rating(p):c.name[0]}</b><span>${p?POS[p.pos]:({R:'REAKCJA',S:'SPECJALNA',T:'TAKTYKA'})[c.kind]}</span></div>
+    <div class="sil" ${p?'':'style="background:none"'}></div>
+    <div class="nm">${p?p.n.split(' ').slice(-1)[0]:c.name}</div>
+    <div class="desc">${cardDesc(c)}</div>
+  </div>${on?`<span class="owned">${tgt?M(tgt).h:'ZAGRANA'}</span>`:''}</button>`;
+}
+V.reka=()=>{
+  const u=used(), pl_=CARDS.filter(c=>c.id in S.played), hand=S.hand.map(C).filter(c=>!S.spent.has(c.id)&&!(c.id in S.played));
+  return `<div class="stack" style="gap:4px"><span class="eyebrow">vs ${OPP} · odkrycie sob 13:30</span><h1>Twoja ręka</h1></div>
+  <div class="zone ${pl_.length?'full':''}"><div class="zone-h"><span>Zagrane karty</span><span><b>${MIN-u}'</b> z ${MIN}' zostało</span></div>
+  <div class="mbar"><i style="width:${u/MIN*100}%"></i></div>
+  ${pl_.length?`<div class="chips">${pl_.map(c=>`<button class="pchip sbcchip ${TC(c)}" data-card="${c.id}">${shortName(c)} <small>${c.cost}'${S.played[c.id]?' · '+M(S.played[c.id]).h:''}</small></button>`).join('')}</div>`:`<span class="muted" style="font-size:13px">Stuknij kartę poniżej, żeby zobaczyć szczegóły i ją zagrać.</span>`}
+  ${S.spy?`<span class="muted" style="font-size:12px">${SPY}' poszło na szpiega.</span>`:''}</div>
+  <div class="zone-h" style="margin-top:4px"><span>W ręce · ${hand.length} ${hand.length===1?'karta':hand.length<5?'karty':'kart'}</span><button class="btn ghost sm" id="deck">Talia · ${DECK_N-S.spent.size}</button></div>
+  ${S.placed?'':S.swapMode?`<div class="box stack" style="gap:8px;border-color:var(--accent)"><b>Wymiana: zaznacz do ${SWAP_N} kart (${S.swapSel.length}/${SWAP_N})</b><span class="muted" style="font-size:12.5px">Zaznaczone karty wrócą do talii, a w ich miejsce dobierzesz nowe. Raz na kolejkę.</span><div class="row"><button class="btn ghost sm" id="swapcancel" style="flex:1">Anuluj</button><button class="btn sm" id="swapok" style="flex:2" ${S.swapSel.length?'':'disabled'}>Wymień ${S.swapSel.length||''}</button></div></div>`
+    :`<button class="btn ghost" id="swapmode" ${S.swapped?'disabled':''}>${S.swapped?'Wymiana wykorzystana w tej kolejce':`Wymień do ${SWAP_N} kart (raz na kolejkę)`}</button>`}
+  ${sections(hand,grpOf,c=>{const h=sbc(c);return S.swapSel.includes(c.id)?h.replace('class="fx ','class="fx sel '):h})}
+  ${S.placed?'<p class="proto">Karty zamknięte do soboty.</p>':''}`;
+};
+function playCard(id){
+  if(S.placed){toast('Karty są już zamknięte');return}
+  const c=C(id);
+  if(id in S.played){delete S.played[id];render();return}
+  if(c.kind==='S'&&Object.keys(S.played).some(k=>C(k).kind==='S')){toast('W weekendzie zagrasz tylko 1 kartę specjalną');return}
+  if(used()+c.cost>MIN){toast(`Za mało minut: ta karta kosztuje ${c.cost}'`);return}
+  if(c.pid&&S.ban_me().includes(teamMatch(pl(c.pid).t).id)){toast(`Marek skreślił Ci mecz ${pl(c.pid).t}, ta karta nic nie da`);return}
+  if(!c.need){S.played[id]=c.pid?teamMatch(pl(c.pid).t).id:0;render();return}
+  const opts=c.need==='typ'?Object.keys(S.picks).map(M):MATCHES.filter(m=>!S.bans.includes(m.id));
+  if(!opts.length){toast('Najpierw wytypuj mecze');return}
+  $('#overlay').innerHTML=`<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-label="${c.name}: wybierz mecz">
+  <div class="row between"><h2>${c.name}: wybierz mecz</h2><button class="btn ghost sm" data-close>Zamknij</button></div>
+  <span class="muted">${c.desc}</span>
+  ${opts.map(m=>`<button class="pick TAC" data-target="${id}:${m.id}"><span class="tok">${m.when.split(' ')[0]}</span><span><b>${m.h} – ${m.a}</b><br><small class="muted">${S.picks[m.id]!==undefined?'Twój typ: '+LBL[S.picks[m.id]]:'bez Twojego typu'}</small></span><span></span></button>`).join('')}
+  </div></div>`;
+}
+
+V.mecz=()=>{
+  const E=[
+    ['Sob','Odkrycie kart','Ty: Haaland, Pewniak, Raya · Ola: Palmer, Kontra','cancel',''],
+    ['Sob','Twój typ: Arsenal wygra + Pewniak','Arsenal 2:0 Tottenham','me','2 GOLE'],
+    ['Sob','Twoja karta: David Raya','Czyste konto · kasuje gola rywala','me','tarcza'],
+    ['Sob','Typ Oli: remis','Liverpool 1:1 Wolves · kurs 3.60','opp','2 GOLE'],
+    ['Ndz','Karta Oli: Cole Palmer','Chelsea 2:2 Everton · strzelił','opp','+1 rywal'],
+    ['Ndz','Twoja karta: Erling Haaland','Man City 3:1 Leeds · strzelił','me','GOL'],
+  ];
+  return `<button class="btn ghost sm" data-go="home" style="align-self:flex-start">‹ Wróć</button>
+  <div class="stack" style="gap:4px"><span class="eyebrow">Kolejka 12 · rozliczona 24 listopada</span><h1>Ty vs Ola</h1></div>
+  <div class="box"><div class="vs"><div class="who">Ty</div><div class="score me">3:2</div><div class="who">Ola</div></div>
+  <p style="margin:10px 0 0;text-align:center"><span class="res w">WYGRANA · +3 PKT · +55 MON.</span></p></div>
+  <div class="box"><span class="eyebrow">Przebieg</span><div class="events">${E.map(([d,w,s,c,e])=>`<div class="ev"><span class="min">${d}</span><span class="what"><b>${w}</b><small>${s}</small></span><span class="eff ${c}">${e}</span></div>`).join('')}</div></div>
+  <p class="proto">Ola miała 3 gole, ale czyste konto Rayi skasowało jednego. Rozliczenie jest ostateczne 24 h po ostatnim meczu kolejki.</p>`;
+};
+
+V.live=()=>`<div class="stack" style="gap:4px"><span class="eyebrow">Kolejka 13 · na żywo</span><h1>Ty vs ${OPP}</h1></div>
+  <div class="box live-board"><div class="vs"><div class="who">Ty</div><div class="score num" id="lv-score">0:0</div><div class="who">${OPP}</div></div>
+  <div class="row between" style="margin-top:10px"><span class="pill" id="lv-clock">Sob 13:30</span><span class="muted" id="lv-shield" style="font-size:12px;text-align:right"></span></div>
+  <div class="lv-bar"><i id="lv-prog"></i></div></div>
+  <div id="lv-sum"></div>
+  <details class="box feedbox" open id="lv-det"><summary>Przebieg meczu</summary><div class="events" id="lv-feed"></div></details>
+  <div id="lv-end"></div>`;
+function summary(sc){
+  const ev=S.live, win=sc.me>sc.opp, draw=sc.me===sc.opp, rc=win?'var(--win)':draw?'var(--draw)':'var(--loss)';
+  const sum=(f,k)=>ev.filter(f).reduce((a,e)=>a+(e[k]||0),0);
+  const pewB=sum(e=>e.txt.startsWith('Twój typ')&&e.txt.includes('+ Pewniak'),'d')/2; // premia Pewniaka liczy się jako gol z kart
+  const myTyp=sum(e=>e.txt.startsWith('Twój typ'),'d')-pewB, myCard=sum(e=>e.txt.startsWith('Twoja karta'),'d')+pewB, mySh=sc.sh;
+  const opTyp=sum(e=>e.txt.startsWith('Typ Marka'),'od'), opCard=sum(e=>e.txt.startsWith('Karta Marka'),'od'), opSh=sc.osh;
+  const mx=Math.max(1,myTyp,myCard,mySh,opTyp,opCard,opSh);
+  const row=(l,a,b)=>`<div class="cmp"><b>${a}</b><span class="bar me"><i style="width:${a/mx*100}%"></i></span><span class="l">${l}</span><span class="bar op"><i style="width:${b/mx*100}%"></i></span><b>${b}</b></div>`;
+  // karta meczu: kto dał najwięcej (gole + skasowane gole rywala)
+  const val={};ev.forEach(e=>{if(e.txt.startsWith('Twoja karta: ')){const n=e.txt.slice(13);val[n]=(val[n]||0)+e.d+(e.shield||0)}if(e.txt.startsWith('Twój typ')&&e.txt.includes('+ Pewniak')&&e.d)val['Pewniak']=(val['Pewniak']||0)+e.d/2});
+  const best=Object.entries(val).sort((a,b)=>b[1]-a[1])[0], bc=best&&best[1]>0&&CARDS.find(c=>cardName(c)===best[0]);
+  // kluczowy moment: zdarzenie, po którym zwycięzca prowadził już do końca
+  let key=null,me=0,op=0;ev.forEach(e=>{const was=Math.sign(me-op);me+=e.d;op+=(e.od||0);if(e.shield)op-=e.shield;if(e.osh)me-=e.osh;const now=Math.sign(me-op);if(now!==was&&now===Math.sign(sc.me-sc.opp))key=e});
+  const keyEnd=win?'Od tej chwili już nie oddałeś prowadzenia.':draw?'Tym zdarzeniem wynik wyrównał się do końca.':'Od tej chwili Marek już nie oddał prowadzenia.';
+  const typs=Object.entries(S.picks).map(([id,i])=>{const m=M(id),hit=m.r===i,g=hit?gv(m,i)*(S.played.pew==id?2:1):0;return{d:g,lbl:`${m.h}–${m.a}: ${side(m,i)}`}});
+  const cardRes=Object.keys(S.played).map(id=>{const c=C(id),n=cardName(c);
+    if(id==='pew'){const e=ev.find(e=>e.txt.startsWith('Twój typ')&&e.txt.includes('+ Pewniak'));return [n,e?(e.d?`+${golText(e.d/2)}`:'pudło'):'—',e&&e.d?'g':'b',e?e.head:'']}
+    const es=ev.filter(e=>e.txt==='Twoja karta: '+n);
+    if(!es.length)return [n,'bez okazji','n','nic się nie wydarzyło'];
+    const g=es.reduce((a,e)=>a+e.d,0),sh=es.reduce((a,e)=>a+(e.shield||0),0);
+    return [n,g?`+${golText(g)}`:sh?`−${sh} rywal`:'przepadła',g||sh?'g':'b',es[0].note||''];});
+  const pay=S.goals.pay,base=win?40:draw?20:10;
+  return `<div class="sum">
+  <div class="sum-hero" style="--rc:${rc}"><span class="eyebrow">Koniec kolejki 13</span><span class="big num">${sc.me}:${sc.opp}</span><span class="lbl">${win?'WYGRANA':draw?'REMIS':'PORAŻKA'} · ${win?'+3':draw?'+1':'0'} PKT</span>
+   <span class="muted" style="font-size:13px">${win?'W tabeli awansujesz z 3. na 2. miejsce':draw?'Zostajesz na 3. miejscu':'Spadasz na 4. miejsce'} · Ty vs ${OPP}</span></div>
+  <div class="box stack" style="gap:10px"><span class="eyebrow">Skąd padły gole</span>
+   <div class="cmp" style="font-size:11px;color:var(--muted)"><span></span><span style="text-align:right">Ty</span><span></span><span>Marek</span><span></span></div>
+   ${row('z typów',myTyp,opTyp)}${row('z kart',myCard,opCard)}${row('skasowane rywalowi',mySh,opSh)}</div>
+  ${bc?`<div class="box mvp">${fxCard(bc.pid&&pl(bc.pid),{...bc,id:bc.id},{sm:true,stats:false,cost:bc.cost+"'",ef:''}).replace('<button','<div').replace(/<\/button>$/,'</div>')}<div class="stack" style="gap:4px"><span class="eyebrow">Karta meczu</span><b style="font:600 28px/1 Teko,var(--display)">${cardName(bc)}</b><span>Dała Ci <b style="color:var(--accent)">${best[1]===1?'1 gol':best[1]+' gole'}</b> przewagi.</span></div></div>`:''}
+  ${key?`<div class="box stack" style="gap:4px"><span class="eyebrow">Kluczowy moment · ${key.when}</span><b>${key.txt}</b><span class="muted" style="font-size:13px">${key.head}${key.note?' · '+key.note:''}. ${keyEnd}</span></div>`:''}
+  <div class="box stack" style="gap:8px"><div class="row between"><span class="eyebrow">Twoje typy</span><b>${typs.filter(e=>e.d).length}/${typs.length} trafione</b></div>
+   <div class="typs">${typs.map(e=>`<span class="tag ${e.d?'g':'b'}">${e.d?'✓':'✕'} ${e.lbl}${e.d?' · +'+e.d:''}</span>`).join('')}</div></div>
+  <div class="box"><span class="eyebrow">Twoje karty</span>${cardRes.map(([n,r,c,note])=>`<div class="res-row"><span><b>${n}</b><small>${note}</small></span><span class="tag ${c}">${r}</span></div>`).join('')||'<p class="muted">Nie zagrałeś kart.</p>'}</div>
+  <div class="box stack" style="gap:8px"><span class="eyebrow">Nagrody</span><div class="pay"><div><span>${win?'Wygrana':draw?'Remis':'Za udział'}</span><span>${base}</span></div><div><span>Gole · 5 × ${sc.me}</span><span>${5*sc.me}</span></div><div class="tot"><span>Razem monet</span><span>+${pay}</span></div></div>
+   ${[...S.spent].map(k=>`<span class="muted" style="font-size:12.5px">Karta specjalna ${C(k).name} została zużyta i znika z talii.</span>`).join('')}</div>
+  <div class="row"><button class="btn ghost" id="share" style="flex:1">Udostępnij wynik</button><button class="btn" data-go="sklep" style="flex:1">Do sklepu</button></div></div>`;
+}
+function drawLive(){
+  if(S.tab!=='live'||!S.live) return;
+  const n=S.li, sc=liveScore(n), done=n>=S.live.length, last=S.live[n-1];
+  const el=$('#lv-score'); if(el.textContent!==sc.me+':'+sc.opp){el.textContent=sc.me+':'+sc.opp;el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop')}
+  $('#lv-clock').textContent=done?'Koniec kolejki':(last?last.when:'Sob 13:30')+' · trwa';
+  $('#lv-shield').textContent=[sc.sh?`Twoje tarcze: −${sc.sh} rywala`:'',sc.osh?`Mur Marka: −${sc.osh} Tobie`:''].filter(Boolean).join(' · ');
+  $('#lv-prog').style.width=(100*n/S.live.length)+'%';
+  const eff=e=>({me:`+${golText(e.d)}`,opp:`+${golText(e.od||1)} rywal`,shield:'tarcza',oppshield:'−1 Tobie',info:'',miss:'pudło'})[e.side];
+  const cls={me:'me',opp:'opp',shield:'me',oppshield:'opp',info:'',miss:'cancel'};
+  $('#lv-feed').innerHTML=S.live.slice(0,n).reverse().map((e,k)=>`<div class="ev ${k===0&&!done?'new':''} ${e.side==='info'?'reveal':''}"><span class="min">${e.when.split(' ')[0]}</span><span class="what"><b>${e.txt}</b><small>${e.head}${e.note?' · '+e.note:''}</small></span><span class="eff ${cls[e.side]}">${eff(e)}</span></div>`).join('')||'<p class="muted" style="margin:0">Za chwilę odkrycie kart…</p>';
+  if(done&&!S.goals){const pay=(sc.me>sc.opp?40:sc.me===sc.opp?20:10)+5*sc.me;S.coins+=pay;S.goals={me:sc.me,opp:sc.opp,pay};Object.keys(S.played).filter(k=>C(k).kind==='S').forEach(k=>S.spent.add(k));header()}
+  if(done&&!$('#lv-sum').innerHTML){$('#lv-sum').innerHTML=summary(sc);$('#lv-det').open=false;$('#lv-sum').scrollIntoView({behavior:'smooth',block:'start'})}
+  $('#lv-end').innerHTML=done?'':`<button class="btn ghost" id="skip">Pomiń do końca</button>`;
+}
+function startLive(){clearInterval(S.timer);S.timer=setInterval(()=>{if(S.tab!=='live')return;S.li++;drawLive();if(S.li>=S.live.length)clearInterval(S.timer)},matchMedia('(prefers-reduced-motion: reduce)').matches?600:1500)}
+
+// Przykładowe statystyki sezonu (kolejki 1–12)
+const PR={me:[2,3,1,4,1,0,3,2,1,3,2,3],opp:[1,1,2,1,1,2,0,1,3,1,2,2]};
+V.profil=()=>{
+  const res=PR.me.map((g,i)=>g>PR.opp[i]?'w':g===PR.opp[i]?'d':'l');
+  const W=res.filter(r=>r==='w').length,D=res.filter(r=>r==='d').length,L=res.length-W-D;
+  const gf=PR.me.reduce((a,b)=>a+b,0),ga=PR.opp.reduce((a,b)=>a+b,0),mx=4;
+  const tile=(v,l)=>`<div class="tile"><b class="num">${v}</b><span>${l}</span></div>`;
+  const src=[['Z typów',16,'var(--accent)'],['Z kart piłkarzy',6,'var(--mid)'],['Z taktyk i specjalnych',3,'var(--tac)']];
+  const cards=[['Erling Haaland','8×','5 goli'],['Pewniak','9×','+7 goli'],['David Raya','6×','4 skasowane gole'],['Kontra','5×','+2 gole'],['VAR','4×','2 skasowane gole']];
+  const h2h=[['Kuba',1,0,1],['Marek „Kopacz”',0,1,1],['Ola',2,0,0],['Bartek',1,0,1],['Zuza',1,1,0],['Piotrek',1,0,0],['Ania',1,0,0]];
+  const ach=[['Snajper','5 goli z jednej karty piłkarza',1],['Ryzykant','3 trafione typy z kursem 3.00+ w jednej kolejce',1],['Czyste konto','Mecz bez straconego gola',1],['Seria','5 wygranych z rzędu (najlepsza: 2)',0],['Kolekcjoner','20 kart piłkarzy (masz 12)',0]];
+  return `<button class="btn ghost sm" data-go="home" style="align-self:flex-start">‹ Wróć</button>
+  <div class="row" style="gap:14px"><div class="avatar big">TY</div><div class="stack" style="gap:2px"><h1>Twój profil</h1><span class="muted">Liga „Piątkowa Paka” · 3. miejsce · gra od września 2026</span></div></div>
+  <div class="tiles">${tile(res.length,'mecze')}${tile(`${W}-${D}-${L}`,'bilans Z-R-P')}${tile(`${gf}:${ga}`,'bramki')}${tile(W*3+D,'punkty')}</div>
+  <div class="box stack"><div class="row between"><span class="eyebrow">Gole w kolejkach</span><span class="legend"><i style="background:var(--accent)"></i>Ty <i style="background:var(--draw)"></i>Rywal</span></div>
+    <div class="bars">${PR.me.map((g,i)=>`<div class="col" title="Kolejka ${i+1}: ${g}:${PR.opp[i]}"><div class="pair"><i style="height:${g/mx*100}%;background:var(--accent)"></i><i style="height:${PR.opp[i]/mx*100}%;background:var(--draw)"></i></div><span class="${res[i]}">${i+1}</span></div>`).join('')}</div>
+    <span class="muted" style="font-size:12px">Numer kolejki w kolorze wyniku: zielony wygrana, szary remis, czerwony porażka.</span></div>
+  <div class="box stack"><span class="eyebrow">Typy</span>
+    <div class="tiles">${tile('55%','trafione (33 z 60)')}${tile('38%','ryzykowne 3.00+ (9 z 24)')}${tile(6,'najdłuższa seria trafień')}${tile('1','najczęstszy typ (58%)')}</div></div>
+  <div class="box stack"><div class="row between"><span class="eyebrow">Skąd Twoje gole</span><span class="num muted">${gf} goli</span></div>
+    <div class="stackbar">${src.map(([l,v,c])=>`<i style="flex:${v};background:${c}"></i>`).join('')}</div>
+    ${src.map(([l,v,c])=>`<div class="row between" style="font-size:13px"><span class="row" style="gap:8px"><i class="sw" style="background:${c}"></i>${l}</span><b class="num">${v}</b></div>`).join('')}</div>
+  <div class="box stack"><span class="eyebrow">Najlepsze karty</span>
+    ${cards.map(([n,c,e])=>`<div class="row between" style="font-size:13px"><span><b>${n}</b> <span class="muted">zagrana ${c}</span></span><span class="num">${e}</span></div>`).join('')}
+    <div class="row between muted" style="font-size:12.5px;border-top:1px solid var(--line);padding-top:8px"><span>Zużyte karty specjalne</span><span class="num">${3+S.spent.size}</span></div></div>
+  <div class="box stack"><span class="eyebrow">Bilans ze znajomymi</span>
+    <div class="tablewrap"><table><thead><tr><th class="n">Rywal</th><th>Z</th><th>R</th><th>P</th></tr></thead><tbody>${h2h.map(([n,w,d,l])=>`<tr><td class="n">${n}</td><td>${w}</td><td>${d}</td><td>${l}</td></tr>`).join('')}</tbody></table></div></div>
+  <div class="box stack"><span class="eyebrow">Osiągnięcia</span>
+    <div class="ach">${ach.map(([n,d,on])=>`<div class="badge ${on?'on':''}"><b>${n}</b><span>${d}</span></div>`).join('')}</div></div>
+  <div class="box row between"><div><span class="eyebrow">Monety w sezonie</span><div class="num" style="margin-top:4px">Zarobione <b>640</b> · wydane na karty <b>582</b></div></div><span class="pill num">${S.coins} teraz</span></div>
+  <p class="proto">Statystyki są przykładowe dla kolejek 1–12.</p>`;
+};
+
+// Centrum wiadomości: przykładowe wpisy z tygodnia kolejki 13
+const NEWS=[
+  {k:'mecz',ico:'⚑',t:'Czw 08:00',h:'Marek skreślił Ci 2 mecze',b:'Man City – Fulham i Arsenal – Brentford. Twój Haaland i Raya nie zagrają w tej kolejce.',go:'kupon',cta:'Zobacz typy',nw:1},
+  {k:'liga',ico:'💬',t:'Czw 08:14',h:'Marek „Kopacz”',b:'„Haaland na ławce w tę sobotę 😏”',react:1,nw:1},
+  {k:'kontuzje',ico:'✚',t:'Czw 13:20',h:'Isak niepewny na niedzielę',b:'Uraz kostki na treningu Liverpoolu. Decyzja w dniu meczu. Jeśli nie zagra, karta Isaka u Marka nic nie da.',nw:1},
+  {k:'karty',ico:'▲',t:'Czw 18:00',h:'Ceny kart po kolejce 12',b:'Cole Palmer 48 → 52 · Antoine Semenyo 38 → 41 · Ollie Watkins 34 → 31.',go:'sklep',cta:'Do sklepu',nw:1},
+  {k:'liga',ico:'🏆',t:'Śr 22:10',h:'Kuba wskoczył na 1. miejsce',b:'Wygrał 4:1 z Bartkiem. Ty jesteś 3., 2 punkty za Markiem.',go:'liga',cta:'Tabela',nw:1},
+  {k:'karty',ico:'★',t:'Śr 12:00',h:'Wyzwanie tygodnia',b:'Traf remis w kolejce 13, a dostaniesz kartę specjalną Złota bramka.',},
+  {k:'mecz',ico:'⏱',t:'Pt 20:00',h:'Przypomnienie: typy do 20:00',b:'Masz jeszcze 0 z 5 typów. Odkrycie kart w sobotę o 13:30.',go:'kupon',cta:'Typuj'},
+];
+const NF=[['all','Wszystko'],['mecz','Mój mecz'],['liga','Liga'],['karty','Karty i ceny'],['kontuzje','Kontuzje']];
+const TAUNTS=['Do zobaczenia w sobotę 😎','Twój Pewniak nie wejdzie','Szpieg już u Ciebie był 🕵️','GG, dobra kolejka'];
+V.news=()=>{
+  const f=S.newsF||'all', list=NEWS.filter(n=>f==='all'||n.k===f);
+  return `<div class="stack" style="gap:4px"><span class="eyebrow">Kolejka 13 · tydzień meczowy</span><h1>Centrum wiadomości</h1></div>
+  <div class="filters">${NF.map(([k,l])=>`<button class="chip ${f===k?'on':''}" data-newsf="${k}">${l}</button>`).join('')}</div>
+  <div class="stack">${list.map(n=>`<article class="news ${n.nw&&!S.newsRead?'unread':''}"><span class="ni k-${n.k}" aria-hidden="true">${n.ico}</span><div class="stack" style="gap:4px;min-width:0"><div class="row between"><b>${n.h}</b><span class="muted num" style="font-size:11.5px;white-space:nowrap">${n.t}</span></div><span class="muted" style="font-size:13px">${n.b}</span>
+    ${n.react?`<div class="row" style="gap:6px">${['😂','🔥','😤'].map(e=>`<button class="chip" data-react="${e}">${e}</button>`).join('')}</div>`:''}
+    ${n.go?`<button class="btn ghost sm" style="align-self:flex-start" data-go="${n.go}">${n.cta}</button>`:''}</div></article>`).join('')}</div>
+  <div class="box stack"><span class="eyebrow">Zaczep Marka</span><span class="muted" style="font-size:12.5px">Gotowe zaczepki zamiast wolnego czatu: bez hejtu i bez moderacji.</span>
+    <div class="stakes">${TAUNTS.map(x=>`<button class="chip" data-taunt="${x}">${x}</button>`).join('')}</div></div>`;
+};
+
+V.liga=()=>{
+  const T=[['Kuba',12,9,1,2,31,14,'wwlww'],['Marek „Kopacz”',12,8,2,2,27,15,'wdwww'],['Ty',12,7,2,3,25,17,'wlwdw'],['Ola',12,6,1,5,22,20,'wlwll'],['Bartek',12,5,2,5,19,21,'ldwlw'],['Zuza',12,4,1,7,16,24,'llwlw'],['Piotrek',12,2,3,7,13,25,'dllld'],['Ania',12,1,2,9,10,27,'lldll']];
+  return `<div class="stack" style="gap:4px"><span class="eyebrow">Liga „Piątkowa Paka” · 8 graczy · każdy z każdym dwa razy</span><h1>Tabela</h1></div>
+  <div class="box tablewrap"><table><thead><tr><th>#</th><th class="n">Gracz</th><th>M</th><th>Z</th><th>R</th><th>P</th><th>Bramki</th><th>Pkt</th><th>Forma</th></tr></thead>
+  <tbody>${T.map((r,i)=>`<tr class="${r[0]==='Ty'?'you':''}"><td>${i+1}</td><td class="n">${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td><td>${r[5]}:${r[6]}</td><td class="pts">${r[2]*3+r[3]}</td><td><span class="form5">${[...r[7]].map(x=>`<i class="${x}"></i>`).join('')}</span></td></tr>`).join('')}</tbody></table></div>
+  <div class="box stack"><span class="eyebrow">Kolejka 13</span>
+  ${[['Ty',OPP],['Kuba','Ola'],['Bartek','Ania'],['Zuza','Piotrek']].map(([a,b])=>`<div class="row between"><span class="${a==='Ty'?'me':''}" style="font-weight:600">${a}</span><span class="muted">vs</span><span style="font-weight:600;text-align:right">${b}</span></div>`).join('')}
+  </div>
+  <button class="btn ghost" data-go="mecz">Twój ostatni mecz: 3:2 z Olą</button>`;
+};
+
+function render(){ $('#view').innerHTML=`<div class="screen stack" style="gap:16px">${V[S.tab]()}</div>`; header(); tabs(); slip(); drawLive() }
+
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button'); if(!t) return;
+  const d=t.dataset;
+  if(d.go){go(d.go);return}
+  if(d.goClose){$('#overlay').innerHTML='';go(d.goClose);return}
+  if(d.close!==undefined){$('#overlay').innerHTML='';return}
+  if(d.pick){const [id,i]=d.pick.split(':').map(Number);
+    if(S.picks[id]===i){delete S.picks[id];if(S.played.pew===id){delete S.played.pew;toast('Pewniak wrócił na rękę, bo odznaczyłeś ten typ')}}
+    else if(S.ban_me().includes(id)){toast('Ten mecz skreślił Ci Marek');return}
+    else if(S.picks[id]!==undefined||nPicks()<5) S.picks[id]=i;
+    else {toast('Masz już 5 typów. Odznacz któryś, żeby zmienić.');return}
+    render();return}
+  if(t.id==='place'){S.placed=true;toast('Typy i karty zatwierdzone');go('kupon');return}
+  if(t.id==='settle'){S.settled=true;S.live=buildLive();S.li=0;go('live');startLive();return}
+  if(t.id==='skip'){S.li=S.live.length;drawLive();return}
+  if(d.ban){const id=+d.ban;if(S.bans.includes(id))S.bans=S.bans.filter(x=>x!==id);else if(S.bans.length<BANS)S.bans.push(id);else{toast(`Skreślasz tylko ${BANS} mecze`);return}render();return}
+  if(t.id==='spy'){S.spy=true;toast('Szpieg wrócił z treningu');render();return}
+  if(t.id==='bansok'){S.bansDone=true;toast('Czwartek: Marek skreślił Ci City i Man United');render();window.scrollTo(0,0);return}
+  if(d.newsf){S.newsF=d.newsf;render();return}
+  if(d.react){toast(`Zareagowałeś ${d.react}`);return}
+  if(d.taunt){toast(`Wysłano do Marka: ${d.taunt}`);return}
+  if(d.skin){document.documentElement.dataset.skin=d.skin;render();return}
+  if(d.filter){S.posFilter=d.filter;render();return}
+  if(d.buy){const p=pl(+d.buy);if(S.coins<p.price)return;S.coins-=p.price;S.owned.add(p.id);toast(`Masz kartę: ${p.n}`);render();return}
+  if(d.card){if(S.swapMode&&!(d.card in S.played)){const i=S.swapSel.indexOf(d.card);if(i>=0)S.swapSel.splice(i,1);else if(S.swapSel.length<SWAP_N)S.swapSel.push(d.card);else{toast(`Wymieniasz najwyżej ${SWAP_N} karty`);return}render();return}openCard(d.card);return}
+  if(t.id==='share'){toast('Obrazek z wynikiem gotowy do wysłania znajomym');return}
+  if(t.id==='swapmode'){S.swapMode=true;S.swapSel=[];render();return}
+  if(t.id==='swapcancel'){S.swapMode=false;S.swapSel=[];render();return}
+  if(t.id==='swapok'){const got=S.swapSel.map(()=>S.draw.shift());S.hand=S.hand.map(id=>S.swapSel.includes(id)?got[S.swapSel.indexOf(id)]:id);S.draw.push(...S.swapSel);S.swapMode=false;S.swapped=true;toast('Dobrałeś: '+got.map(id=>shortName(C(id))).join(', '));S.swapSel=[];render();return}
+  if(t.id==='deck'){const all=CARDS.filter(c=>!S.spent.has(c.id));$('#overlay').innerHTML=`<div class="scrim" id="scrim"><div class="sheet stack" role="dialog" aria-label="Twoja talia"><div class="row between"><h2>Twoja talia · ${all.length} kart</h2><button class="btn ghost sm" data-close>Zamknij</button></div><span class="muted" style="font-size:12.5px">Co kolejkę losujesz ${HAND_N} z nich. Wyszarzone są teraz w talii, nie w ręce. Talię ułożysz z kolekcji w pełnej wersji (max 2 karty specjalne).</span>${sections(all,grpOf,c=>fxCard(c.pid&&pl(c.pid),c,{sm:true,stats:false,cost:c.cost+"'",off:!S.hand.includes(c.id),ef:shortOf(c)}).replace('<button','<div').replace(/<\/button>$/,'</div>'))}</div></div>`;return}
+  if(d.playc){$('#overlay').innerHTML='';playCard(d.playc);return}
+  if(d.target){const [id,m]=d.target.split(':');S.played[id]=+m;$('#overlay').innerHTML='';render();return}
+});
+document.addEventListener('click',e=>{if(e.target.id==='scrim')$('#overlay').innerHTML=''});
+window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(V[h]&&h!==S.tab){S.tab=h;render()}});
+{const h=location.hash.slice(1);if(V[h])S.tab=h}
+document.documentElement.dataset.skin='led'; // wybrana szata: Tablica wyników
+render();
+</script>
+
+</body></html>

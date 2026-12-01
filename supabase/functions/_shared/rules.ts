@@ -1,0 +1,183 @@
+// Zasady gry ScoreBattle: jedno źródło prawdy dla serwera (Edge Function settle-round) i aplikacji (podgląd).
+// Wynik liczy wyłącznie serwer; aplikacja używa tych funkcji tylko do podpowiedzi typu "możesz strzelić do X goli".
+
+export const BANS_PER_PLAYER = 2;
+export const PICKS_PER_PLAYER = 5;
+export const MATCHES_PER_ROUND = 10;
+export const DECK_SIZE = 15;
+export const DECK_MAX_SPECIAL = 2;
+export const DECK_MIN_GK = 1;
+export const HAND_SIZE = 8;
+export const SWAP_MAX = 2; // raz na kolejkę
+export const MINUTES_PER_WEEKEND = 90;
+export const SPY_COST = 15;
+export const SPY_REVEALS = 2;
+export const RISKY_ODDS = 3.5; // remisy (~3.30) nie dają już zawsze 2 goli
+export const MAX_SPECIAL_PER_WEEKEND = 1;
+export const COINS = { win: 40, draw: 20, loss: 10, perGoal: 5 } as const;
+
+export type Outcome = 0 | 1 | 2; // 0 = gospodarz, 1 = remis, 2 = gość
+
+export type CardKind = 'player' | 'gk' | 'tactic' | 'reaction' | 'special';
+export type Position = 'FWD' | 'MID' | 'DEF';
+
+export interface MatchFacts {
+  id: number;
+  homeTeamId: number;
+  awayTeamId: number;
+  homeGoals: number;
+  awayGoals: number;
+  /** Gole w kolejności czasu. minute > 90 = doliczony czas drugiej połowy. ownGoal nie liczy się strzelcowi. */
+  goals: { playerId: number; teamId: number; minute: number; ownGoal?: boolean; assistId?: number }[];
+  /** Piłkarze z żółtą lub czerwoną kartką w tym meczu. */
+  bookedPlayerIds: number[];
+}
+
+export interface Pick { matchId: number; outcome: Outcome; odds: number }
+
+export interface PlayedCard {
+  code: string; // 'pewniak', 'kontra', 'mur', 'var' albo 'p:276' (piłkarz)
+  kind: CardKind;
+  matchId?: number; // mecz, którego dotyczy karta (piłkarz: mecz jego drużyny; Pewniak/Kontra/Mur: wybrany mecz)
+  playerId?: number;
+  teamId?: number;
+  position?: Position; // karty piłkarzy z pola
+}
+
+export interface Side { picks: Pick[]; cards: PlayedCard[] }
+
+export interface LogEntry { side: 'a' | 'b'; text: string; delta: number }
+
+export interface DuelResult { a: number; b: number; log: LogEntry[] }
+
+export const outcomeOf = (m: MatchFacts): Outcome =>
+  m.homeGoals > m.awayGoals ? 0 : m.homeGoals === m.awayGoals ? 1 : 2;
+
+export const goalValue = (odds: number) => (odds >= RISKY_ODDS ? 2 : 1);
+
+/** Kolor karty piłkarza: z formy w sezonie w obrębie pozycji (sources.ts: assignTiers). */
+export type Tier = 'bronze' | 'silver' | 'gold';
+/** Cena w sklepie wg koloru: złota to ok. 2 kolejki oszczędzania. */
+export const TIER_PRICE: Record<Tier, number> = { bronze: 15, silver: 40, gold: 80 };
+/** Koszt w minutach wg koloru: brąz i bramkarz 10', srebro i złoto 20', złoty napastnik 30'. */
+export const cardCost = (tier: Tier, position: Position | 'GK') =>
+  position === 'GK' || tier === 'bronze' ? 10 : tier === 'gold' && position === 'FWD' ? 30 : 20;
+
+export function coinsFor(my: number, opp: number) {
+  const base = my > opp ? COINS.win : my === opp ? COINS.draw : COINS.loss;
+  return base + COINS.perGoal * my;
+}
+
+export const maxGoals = (picks: Pick[]) => picks.reduce((s, p) => s + goalValue(p.odds), 0);
+
+/** Punkty karty piłkarza w typowanym meczu: NAP +2 za gola, POM +1 gol +1 asysta, OBR +1 czyste konto +1 gol.
+ *  Combo: +1, gdy karta coś dała i trafiłeś typ "wygra jego drużyna". */
+export function playerPoints(c: PlayedCard, m: MatchFacts, pick: Pick): number {
+  const home = c.teamId === m.homeTeamId;
+  const scored = m.goals.some((g) => g.playerId === c.playerId && !g.ownGoal);
+  const assisted = m.goals.some((g) => g.assistId === c.playerId);
+  const cleanSheet = (home ? m.awayGoals : m.homeGoals) === 0;
+  let n = 0;
+  if (c.position === 'FWD') n += scored ? 2 : 0;
+  if (c.position === 'MID') n += (scored ? 1 : 0) + (assisted ? 1 : 0);
+  if (c.position === 'DEF') n += (scored ? 1 : 0) + (cleanSheet ? 1 : 0);
+  const teamWin: Outcome = home ? 0 : 2;
+  if (n > 0 && pick.outcome === teamWin && outcomeOf(m) === teamWin) n++;
+  return n;
+}
+
+type Src = 'typ' | 'scorer' | 'card';
+interface Unit { src: Src; playerId?: number; matchId: number }
+
+/** Gole jednej strony przed odjęciami rywala. Zwraca listę jednostek-goli w kolejności meczów. */
+function rawGoals(me: Side, opp: Side, facts: Map<number, MatchFacts>, side: 'a' | 'b', log: LogEntry[]): Unit[] {
+  const units: Unit[] = [];
+  const typed = new Set(me.picks.map((p) => p.matchId));
+  const pewniak = me.cards.find((c) => c.code === 'pewniak')?.matchId;
+  const add = (n: number, u: Unit, text: string) => {
+    for (let i = 0; i < n; i++) units.push(u);
+    log.push({ side, text, delta: n });
+  };
+
+  for (const p of me.picks) {
+    const m = facts.get(p.matchId);
+    if (!m) continue; // mecz przełożony: typ przepada
+    if (outcomeOf(m) === p.outcome) {
+      const n = goalValue(p.odds) * (pewniak === p.matchId ? 2 : 1);
+      add(n, { src: 'typ', matchId: p.matchId }, `typ trafiony (mecz ${p.matchId})${pewniak === p.matchId ? ' + Pewniak' : ''}`);
+    }
+  }
+
+  for (const c of me.cards) {
+    if (c.kind === 'player' && c.matchId && typed.has(c.matchId)) {
+      const m = facts.get(c.matchId);
+      if (m) {
+        const n = playerPoints(c, m, me.picks.find((p) => p.matchId === c.matchId)!);
+        if (n) add(n, { src: 'scorer', playerId: c.playerId, matchId: c.matchId }, `karta piłkarza ${c.playerId}`);
+      }
+    }
+    if (c.code === 'kontra' && c.matchId) {
+      const m = facts.get(c.matchId);
+      const oppPick = opp.picks.find((p) => p.matchId === c.matchId);
+      if (m && oppPick && outcomeOf(m) !== oppPick.outcome) add(1, { src: 'card', matchId: c.matchId }, 'Kontra: typ rywala nie wszedł');
+    }
+  }
+  return units;
+}
+
+/** Odejmuje od goli `victim` efekty kart obronnych strony `defender`. */
+function applyDefence(victim: Unit[], defender: Side, facts: Map<number, MatchFacts>, defSide: 'a' | 'b', defTyped: Set<number>, log: LogEntry[]) {
+  const goals = [...victim];
+  const removeFirst = (pred: (u: Unit) => boolean, text: string) => {
+    const i = goals.findIndex(pred);
+    if (i >= 0) { goals.splice(i, 1); log.push({ side: defSide, text, delta: -1 }); }
+  };
+  const has = (code: string) => defender.cards.some((c) => c.code === code);
+  // Jednostki 'scorer' to punkty kart piłkarzy (gol, asysta, czyste konto, combo).
+
+  if (has('var')) removeFirst((u) => u.src === 'scorer', 'VAR: pierwszy punkt z karty piłkarza rywala anulowany');
+  for (const c of defender.cards) {
+    if (c.code === 'mur' && c.matchId) removeFirst((u) => u.matchId === c.matchId, `Mur: pierwszy gol rywala w meczu ${c.matchId} anulowany`);
+  }
+  for (const c of defender.cards) {
+    if (c.kind !== 'gk' || !c.matchId || !defTyped.has(c.matchId)) continue;
+    const m = facts.get(c.matchId);
+    if (!m) continue;
+    const conceded = c.teamId === m.homeTeamId ? m.awayGoals : m.homeGoals;
+    if (conceded === 0) removeFirst(() => true, 'Czyste konto bramkarza: gol rywala anulowany');
+  }
+  return goals.length;
+}
+
+/** Rozlicza mecz H2H dwóch graczy w kolejce. */
+export function settleDuel(a: Side, b: Side, matches: MatchFacts[]): DuelResult {
+  const facts = new Map(matches.map((m) => [m.id, m]));
+  const log: LogEntry[] = [];
+  const ra = rawGoals(a, b, facts, 'a', log);
+  const rb = rawGoals(b, a, facts, 'b', log);
+  return {
+    a: applyDefence(ra, b, facts, 'b', new Set(b.picks.map((p) => p.matchId)), log),
+    b: applyDefence(rb, a, facts, 'a', new Set(a.picks.map((p) => p.matchId)), log),
+    log,
+  };
+}
+
+/** Terminarz każdy z każdym (metoda koła). Zwraca kolejki par [gospodarz, gość]; null = pauza przy nieparzystej liczbie. */
+export function roundRobin<T>(players: T[], legs = 2): [T, T][][] {
+  const list: (T | null)[] = [...players];
+  if (list.length % 2) list.push(null);
+  const n = list.length, rounds: [T, T][][] = [];
+  for (let leg = 0; leg < legs; leg++) {
+    const arr = [...list];
+    for (let r = 0; r < n - 1; r++) {
+      const pairs: [T, T][] = [];
+      for (let i = 0; i < n / 2; i++) {
+        const x = arr[i], y = arr[n - 1 - i];
+        if (x !== null && y !== null) pairs.push(leg % 2 ? [y, x] : [x, y]);
+      }
+      rounds.push(pairs);
+      arr.splice(1, 0, arr.pop()!);
+    }
+  }
+  return rounds;
+}
