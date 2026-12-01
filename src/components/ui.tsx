@@ -74,7 +74,7 @@ const SKIN: Record<string, [string, string, string]> = {
 };
 const POS: Record<string, string> = { GK: 'BR', DEF: 'OBR', MID: 'POM', FWD: 'NAP' };
 const KIND: Record<string, string> = { tactic: 'TAKTYKA', reaction: 'REAKCJA', special: 'SPECJALNA' };
-const SYM: Record<string, string> = { pewniak: '×2', kontra: '+1', mur: '▥', var: 'VAR' };
+const SYM: Record<string, string> = { pewniak: '×2', kontra: '+1', mur: '▥', faul: '✕', przechwyt: '⇄', pressing: '⇉' };
 const BADGE = { ok: '#1f9d55', warn: C.accent, bad: '#c62828', info: '#111' } as const;
 export type Badge = { text: string; tone: keyof typeof BADGE };
 
@@ -116,7 +116,7 @@ export const Card = ({ code, name, kind, cost, price, rating, position, goals, a
 
 // Sekcje wg pozycji / rodzaju karty. Każda karta ma 1/3 szerokości, więc małe sekcje dzielą jeden rząd.
 const GROUPS: [string, string, string][] = [['FWD', 'Napastnicy', C.fwd], ['MID', 'Pomocnicy', C.mid], ['DEF', 'Obrońcy', C.def], ['GK', 'Bramkarze', C.gk],
-  ['tactic', 'Taktyka', '#3ab0f0'], ['reaction', 'Reakcje', '#2fb8a0'], ['special', 'Specjalne · max 1, jednorazowe', '#ff5c80']];
+  ['tactic', 'Taktyka · jednorazowe', '#3ab0f0'], ['reaction', 'Reakcje', '#2fb8a0'], ['special', 'Specjalne · max 1, jednorazowe', '#ff5c80']];
 export function CardSections<T extends { kind: string; position?: string | null }>({ items, render }: { items: T[]; render: (c: T) => ReactNode }) {
   return <View style={s.secs}>{GROUPS.map(([k, label, col]) => {
     const list = items.filter((c) => (c.position ?? c.kind) === k), n = Math.min(3, list.length);

@@ -7,7 +7,7 @@ export interface Match {
   odds_home: number | null; odds_draw: number | null; odds_away: number | null;
   home_goals: number | null; away_goals: number | null; status: string;
 }
-export interface HandCard { id: string; code: string; kind: string; name: string; cost: number; price: number | null; rating: number | null; goals: number | null; assists: number | null; clean_sheets: number | null; team_id: number | null; team_name: string | null; position: string | null; needs_match: boolean; description: string }
+export interface HandCard { id: string; code: string; kind: string; name: string; cost: number; price: number | null; rating: number | null; goals: number | null; assists: number | null; clean_sheets: number | null; team_id: number | null; team_name: string | null; position: string | null; needs_match: boolean; description: string; copies?: number | null }
 export interface DuelView {
   duel: { id: string; home_user: string; away_user: string; home_score: number | null; away_score: number | null; settled_at: string | null };
   round: { id: number; number: number; bans_deadline: string; bans_reveal: string; picks_deadline: string; reveal_at: string };

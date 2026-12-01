@@ -78,7 +78,7 @@ export default function Mecz() {
   const cards = view.my_plays.map((p) => {
     const c = view.hand.find((h) => h.id === p.card_id), es = log.filter((e) => mine(e) && e.code === c?.code);
     const g = es.filter((e) => e.delta > 0).reduce((a, e) => a + e.delta, 0), sh = es.filter((e) => e.delta < 0).length;
-    return { name: c?.name ?? 'karta', where: mName(p.match_id ?? undefined), tag: !settled ? 'czeka' : g ? `+${golText(g)}` : sh ? `−${sh} rywalowi` : 'nic nie dała', good: g > 0 || sh > 0 };
+    return { name: c?.name ?? 'karta', where: mName(p.match_id ?? undefined), tag: !settled ? 'czeka' : g ? `+${golText(g)}` : sh ? `−${sh} rywalowi` : es.some((e) => e.code === 'pressing') ? 'wyłączyła taktyki' : 'nic nie dała', good: g > 0 || sh > 0 };
   });
 
   const coins = coinsFor(s.me, s.opp), base = coins - COINS.perGoal * s.me;
@@ -150,7 +150,7 @@ export default function Mecz() {
         {log.map((e, i) => (
           <View key={i} style={st.row}>
             <View style={{ flex: 1 }}><P style={{ fontWeight: '700' }}>{who(e)}</P><P muted style={{ fontSize: 12 }}>{what(e)}</P></View>
-            <Text style={[st.eff, { color: mine(e) ? C.accent : C.loss }]}>{e.delta > 0 ? `+${e.delta}` : mine(e) ? '−1 rywalowi' : '−1 Tobie'}</Text>
+            <Text style={[st.eff, { color: mine(e) ? C.accent : C.loss }]}>{e.delta > 0 ? `+${e.delta}` : e.delta === 0 ? 'taktyki off' : mine(e) ? '−1 rywalowi' : '−1 Tobie'}</Text>
           </View>))}
       </Box>}
 

@@ -14,6 +14,7 @@ export const SPY_COST = 15;
 export const SPY_REVEALS = 2;
 export const RISKY_ODDS = 3.5; // remisy (~3.30) nie dają już zawsze 2 goli
 export const MAX_SPECIAL_PER_WEEKEND = 1;
+export const TACTIC_PRICE = 15; // 1.12: taktyki jednorazowe, kupowane w sklepie
 export const COINS = { win: 30, draw: 20, loss: 15, perGoal: 5 } as const; // spłaszczone, żeby lepsza talia nie odjeżdżała
 
 export type Outcome = 0 | 1 | 2; // 0 = gospodarz, 1 = remis, 2 = gość
@@ -36,7 +37,7 @@ export interface MatchFacts {
 export interface Pick { matchId: number; outcome: Outcome; odds: number }
 
 export interface PlayedCard {
-  code: string; // 'pewniak', 'kontra', 'mur', 'var' albo 'p:276' (piłkarz)
+  code: string; // 'pewniak', 'kontra', 'mur', 'faul', 'przechwyt', 'pressing' albo 'p:276' (piłkarz)
   kind: CardKind;
   matchId?: number; // mecz, którego dotyczy karta (piłkarz: mecz jego drużyny; Pewniak/Kontra/Mur: wybrany mecz)
   playerId?: number;
@@ -127,17 +128,29 @@ function rawGoals(me: Side, opp: Side, facts: Map<number, MatchFacts>, side: 'a'
   return units;
 }
 
-/** Odejmuje od goli `victim` efekty kart obronnych strony `defender`. */
+/** Odejmuje od goli `victim` efekty kart obronnych strony `defender`. Zwraca gole ofiary i punkty przejęte Przechwytem. */
 function applyDefence(victim: Unit[], defender: Side, facts: Map<number, MatchFacts>, defSide: 'a' | 'b', log: LogEntry[]) {
   const goals = [...victim];
+  let stolen = 0;
   const removeFirst = (pred: (u: Unit) => boolean, text: string, code: string) => {
     const i = goals.findIndex(pred);
     if (i >= 0) { log.push({ side: defSide, text, delta: -1, src: 'cancel', matchId: goals[i].matchId, code }); goals.splice(i, 1); }
+    return i >= 0;
   };
   const has = (code: string) => defender.cards.some((c) => c.code === code);
   // Jednostki 'scorer' to punkty kart piłkarzy (gol, asysta, czyste konto, combo).
 
-  if (has('var')) removeFirst((u) => u.src === 'scorer', 'VAR: pierwszy punkt z karty piłkarza rywala anulowany', 'var');
+  if (has('faul')) { // najlepsza karta piłkarza rywala (najwięcej punktów, przy remisie pierwsza) daje 0
+    const pts = new Map<number, number>();
+    for (const u of goals) if (u.src === 'scorer') pts.set(u.playerId!, (pts.get(u.playerId!) ?? 0) + 1);
+    let best = -1, bn = 0;
+    for (const [p, n] of pts) if (n > bn) { bn = n; best = p; }
+    while (removeFirst((u) => u.src === 'scorer' && u.playerId === best, 'Faul: najlepsza karta piłkarza rywala bez punktów', 'faul'));
+  }
+  if (has('przechwyt') && removeFirst((u) => u.src === 'scorer', 'Przechwyt: punkt z karty piłkarza rywala przechodzi na Ciebie', 'przechwyt')) {
+    stolen = 1;
+    log.push({ side: defSide, text: 'Przechwyt: przejęty punkt', delta: 1, src: 'card', code: 'przechwyt' });
+  }
   for (const c of defender.cards) {
     if (c.code === 'mur' && c.matchId) removeFirst((u) => u.matchId === c.matchId, 'Mur: pierwszy gol rywala w tym meczu anulowany', 'mur');
   }
@@ -148,20 +161,24 @@ function applyDefence(victim: Unit[], defender: Side, facts: Map<number, MatchFa
     const conceded = c.teamId === m.homeTeamId ? m.awayGoals : m.homeGoals;
     if (conceded === 0) removeFirst(() => true, 'Czyste konto bramkarza: gol rywala anulowany', c.code);
   }
-  return goals.length;
+  return { goals: goals.length, stolen };
 }
 
+/** Pressing: taktyki strony `s` nie działają, jeśli rywal zagrał Pressing (dwa Pressingi kasują się nawzajem razem z resztą taktyk). */
+const pressed = (s: Side, opp: Side): Side =>
+  opp.cards.some((c) => c.code === 'pressing') ? { ...s, cards: s.cards.filter((c) => c.kind === 'player' || c.kind === 'gk') } : s;
+
 /** Rozlicza mecz H2H dwóch graczy w kolejce. */
-export function settleDuel(a: Side, b: Side, matches: MatchFacts[]): DuelResult {
+export function settleDuel(a0: Side, b0: Side, matches: MatchFacts[]): DuelResult {
   const facts = new Map(matches.map((m) => [m.id, m]));
   const log: LogEntry[] = [];
+  const a = pressed(a0, b0), b = pressed(b0, a0);
+  if (a !== a0) log.push({ side: 'b', text: 'Pressing: taktyki rywala nie działają', delta: 0, src: 'card', code: 'pressing' });
+  if (b !== b0) log.push({ side: 'a', text: 'Pressing: taktyki rywala nie działają', delta: 0, src: 'card', code: 'pressing' });
   const ra = rawGoals(a, b, facts, 'a', log);
   const rb = rawGoals(b, a, facts, 'b', log);
-  return {
-    a: applyDefence(ra, b, facts, 'b', log),
-    b: applyDefence(rb, a, facts, 'a', log),
-    log,
-  };
+  const da = applyDefence(ra, b, facts, 'b', log), db = applyDefence(rb, a, facts, 'a', log);
+  return { a: da.goals + db.stolen, b: db.goals + da.stolen, log };
 }
 
 /** Terminarz każdy z każdym (metoda koła). Zwraca kolejki par [gospodarz, gość]; null = pauza przy nieparzystej liczbie. */

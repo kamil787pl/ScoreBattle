@@ -37,7 +37,7 @@ Deno.serve(async (req) => {
         }));
         return {
           side: { picks: (picks ?? []).map((p) => ({ matchId: p.match_id, outcome: p.outcome as Outcome, odds: odds.get(p.match_id)?.[p.outcome] ?? 0 })), cards },
-          specials: (plays ?? []).filter((p: any) => p.card.cat.kind === 'special').map((p: any) => p.card.id),
+          specials: (plays ?? []).filter((p: any) => !['player', 'gk'].includes(p.card.cat.kind)).map((p: any) => p.card.id), // taktyki są jednorazowe
         };
       };
       const h = await side(d.home_user), a = await side(d.away_user);

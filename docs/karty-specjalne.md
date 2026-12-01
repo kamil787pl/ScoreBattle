@@ -9,6 +9,6 @@ kk zatwierdził odchudzenie kart razem z nowym cennikiem (przegląd i symulacja:
 - **Doliczony czas**: usunięty, bo darmowe dane nie mają minut goli.
 - **Czerwona kartka**: usunięta wcześniej, bo darmowe dane nie mają kartek.
 
-Zostały 4 karty nie-piłkarskie: Pewniak, Kontra, Mur (teraz w wybranym meczu) i VAR. Pełna tabela: `docs/zasady.md`.
+1.12: wszystkie taktyki są jednorazowe i kupowane za monety. Karty nie-piłkarskie: Pewniak, Kontra, Mur, Faul, Przechwyt (zastąpił VAR) i Pressing. Pełna tabela: `docs/zasady.md`.
 
 Kod nadal obsługuje rodzaj karty `special` (najwyżej 1 na weekend, jednorazowa, najwyżej 2 w talii), więc nowe karty specjalne można dodać bez zmian w bazie. Pomysły z wcześniejszej listy (np. Złota bramka, Kradzież) trzeba przeliczyć w symulacji przed wprowadzeniem.
