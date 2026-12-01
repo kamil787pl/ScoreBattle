@@ -1,7 +1,9 @@
-import { useCallback, useState } from 'react';
-import { Share, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { Box, Btn, Eyebrow, H1, Notice, P, Screen } from '../../components/ui';
+import { Box, Btn, Eyebrow, H1, Icon, type IconName, Notice, P, POS_ICON, Screen, TACTIC_ICON } from '../../components/ui';
+import { CountUp, Flip, GoalBanner, Overlay, Rise, Roll, Ticker } from '../../components/fx';
+import { markSeen, wasSeen } from '../../lib/seen';
 import { supabase } from '../../lib/supabase';
 import { C, F } from '../../lib/theme';
 import type { DuelView, Match } from '../../lib/useDuel';
@@ -21,6 +23,10 @@ export default function Mecz() {
   const [me, setMe] = useState('');
   const [oppNick, setOppNick] = useState('Rywal');
   const [err, setErr] = useState('');
+  const [show, setShow] = useState<'reveal' | 'summary' | null>(null); // jednorazowe: odsłona rąk / podsumowanie rundy
+  const [goal, setGoal] = useState<{ line: string; sub: string } | null>(null);
+  const [story, setStory] = useState(0);
+  const seenGoals = useRef(new Map<number, number>());
 
   const load = useCallback(async () => {
     const { data: u } = await supabase.auth.getUser();
@@ -33,6 +39,8 @@ export default function Mecz() {
       supabase.from('matches').select('*').eq('round_id', duel.round_id).order('kickoff'),
     ]);
     setView(v as DuelView); setMatches((ms ?? []) as Match[]);
+    if (duel.settled_at) { if (!(await wasSeen(`sum:${id}`))) { setStory(0); setShow('summary'); } }
+    else if ((v as DuelView | null)?.opp_plays && !(await wasSeen(`rev:${id}`))) setShow('reveal');
     const codes = [...new Set(((duel.log ?? []) as LogEntry[]).map((e) => e.code).filter(Boolean))] as string[];
     if (codes.length) {
       const { data: cat } = await supabase.from('card_catalog').select('code,name').in('code', codes);
@@ -42,6 +50,31 @@ export default function Mecz() {
     if (nick) setOppNick(nick);
   }, [id]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  // Na żywo: co minutę pobieramy wyniki meczów kolejki (serwer odświeża je z API co kilka minut).
+  useFocusEffect(useCallback(() => {
+    if (!d || d.settled_at) return;
+    const t = setInterval(async () => {
+      const { data } = await supabase.from('matches').select('*').eq('round_id', d.round_id).order('kickoff');
+      if (data) setMatches(data as Match[]);
+    }, 60_000);
+    return () => clearInterval(t);
+  }, [d]));
+
+  // GOL!, gdy padnie bramka w meczu z Twojego kuponu albo w meczu drużyny Twojego zagranego piłkarza.
+  useEffect(() => {
+    if (!view) return;
+    const picks = new Set(view.my_picks.map((p) => p.match_id));
+    const teams = new Set(view.my_plays.map((p) => view.hand.find((h) => h.id === p.card_id)?.team_id).filter((x) => x != null));
+    for (const x of matches) {
+      const g = (x.home_goals ?? 0) + (x.away_goals ?? 0), was = seenGoals.current.get(x.id);
+      seenGoals.current.set(x.id, g);
+      if (was == null || g <= was) continue;
+      const pick = picks.has(x.id), card = teams.has(x.home_team_id) || teams.has(x.away_team_id);
+      if (pick || card) setGoal({ line: `${x.home} ${x.home_goals}:${x.away_goals} ${x.away}`, sub: pick ? 'Mecz z Twojego kuponu' : 'Gra tu Twój piłkarz z ręki' });
+    }
+  }, [matches, view]);
+  const endGoal = useCallback(() => setGoal(null), []);
 
   const back = <Btn ghost icon="arrow-left" title="Wróć" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />;
   if (err) return <Screen>{back}<P muted>{err}</P></Screen>;
@@ -88,15 +121,62 @@ export default function Mecz() {
     : `${cardName(e.code)}${e.code === 'pewniak' ? ' (typ ×2)' : ''} · ${mName(e.matchId)}`;
   const share = () => Share.share({ message: `ScoreBattle: ${RESULT[res].toLowerCase()} ${s.me}:${s.opp} z ${oppNick}. Typy ${typs.filter((t) => t.hit).length}/${typs.length}.` }).catch(() => {});
 
+  // Odsłona rąk: Twoje zagrane karty i karty rywala (rywal: tylko nazwy).
+  const mineCards = view.my_plays.map((p) => view.hand.find((h) => h.id === p.card_id)).filter((c) => c != null);
+  const myTiles = mineCards.map((c) => ({ name: c.name, icon: TACTIC_ICON[c.code] ?? POS_ICON[c.position ?? ''] ?? 'account', mine: true }));
+  const oppTiles = (view.opp_plays ?? []).map((p) => ({ name: p.name, icon: TACTIC_ICON[p.name.toLowerCase()] ?? 'account', mine: false }));
+  const oppPress = oppTiles.some((t) => t.name.toLowerCase() === 'pressing'), myPress = mineCards.some((c) => c.code === 'pressing');
+  const notes = [oppPress && 'Pressing rywala: Twoje taktyki w tej kolejce nie działają.', myPress && 'Twój Pressing: taktyki rywala w tej kolejce nie działają.'].filter((x) => !!x) as string[];
+  const closeReveal = () => { markSeen(`rev:${id}`); setShow(null); };
+  const closeSummary = () => { markSeen(`sum:${id}`); setShow(null); };
+  const live = settled ? [] : matches.filter((x) => x.home_goals != null && x.status !== 'NS')
+    .map((x) => `${x.home} ${x.home_goals}:${x.away_goals} ${x.away}${x.status === 'HT' ? ' (przerwa)' : DONE.includes(x.status) ? ' (koniec)' : ''}`);
+
   return (
     <Screen>
       {back}
       <Eyebrow icon="calendar-blank-outline">Kolejka {view.round.number}{settled ? ' · rozliczona' : ' · trwa'}</Eyebrow>
       <H1>Ty vs {oppNick}</H1>
       <View style={[st.hero, { borderColor: settled ? rc : C.line }]}>
-        <Text style={[st.big, { color: settled ? rc : C.muted }]}>{settled ? `${s.me}:${s.opp}` : 'VS'}</Text>
+        <Roll style={[st.big, { color: settled ? rc : C.muted }]} value={settled ? `${s.me}:${s.opp}` : 'VS'} />
         <Text style={[st.lbl, { color: settled ? rc : C.muted }]}>{settled ? `${RESULT[res]} · ${res === 'w' ? '+3' : res === 'd' ? '+1' : '0'} PKT` : 'WYNIK PO OSTATNIM MECZU KOLEJKI'}</Text>
       </View>
+      {live.length > 0 && <Ticker text={live.join('   ·   ')} />}
+      {goal && <GoalBanner line={goal.line} sub={goal.sub} onDone={endGoal} />}
+      {show === 'reveal' && <Overlay onClose={closeReveal}>
+        <Text style={st.ovH}>Karty odkryte</Text>
+        <Text style={st.side}>{oppNick}</Text>
+        <View style={st.tiles}>{oppTiles.length ? oppTiles.map((t, i) => <Flip key={i} delay={400 + i * 2 * 380} style={st.tileW}><Tile {...t} /></Flip>) : <P muted>Bez kart.</P>}</View>
+        <Text style={[st.side, { color: C.accent }]}>Ty</Text>
+        <View style={st.tiles}>{myTiles.length ? myTiles.map((t, i) => <Flip key={i} delay={400 + (i * 2 + 1) * 380} style={st.tileW}><Tile {...t} /></Flip>) : <P muted>Bez kart.</P>}</View>
+        {notes.map((n, i) => <Rise key={n} delay={600 + (oppTiles.length + myTiles.length) * 380 + i * 200}><Text style={st.note}>{n}</Text></Rise>)}
+        <Btn icon="check-bold" title="Do meczu" onPress={closeReveal} />
+      </Overlay>}
+      {show === 'summary' && <Overlay onClose={closeSummary}>
+        <View style={st.bars}>{[0, 1, 2].map((i) => <View key={i} style={[st.barS, i <= story && { backgroundColor: C.accent }]} />)}</View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Dalej" onPress={() => setStory(Math.min(2, story + 1))} style={st.story}>
+          <Rise key={story} style={{ alignItems: 'center', gap: 6 }}>
+            {story === 0 ? <>
+              <Text style={st.ovSub}>Kolejka {view.round.number} · Ty vs {oppNick}</Text>
+              <Text style={[st.huge, { color: rc }]}>{s.me}:{s.opp}</Text>
+              <Text style={[st.lbl, { color: rc }]}>{RESULT[res]} · {res === 'w' ? '+3' : res === 'd' ? '+1' : '0'} PKT</Text>
+            </> : story === 1 ? <>
+              <Text style={st.ovSub}>Monety za mecz</Text>
+              <CountUp to={coins} prefix="+" style={[st.huge, { color: C.accent }]} />
+              <Text style={st.ovSub}>{res === 'w' ? 'wygrana' : res === 'd' ? 'remis' : 'za udział'} {base} + gole {COINS.perGoal * s.me}</Text>
+            </> : <>
+              <Text style={st.ovSub}>{best ? 'Karta meczu' : 'Twoje typy'}</Text>
+              <Text style={[st.huge, { fontSize: best ? 52 : 96, lineHeight: best ? 56 : 96 }]}>{best ? cardName(best[0]) : `${typs.filter((t) => t.hit).length}/${typs.length}`}</Text>
+              <Text style={st.ovSub}>{best ? `dała Ci ${golText(best[1])} przewagi` : 'trafionych typów'}</Text>
+            </>}
+          </Rise>
+          {story < 2 && <Text style={st.ovSub}>Stuknij, żeby dalej</Text>}
+        </Pressable>
+        {story === 2 && <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={{ flex: 1 }}><Btn ghost icon="share-variant-outline" title="Udostępnij" onPress={share} /></View>
+          <View style={{ flex: 1 }}><Btn icon="check-bold" title="Gotowe" onPress={closeSummary} /></View>
+        </View>}
+      </Overlay>}
 
       {settled && <Box>
         <Eyebrow icon="soccer">Skąd padły gole</Eyebrow>
@@ -162,7 +242,27 @@ export default function Mecz() {
   );
 }
 
+const Tile = ({ name, icon, mine }: { name: string; icon: IconName; mine: boolean }) => (
+  <View style={[st.tile, { borderColor: mine ? C.accent : C.loss }]}>
+    <Icon name={icon} size={24} color={mine ? C.accent : C.loss} />
+    <Text style={st.tileT} numberOfLines={2}>{name}</Text>
+  </View>
+);
+
 const st = StyleSheet.create({
+  ovH: { color: C.accent, fontFamily: F.display, fontSize: 40, lineHeight: 42, textAlign: 'center', textTransform: 'uppercase', textShadowColor: 'rgba(255,176,0,0.7)', textShadowRadius: 12 },
+  ovSub: { color: C.muted, fontSize: 13, textAlign: 'center' },
+  side: { color: C.loss, fontFamily: F.display, fontSize: 22, lineHeight: 24, textTransform: 'uppercase' },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  tileW: { width: '30%', minHeight: 74 },
+  tile: { minHeight: 74, alignItems: 'center', justifyContent: 'center', gap: 4, padding: 6, backgroundColor: C.surface, borderWidth: 2,
+    borderTopLeftRadius: 16, borderBottomRightRadius: 16, borderTopRightRadius: 4, borderBottomLeftRadius: 4 },
+  tileT: { color: C.fg, fontSize: 12, fontWeight: '700', textAlign: 'center' },
+  note: { color: C.accent, fontSize: 13, fontWeight: '700', textAlign: 'center' },
+  bars: { flexDirection: 'row', gap: 4 },
+  barS: { flex: 1, height: 3, borderRadius: 2, backgroundColor: C.line },
+  story: { minHeight: 300, justifyContent: 'center', alignItems: 'center', gap: 16, backgroundColor: C.surface, borderRadius: 18, borderWidth: 1, borderColor: C.line, padding: 20 },
+  huge: { color: C.fg, fontFamily: F.display, fontSize: 110, lineHeight: 110, textAlign: 'center', textTransform: 'uppercase' },
   hero: { alignItems: 'center', gap: 4, padding: 16, borderRadius: 14, borderWidth: 2, backgroundColor: C.surface },
   big: { fontFamily: F.display, fontSize: 64, lineHeight: 66 },
   lbl: { fontFamily: F.display, fontSize: 24, letterSpacing: 1.5 },

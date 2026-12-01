@@ -18,6 +18,6 @@ revoke execute on function public.call_fn(text, jsonb) from public, anon, authen
 
 -- Czasy w UTC. The Odds API: 1 kredyt na "auto" = ok. 30 z 500 na miesiąc.
 select cron.schedule('sb-auto',    '0 5 * * *',    $$ select public.call_fn('sync-fixtures', '{"action":"auto"}') $$);    -- terminarz i kursy: bieżąca + następna kolejka
-select cron.schedule('sb-live',    '*/15 * * * *', $$ select public.call_fn('sync-fixtures', '{"action":"live"}') $$);    -- wyniki (football-data tylko, gdy trwa kolejka)
+select cron.schedule('sb-live',    '*/3 * * * *',  $$ select public.call_fn('sync-fixtures', '{"action":"live"}') $$);    -- wyniki co 3 min, żeby GOL! w aplikacji był prawie na żywo (football-data tylko, gdy trwa kolejka)
 select cron.schedule('sb-players', '0 4 * * 2',    $$ select public.call_fn('sync-fixtures', '{"action":"players"}') $$); -- karty piłkarzy, wtorek
 select cron.schedule('sb-settle',  '30 * * * *',   $$ select public.call_fn('settle-round', '{}') $$);                    -- rozliczenie co godzinę

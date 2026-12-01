@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { C, F, glow } from '../lib/theme';
+import { Roll, buzz } from './fx';
 
 export type IconName = keyof typeof MaterialCommunityIcons.glyphMap;
 /** Ikony z zestawu Material Community (darmowe, w @expo/vector-icons). */
@@ -45,7 +46,7 @@ function TopBar() {
     <View style={s.top}>
       <Text style={s.logo}>SCORE<Text style={[{ color: C.accent }, glow]}>BATTLE</Text></Text>
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-        {coins != null && <View style={s.pill} accessibilityLabel={`${coins} monet`}><Coin size={15} /><Text style={s.pillText}>{coins}</Text></View>}
+        {coins != null && <View style={s.pill} accessibilityLabel={`${coins} monet`}><Coin size={15} /><Roll style={s.pillText} value={coins} /></View>}
         <Pressable accessibilityRole="button" accessibilityLabel="Twój profil" onPress={() => router.push('/profil')} style={s.avatar}>
           <Text style={{ color: C.fg, fontFamily: F.display, fontSize: 16 }}>TY</Text>
         </Pressable>
@@ -68,7 +69,7 @@ export const P = ({ children, muted, style }: { children: ReactNode; muted?: boo
 export const Box = ({ children, style }: { children: ReactNode; style?: ViewStyle }) => <View style={[s.box, style]}>{children}</View>;
 
 export const Btn = ({ title, onPress, disabled, ghost, icon }: { title: string; onPress: () => void; disabled?: boolean; ghost?: boolean; icon?: IconName }) => (
-  <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onPress} disabled={disabled}
+  <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={() => { buzz.hit(); onPress(); }} disabled={disabled}
     style={({ pressed }) => [s.btn, ghost && s.btnGhost, (disabled || pressed) && { opacity: disabled ? 0.4 : 0.8 }]}>
     {icon && <Icon name={icon} size={19} color={ghost ? C.accent : C.accentInk} />}
     <Text style={[s.btnText, ghost && { color: C.fg }]}>{title}</Text>
@@ -77,11 +78,11 @@ export const Btn = ({ title, onPress, disabled, ghost, icon }: { title: string; 
 
 /** Wynik w stylu tablicy LED. */
 export const Score = ({ me, opp }: { me?: number | null; opp?: number | null }) => (
-  <Text style={[s.score, glow]}>{me == null ? 'VS' : `${me}:${opp}`}</Text>
+  <Roll style={[s.score, glow]} value={me == null ? 'VS' : `${me}:${opp}`} />
 );
 
 export const Chip = ({ label, on, onPress, icon }: { label: string; on?: boolean; onPress: () => void; icon?: IconName }) => (
-  <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress} style={[s.chip, on && s.chipOn]}>
+  <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => { buzz.tap(); onPress(); }} style={[s.chip, on && s.chipOn]}>
     {icon && <Icon name={icon} size={15} color={on ? C.accentInk : C.muted} />}
     <Text style={[s.chipText, on && { color: C.accentInk }]}>{label}</Text>
   </Pressable>
@@ -113,7 +114,7 @@ export const Card = ({ code, name, kind, cost, price, rating, position, goals, a
   const nm = r != null ? name.split(' ').slice(-1)[0] : name;
   const line = { borderColor: ink + '66' };
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={name} accessibilityState={{ selected: on, disabled: off }} onPress={onPress} onLongPress={onLongPress}
+    <Pressable accessibilityRole="button" accessibilityLabel={name} accessibilityState={{ selected: on, disabled: off }} onPress={onPress && (() => { buzz.tap(); onPress(); })} onLongPress={onLongPress}
       style={[s.card, on && s.cardOn, off && { opacity: 0.45 }]}>
       <LinearGradient colors={[a, b]} start={{ x: 0, y: 0 }} end={{ x: 0.6, y: 1 }} style={StyleSheet.absoluteFill} />
       <LinearGradient colors={['transparent', 'rgba(255,255,255,0.4)', 'transparent']} locations={[0.38, 0.47, 0.56]}
