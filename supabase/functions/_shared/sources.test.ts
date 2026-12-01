@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { assignTiers, mapPosition, mapStatus, normTeam, oddsFor, roundGoals, type OddsEvent } from './sources.ts';
+import { assignRatings, assignTiers, mapPosition, mapStatus, normTeam, oddsFor, roundGoals, type OddsEvent } from './sources.ts';
 import { cardCost, TIER_PRICE } from './rules.ts';
 
 test('nazwy drużyn z obu serwisów pasują do siebie', () => {
@@ -41,6 +41,14 @@ test('kolor karty z formy w obrębie pozycji, koszt i cena z koloru', () => {
   assert.deepEqual(t.slice(10), ['gold', 'bronze', 'bronze']); // 2 obrońców: top 10% to 1; bez formy brąz
   assert.deepEqual([cardCost('bronze', 'FWD'), cardCost('silver', 'MID'), cardCost('gold', 'DEF'), cardCost('gold', 'FWD'), cardCost('gold', 'GK')], [10, 20, 20, 30, 10]);
   assert.deepEqual(TIER_PRICE, { bronze: 15, silver: 40, gold: 80 });
+});
+
+test('ocena karty: różna w obrębie koloru, zgodna z kolorem', () => {
+  const ps = [{ position: 'FWD' as const, form: 10 }, { position: 'FWD' as const, form: 6 }, { position: 'FWD' as const, form: 8 },
+    { position: 'FWD' as const, form: 0 }, { position: 'GK' as const, form: 0 }];
+  const r = assignRatings(ps, ['gold', 'gold', 'gold', 'bronze', 'bronze']);
+  assert.deepEqual(r, [92, 82, 87, 60, 60]); // najlepszy złoty 92, najsłabszy złoty 82; bez formy 60
+  assert.deepEqual(assignRatings([{ position: 'DEF', form: 3 }], ['silver']), [81]); // jedyny w kolorze = góra przedziału
 });
 
 test('statusy i pozycje', () => {

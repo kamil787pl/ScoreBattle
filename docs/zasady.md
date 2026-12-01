@@ -47,6 +47,7 @@ Gramy tylko kolejki weekendowe (pierwszy mecz od piątku do niedzieli). Kolejka 
 - Karta piłkarza liczy się w meczu swojej drużyny, tylko jeśli go typujesz. Meczu skreślonego Tobie nie zagrasz.
 - Pewniak tylko na własny typ. Kontra i Mur na mecz, który rywal może typować.
 - Kolor karty piłkarza wynika z formy w sezonie w obrębie pozycji: złoto = top 10%, srebro = następne 30%, reszta brąz. Na darmowych danych forma to gole i asysty, więc bramkarze są na razie brązowi.
+- Ocena na karcie (60–92) też wynika z formy: złoto 82–92, srebro 72–81, brąz 60–71; w obrębie koloru i pozycji najlepszy dostaje górę przedziału, najsłabszy dół. Bez goli i asyst: 60.
 - Start: 100 monet i 4 karty: Pewniak, Kontra, Mur, VAR.
 - Usunięte 28.11: Krycie, Spalony i Doliczony czas (Mur dublował Spalonego, Krycie prawie nic nie dawało, Doliczony czas nie działa bez minut goli).
 

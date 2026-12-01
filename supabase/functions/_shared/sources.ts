@@ -76,3 +76,14 @@ export function assignTiers(players: { position: Pos; form: number }[]): Tier[] 
   }
   return out;
 }
+
+const BAND: Record<Tier, [number, number]> = { bronze: [60, 71], silver: [72, 81], gold: [82, 92] };
+
+/** Ocena na karcie (60–92): przedział z koloru, w nim miejsce wg formy względem innych z tej samej pozycji i koloru. */
+export function assignRatings(players: { position: Pos; form: number }[], tiers: Tier[]): number[] {
+  return players.map((p, i) => {
+    const forms = players.filter((q, j) => q.position === p.position && tiers[j] === tiers[i]).map((q) => q.form);
+    const [min, max] = [Math.min(...forms), Math.max(...forms)], [lo, hi] = BAND[tiers[i]];
+    return lo + Math.round((hi - lo) * (max > min ? (p.form - min) / (max - min) : p.form > 0 ? 1 : 0));
+  });
+}
