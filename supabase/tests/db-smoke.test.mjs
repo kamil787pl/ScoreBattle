@@ -75,6 +75,9 @@ test('migracje, uprawnienia i przebieg kolejki', async () => {
   assert.ok(cards.filter((c) => c.kind === 'player').every((c) => c.rating === 92 && c.goals === 3 && c.assists === 1)); // ocena i statystyki z katalogu w ręce
   const cost = (codes) => cards.filter((c) => codes.includes(c.code)).reduce((s, c) => s + c.cost, 0);
   const free = cards.filter((c) => !c.needs_match && c.kind !== 'special');
+  // Karty dopiero po odkryciu skreśleń (razem z typami)
+  await assert.rejects(as(A, `select public.play_cards($1, $2)`, [duel, JSON.stringify([{ card_id: free[0].id }])]), /early/);
+  await db.exec(`update public.rounds set bans_deadline = now() - interval '3 days', bans_reveal = now() - interval '1 day'`);
   if (free.length) {
     const left = (await as(A, `select public.play_cards($1, $2) l`, [duel, JSON.stringify([{ card_id: free[0].id }])]))[0].l;
     assert.equal(left, 90 - 15 - cost([free[0].code]));
@@ -109,7 +112,6 @@ test('migracje, uprawnienia i przebieg kolejki', async () => {
   await assert.rejects(play([{ card_id: await cardB('kontra'), match_id: 3 }]), /match/);
   await play([{ card_id: await cardB('kontra'), match_id: 1 }]);
   // Pewniak tylko na własny typ; po zmianie typów znika z odtypowanego meczu
-  await db.exec(`update public.rounds set bans_deadline = now() - interval '3 days', bans_reveal = now() - interval '1 day'`);
   const picks = (ids) => as(B, `select public.submit_picks($1, $2)`, [duel, JSON.stringify(ids.map((match_id) => ({ match_id, outcome: 0 })))]);
   await assert.rejects(picks([3, 4, 5, 6, 7]), /count/); // 3 typy, nie 5
   await picks([3, 5, 6]);
@@ -123,7 +125,7 @@ test('migracje, uprawnienia i przebieg kolejki', async () => {
   assert.equal((await db.query(`select match_id from public.plays where user_id = '${B}'`)).rows[0].match_id, null);
   // Kolejki zachodzą na siebie: Przechwyt zagrany w nierozliczonej kolejce 13 nie pójdzie drugi raz w następnej
   await db.exec(`insert into public.rounds(season, number, bans_deadline, bans_reveal, picks_deadline, reveal_at)
-      values (2026, 99, now() + interval '1 day', now() + interval '1 day', now() + interval '2 days', now() + interval '2 days');
+      values (2026, 99, now() - interval '1 hour', now() - interval '1 hour', now() + interval '2 days', now() + interval '2 days');
     insert into public.duels(league_id, round_id, home_user, away_user, cycle)
       select league_id, (select id from public.rounds where number = 99), away_user, home_user, cycle from public.duels limit 1;`);
   const duel2 = (await db.query(`select d.id from public.duels d join public.rounds r on r.id = d.round_id where r.number = 99`)).rows[0].id;
