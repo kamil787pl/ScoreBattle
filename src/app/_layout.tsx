@@ -26,8 +26,9 @@ export default function Root() {
   useEffect(() => {
     if (session === undefined) return;
     const onLogin = segments[0] === 'login';
-    if (!session && !onLogin) { if (segments[0] === 'dolacz') pending = path; router.replace('/login'); }
-    if (session && onLogin) { router.replace((pending ?? '/') as '/'); pending = null; }
+    const ready = Boolean(session?.user.user_metadata?.nick_ok); // kreator konta skończony (nick wybrany)
+    if (!ready && !onLogin) { if (segments[0] === 'dolacz') pending = path; router.replace('/login'); }
+    if (ready && onLogin) { router.replace((pending ?? '/') as '/'); pending = null; }
   }, [session, segments, router, path]);
 
   if (!fonts || session === undefined)
