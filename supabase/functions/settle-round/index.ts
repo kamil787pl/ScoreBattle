@@ -26,10 +26,13 @@ Deno.serve(async (req) => {
     const { data: duels } = await db.from('duels').select('*').eq('round_id', roundId).is('settled_at', null);
     for (const d of duels ?? []) {
       const side = async (uid: string): Promise<{ side: Side; specials: string[] }> => {
+        // Mecze skreślone temu graczowi przez rywala: jego piłkarze i bramkarz tam nie grają (także zagrani przed odkryciem skreśleń).
+        const { data: bans } = await db.from('bans').select('match_id').eq('duel_id', d.id).neq('user_id', uid);
+        const struck = new Set((bans ?? []).map((b) => b.match_id));
         const { data: picks } = await db.from('picks').select('match_id,outcome').eq('duel_id', d.id).eq('user_id', uid);
         const { data: plays } = await db.from('plays')
           .select('match_id, card:user_cards(id, code, cat:card_catalog(kind, player_id, team_id, position))').eq('duel_id', d.id).eq('user_id', uid);
-        const cards: PlayedCard[] = (plays ?? []).map((p: any) => ({
+        const cards: PlayedCard[] = (plays ?? []).filter((p: any) => !(['player', 'gk'].includes(p.card.cat.kind) && struck.has(byTeam(p.card.cat.team_id)))).map((p: any) => ({
           code: p.card.code, kind: p.card.cat.kind, playerId: p.card.cat.player_id ?? undefined, teamId: p.card.cat.team_id ?? undefined,
           position: p.card.cat.position ?? undefined,
           // Piłkarz i bramkarz zawsze w meczu swojej drużyny, nigdy w meczu wskazanym przez klienta.
