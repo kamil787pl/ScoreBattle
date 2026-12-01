@@ -64,7 +64,7 @@ export default function Reka() {
         <P muted>{locked ? `Termin minął ${fmt(view.round.picks_deadline)}: karty są zablokowane.`
           : `Masz ${view.hand.length} kart z talii. Stuknij kartę, żeby ją zagrać, a jeszcze raz, żeby cofnąć. Piłkarz liczy się tylko w meczu, który typujesz.`}</P>
       </Box>
-      <CardSections items={view.hand} render={(c) => <Card key={c.id} code={c.code} name={c.name} kind={c.kind} cost={c.cost} price={c.price} position={c.position}
+      <CardSections items={view.hand} render={(c) => <Card key={c.id} code={c.code} name={c.name} kind={c.kind} cost={c.cost} price={c.price} rating={c.rating} position={c.position}
         effect={c.team_name ?? c.description} badge={badgeOf(c)} on={swapSel ? swapSel.includes(c.id) : c.id in played}
         off={!swapSel && !(c.id in played) && used + c.cost > MINUTES_PER_WEEKEND} onPress={() => tap(c.id)} />} />
       {card && (

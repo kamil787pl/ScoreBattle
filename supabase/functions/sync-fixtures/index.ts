@@ -7,7 +7,7 @@
 // Sekrety Edge Functions: FOOTBALL_DATA_KEY, ODDS_API_KEY. Dostęp: nagłówek x-cron-secret (Vault, patrz server.ts).
 import { admin, guard, json } from '../_shared/server.ts';
 import { cardCost, TIER_PRICE } from '../_shared/rules.ts';
-import { assignTiers, mapPosition, mapStatus, oddsFor, roundGoals, type Tally } from '../_shared/sources.ts';
+import { assignRatings, assignTiers, mapPosition, mapStatus, oddsFor, roundGoals, type Tally } from '../_shared/sources.ts';
 
 const FD = 'https://api.football-data.org/v4';
 const SEASON = Number(Deno.env.get('SEASON') ?? '2026');
@@ -151,8 +151,9 @@ async function syncPlayers() {
     return { p, t, position: mapPosition(p.position), form: (f?.goals ?? 0) + (f?.assists ?? 0) };
   }));
   const tiers = assignTiers(squad); // kolor z formy w obrębie pozycji, z koloru koszt i cena
+  const ratings = assignRatings(squad, tiers);
   const rows = squad.map(({ p, t, position }: any, i: number) => ({
-    code: `p:${p.id}`, kind: position === 'GK' ? 'gk' : 'player', name: p.name, tier: tiers[i], price: TIER_PRICE[tiers[i]], cost: cardCost(tiers[i], position),
+    code: `p:${p.id}`, kind: position === 'GK' ? 'gk' : 'player', name: p.name, tier: tiers[i], rating: ratings[i], price: TIER_PRICE[tiers[i]], cost: cardCost(tiers[i], position),
     player_id: p.id, team_id: t.id, team_name: t.shortName ?? t.name, position, description: DESC[position],
   }));
   const { error } = await admin().from('card_catalog').upsert(rows);

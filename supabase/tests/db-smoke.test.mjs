@@ -32,6 +32,7 @@ test('migracje, uprawnienia i przebieg kolejki', async () => {
   // Kolekcja do 15 kart: 4 startowe, 10 piłkarzy z pola i bramkarz
   await db.exec(`insert into public.card_catalog(code, kind, name, cost, price, player_id, team_id, position)
       select 'p:' || g, 'player', 'Piłkarz ' || g, 15, 30, g, 10, 'FWD' from generate_series(1, 10) g;
+    update public.card_catalog set rating = 92 where code like 'p:%';
     insert into public.card_catalog(code, kind, name, cost, price, player_id, team_id, position) values ('g:1', 'gk', 'Bramkarz', 15, 30, 100, 10, 'GK');
     insert into public.user_cards(user_id, code) select '${A}', code from public.card_catalog where code like 'p:%' or code = 'g:1';`);
   const mine = (await as(A, 'select array_agg(id) ids from public.user_cards'))[0].ids;
@@ -69,6 +70,7 @@ test('migracje, uprawnienia i przebieg kolejki', async () => {
   assert.equal(view.banned_for_me, null); // jeszcze przed czwartkiem
   assert.equal(view.opp_picks, null);
   const cards = view.hand;
+  assert.ok(cards.filter((c) => c.kind === 'player').every((c) => c.rating === 92)); // ocena z katalogu w ręce
   const cost = (codes) => cards.filter((c) => codes.includes(c.code)).reduce((s, c) => s + c.cost, 0);
   const free = cards.filter((c) => !c.needs_match && c.kind !== 'special');
   if (free.length) {

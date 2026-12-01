@@ -35,8 +35,6 @@ export const Chip = ({ label, on, onPress }: { label: string; on?: boolean; onPr
   </Pressable>
 );
 
-/** Ocena piłkarza z ceny w monetach (jak w prototypie): Haaland 60 → 90, Rice 36 → 78. */
-export const rating = (price?: number | null) => (price == null ? null : Math.min(92, 60 + Math.round(price / 2)));
 // Kolor z ceny: cena w sklepie wynika z koloru (rules.ts: TIER_PRICE 15/40/80).
 const tier = (price?: number | null) => ((price ?? 0) >= 80 ? 'gold' : (price ?? 0) >= 40 ? 'silver' : 'bronze');
 // [jasny, ciemny, tusz] — brąz/srebro/złoto wg oceny, reszta wg rodzaju karty
@@ -51,11 +49,11 @@ const BADGE = { ok: '#1f9d55', warn: C.accent, bad: '#c62828', info: '#111' } as
 export type Badge = { text: string; tone: keyof typeof BADGE };
 
 /** Pionowa karta kolekcjonerska: własny kształt (ścięte przeciwległe rogi), bez zdjęć i herbów. */
-export const Card = ({ code, name, kind, cost, price, position, effect, badge, on, off, onPress }: {
-  code: string; name: string; kind: string; cost?: number; price?: number | null; position?: string | null;
+export const Card = ({ code, name, kind, cost, price, rating, position, effect, badge, on, off, onPress }: {
+  code: string; name: string; kind: string; cost?: number; price?: number | null; rating?: number | null; position?: string | null;
   effect?: string; badge?: Badge; on?: boolean; off?: boolean; onPress?: () => void;
 }) => {
-  const r = position ? rating(price) ?? 60 : null;
+  const r = position ? rating ?? 60 : null; // ocena z formy (sync-fixtures), nie z ceny
   const [a, b, ink] = SKIN[r != null ? tier(price) : kind] ?? SKIN.tactic;
   const nm = r != null ? name.split(' ').slice(-1)[0] : name;
   const line = { borderColor: ink + '66' };

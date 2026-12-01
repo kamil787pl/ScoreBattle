@@ -6,7 +6,7 @@ import { errText, supabase } from '../../lib/supabase';
 import { C } from '../../lib/theme';
 import { DECK_SIZE, DECK_MAX_SPECIAL, DECK_MIN_GK, TIER_PRICE } from '../../../supabase/functions/_shared/rules.ts';
 
-interface Item { code: string; kind: string; name: string; price: number; cost: number; team_name: string | null; position: string | null; description: string }
+interface Item { code: string; kind: string; name: string; price: number; rating: number | null; cost: number; team_name: string | null; position: string | null; description: string }
 const POSITIONS = [['FWD', 'Napastnicy'], ['MID', 'Pomocnicy'], ['DEF', 'Obrońcy'], ['GK', 'Bramkarze']] as const;
 const TIERS = [['gold', 'Złote'], ['silver', 'Srebrne'], ['bronze', 'Brązowe']] as const;
 const PAGE = 12;
@@ -31,7 +31,7 @@ export default function Sklep() {
   const load = useCallback(async () => {
     const { data: u } = await supabase.auth.getUser();
     const [{ data: cat }, { data: mine }, { data: me }, { data: d }] = await Promise.all([
-      supabase.from('card_catalog').select('code,kind,name,price,cost,team_name,position,description').not('price', 'is', null).order('price', { ascending: false }),
+      supabase.from('card_catalog').select('code,kind,name,price,rating,cost,team_name,position,description').not('price', 'is', null).order('price', { ascending: false }).order('rating', { ascending: false, nullsFirst: false }),
       supabase.from('user_cards').select('id,code,cat:card_catalog(kind,name)').eq('spent', false),
       supabase.from('profiles').select('coins').eq('id', u.user?.id ?? '').maybeSingle(),
       supabase.from('decks').select('card_ids').maybeSingle(),
@@ -72,7 +72,7 @@ export default function Sklep() {
           <Chip key={k} label={`${label} · ${TIER_PRICE[k]}`} on={tier === k} onPress={() => filter(() => setTier(tier === k ? null : k))} />)}</View>
       </Box>}
       {items.length > 0 && <P muted>{shown.length === 0 ? 'Nic nie pasuje. Zmień filtr albo wpisz inne nazwisko.' : `Pokazuję ${Math.min(limit, shown.length)} z ${shown.length} · od najdroższych`}</P>}
-      <CardSections items={shown.slice(0, limit)} render={(c) => <Card key={c.code} code={c.code} name={c.name} kind={c.kind} cost={c.cost} price={c.price} position={c.position}
+      <CardSections items={shown.slice(0, limit)} render={(c) => <Card key={c.code} code={c.code} name={c.name} kind={c.kind} cost={c.cost} price={c.price} rating={c.rating} position={c.position}
         effect={c.team_name ?? c.description} on={sel?.code === c.code}
         badge={ownedCodes.has(c.code) ? { text: '✓ masz', tone: 'ok' } : { text: `${c.price} mon.`, tone: coins < c.price ? 'bad' : 'info' }}
         onPress={() => !ownedCodes.has(c.code) && setSel(c)} />} />
