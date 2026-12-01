@@ -3,9 +3,9 @@ import { Platform, Share, StyleSheet, Text, TextInput, View } from 'react-native
 import { router, useFocusEffect } from 'expo-router';
 import { type DuelRow, loadDuels, mySide, resultOf } from '../../lib/history';
 import * as Linking from 'expo-linking';
-import { Box, Btn, Chip, Eyebrow, H1, Notice, P, Screen } from '../../components/ui';
+import { Box, Btn, Chip, Eyebrow, H1, Icon, Notice, P, Screen, Title } from '../../components/ui';
 import { errText, supabase } from '../../lib/supabase';
-import { C } from '../../lib/theme';
+import { C, F } from '../../lib/theme';
 
 interface League { id: string; name: string; invite_code: string; owner_id: string; started: boolean; cycle: number }
 interface Row { user_id: string; nick: string; played: number; won: number; drawn: number; lost: number; gf: number; ga: number; pts: number }
@@ -56,14 +56,14 @@ export default function Liga() {
     <Screen>
       <H1>Liga</H1>
       <Box>
-        <P style={{ fontWeight: '700' }}>Załóż ligę znajomych</P>
+        <Title icon="trophy-outline">Załóż ligę znajomych</Title>
         <TextInput style={s.input} value={name} onChangeText={setName} placeholder="nazwa, np. Piątkowa Paka" placeholderTextColor={C.muted} accessibilityLabel="Nazwa ligi" />
-        <Btn title="Załóż" disabled={name.trim().length < 2} onPress={() => run(supabase.rpc('create_league', { p_name: name, p_season: SEASON }), 'Liga założona. Zaproś znajomych.')} />
+        <Btn icon="plus" title="Załóż" disabled={name.trim().length < 2} onPress={() => run(supabase.rpc('create_league', { p_name: name, p_season: SEASON }), 'Liga założona. Zaproś znajomych.')} />
       </Box>
       <Box>
-        <P style={{ fontWeight: '700' }}>Mam kod od znajomego</P>
+        <Title icon="key-variant">Mam kod od znajomego</Title>
         <TextInput style={s.input} value={code} onChangeText={setCode} placeholder="kod, np. A1B2C3" placeholderTextColor={C.muted} autoCapitalize="characters" accessibilityLabel="Kod ligi" />
-        <Btn title="Dołącz" disabled={code.trim().length < 6} onPress={() => run(supabase.rpc('join_league', { p_code: code }), 'Jesteś w lidze.')} />
+        <Btn icon="login" title="Dołącz" disabled={code.trim().length < 6} onPress={() => run(supabase.rpc('join_league', { p_code: code }), 'Jesteś w lidze.')} />
       </Box>
       {msg ? <Notice>{msg}</Notice> : null}
     </Screen>
@@ -86,24 +86,29 @@ export default function Liga() {
 
   return (
     <Screen>
-      <Eyebrow>{league.started ? `Cykl ${league.cycle} · każdy z każdym raz` : 'Przed startem'} · {members.length}/10 graczy</Eyebrow>
+      <Eyebrow icon="account-group-outline">{league.started ? `Cykl ${league.cycle} · każdy z każdym raz` : 'Przed startem'} · {members.length}/10 graczy</Eyebrow>
       <H1>{league.name}</H1>
-      {members.length < 10 && <Btn title="Zaproś znajomych" onPress={invite} />}
+      {members.length < 10 && <Btn icon="account-plus-outline" title="Zaproś znajomych" onPress={invite} />}
       <P muted>Kod ligi: {league.invite_code}{league.started ? '. Nowi gracze wchodzą od następnego cyklu.' : ''}</P>
 
       {members.find((m) => m.user_id === me)?.sitting_out && (
         <Box>
           <P>Pominąłeś 2 kolejki z rzędu, więc nie wejdziesz do następnego cyklu.</P>
-          <Btn title="Gram dalej" onPress={() => run(supabase.rpc('keep_playing', { p_league: league.id }), 'Wchodzisz do następnego cyklu.')} />
+          <Btn icon="play" title="Gram dalej" onPress={() => run(supabase.rpc('keep_playing', { p_league: league.id }), 'Wchodzisz do następnego cyklu.')} />
         </Box>
       )}
 
       <Box>
         <View style={s.row}>{['Gracz', 'M', 'Z', 'R', 'P', 'Bramki', 'Pkt', 'Forma'].map((h, i) => <Text key={h} style={[s.th, i === 0 && s.name, i === 7 && s.form]}>{h}</Text>)}</View>
-        {rows.map((r) => (
+        {rows.map((r, n) => (
           <View key={r.user_id} style={[s.row, r.user_id === me && { backgroundColor: 'rgba(255,176,0,0.12)' }]}>
-            {[r.nick + (r.user_id === league.owner_id ? ' (admin)' : ''), r.played, r.won, r.drawn, r.lost, `${r.gf}:${r.ga}`, r.pts]
-              .map((v, i) => <Text key={i} style={[s.td, i === 0 && s.name]}>{v}</Text>)}
+            <View style={[s.name, { flexDirection: 'row', alignItems: 'center', gap: 4 }]}>
+              <Text style={s.pos}>{n + 1}</Text>
+              <Text style={[s.td, { flexGrow: 0, flexShrink: 1, flexBasis: 'auto', textAlign: 'left' }]} numberOfLines={1}>{r.nick}</Text>
+              {r.user_id === league.owner_id && <Icon name="crown" size={13} color={C.accent} />}
+            </View>
+            {[r.played, r.won, r.drawn, r.lost, `${r.gf}:${r.ga}`].map((v, i) => <Text key={i} style={s.td}>{v}</Text>)}
+            <Text style={[s.td, s.pts]}>{r.pts}</Text>
             <View style={[s.form, { flexDirection: 'row', gap: 2, justifyContent: 'center', alignItems: 'center' }]}>
               {form(r.user_id).map((x, i) => <View key={i} style={[s.dot, { backgroundColor: { w: C.win, d: C.draw, l: C.loss }[x] }]} />)}
             </View>
@@ -111,7 +116,7 @@ export default function Liga() {
         ))}
       </Box>
       {pairs.length > 0 && <Box>
-        <Eyebrow>Pary kolejki</Eyebrow>
+        <Eyebrow icon="sword-cross">Pary kolejki</Eyebrow>
         {pairs.map((d) => (
           <View key={d.id} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <P style={{ fontWeight: '700', color: d.home_user === me ? C.accent : C.fg }}>{nick(d.home_user)}</P>
@@ -119,39 +124,39 @@ export default function Liga() {
             <P style={{ fontWeight: '700', color: d.away_user === me ? C.accent : C.fg }}>{nick(d.away_user)}</P>
           </View>))}
       </Box>}
-      {myLast && <Btn ghost title={`Twój ostatni mecz: Ty ${mySide(myLast, me).me}:${mySide(myLast, me).opp} ${nick(mySide(myLast, me).oppId)}`}
+      {myLast && <Btn ghost icon="scoreboard-outline" title={`Twój ostatni mecz: Ty ${mySide(myLast, me).me}:${mySide(myLast, me).opp} ${nick(mySide(myLast, me).oppId)}`}
         onPress={() => router.push(`/mecz/${myLast.id}`)} />}
-      {champs.length > 0 && <Box><Eyebrow>Trofea</Eyebrow>{champs.map((c) => <P key={c.cycle}>Cykl {c.cycle}: {c.nick}</P>)}</Box>}
+      {champs.length > 0 && <Box><Eyebrow icon="trophy">Trofea</Eyebrow>{champs.map((c) => <Title key={c.cycle} icon="trophy">Cykl {c.cycle}: {c.nick}</Title>)}</Box>}
 
       {!league.started && isAdmin && (
-        <Btn title={`Startuj ligę (${members.length} graczy)`} disabled={members.length < 2}
+        <Btn icon="whistle" title={`Startuj ligę (${members.length} graczy)`} disabled={members.length < 2}
           onPress={() => run(supabase.rpc('start_season', { p_league: league.id }), 'Start! Terminarz od najbliższej kolejki.')} />
       )}
       {!league.started && !isAdmin && <P muted>Czekamy, aż admin wystartuje ligę.</P>}
 
-      {isAdmin && <Btn ghost title={admin ? 'Zamknij ustawienia' : 'Zarządzaj ligą'} onPress={() => { setAdmin(!admin); setConfirm(''); }} />}
+      {isAdmin && <Btn ghost icon="cog-outline" title={admin ? 'Zamknij ustawienia' : 'Zarządzaj ligą'} onPress={() => { setAdmin(!admin); setConfirm(''); }} />}
       {isAdmin && admin && (
         <Box>
           <P style={{ fontWeight: '700' }}>Nazwa</P>
           <TextInput style={s.input} value={name || league.name} onChangeText={setName} accessibilityLabel="Nowa nazwa ligi" />
-          <Btn ghost title="Zmień nazwę" disabled={!name.trim() || name.trim() === league.name}
+          <Btn ghost icon="pencil-outline" title="Zmień nazwę" disabled={!name.trim() || name.trim() === league.name}
             onPress={() => run(supabase.rpc('rename_league', { p_league: league.id, p_name: name }), 'Nazwa zmieniona.')} />
-          <Btn ghost title="Nowy kod zaproszenia" onPress={twice('code', () => run(supabase.rpc('reset_code', { p_league: league.id }), 'Stary link i kod już nie działają.'))} />
+          <Btn ghost icon="refresh" title="Nowy kod zaproszenia" onPress={twice('code', () => run(supabase.rpc('reset_code', { p_league: league.id }), 'Stary link i kod już nie działają.'))} />
           {others.length > 0 && <P style={{ fontWeight: '700' }}>Gracze</P>}
           {others.map((m) => (
             <View key={m.user_id} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
               <P>{nick(m.user_id)}</P>
-              <Chip label="Przekaż admina" on={confirm === `admin:${m.user_id}`}
+              <Chip icon="crown-outline" label="Przekaż admina" on={confirm === `admin:${m.user_id}`}
                 onPress={twice(`admin:${m.user_id}`, () => run(supabase.rpc('transfer_admin', { p_league: league.id, p_user: m.user_id }), `${nick(m.user_id)} jest teraz adminem.`))} />
-              <Chip label="Wyrzuć" on={confirm === `kick:${m.user_id}`}
+              <Chip icon="account-remove-outline" label="Wyrzuć" on={confirm === `kick:${m.user_id}`}
                 onPress={twice(`kick:${m.user_id}`, () => run(supabase.rpc('kick_member', { p_league: league.id, p_user: m.user_id }), `${nick(m.user_id)} wyrzucony. Jego mecze w tym cyklu zostają.`))} />
             </View>
           ))}
-          <Btn ghost title={confirm === 'delete' ? 'Na pewno usunąć ligę?' : 'Usuń ligę'}
+          <Btn ghost icon="delete-outline" title={confirm === 'delete' ? 'Na pewno usunąć ligę?' : 'Usuń ligę'}
             onPress={twice('delete', () => run(supabase.rpc('delete_league', { p_league: league.id }), 'Liga usunięta.'))} />
         </Box>
       )}
-      <Btn ghost title={confirm === 'leave' ? 'Na pewno wyjść?' : 'Wyjdź z ligi'}
+      <Btn ghost icon="logout" title={confirm === 'leave' ? 'Na pewno wyjść?' : 'Wyjdź z ligi'}
         onPress={twice('leave', () => run(supabase.rpc('leave_league', { p_league: league.id }), 'Wyszedłeś z ligi. Twoje mecze w tym cyklu kończą się wynikiem 0.'))} />
       {msg ? <Notice>{msg}</Notice> : null}
     </Screen>
@@ -165,5 +170,7 @@ const s = StyleSheet.create({
   td: { flex: 1, color: C.fg, fontSize: 13, textAlign: 'center' },
   name: { flex: 3, textAlign: 'left' },
   form: { flex: 2 },
+  pos: { color: C.muted, fontFamily: F.display, fontSize: 16, width: 14 },
+  pts: { color: C.accent, fontFamily: F.display, fontSize: 18, lineHeight: 19 },
   dot: { width: 7, height: 7, borderRadius: 2 },
 });

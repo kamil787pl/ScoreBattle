@@ -67,7 +67,7 @@ export default function Login() {
             autoCapitalize="none" keyboardType="email-address" autoComplete="email" accessibilityLabel="E-mail" />
           <TextInput style={s.input} value={pass} onChangeText={setPass} placeholder="hasło" placeholderTextColor={C.muted}
             secureTextEntry autoCapitalize="none" autoComplete="password" accessibilityLabel="Hasło" onSubmitEditing={enter} />
-          <Btn title="Dalej" onPress={enter} disabled={busy || !/^\S+@\S+\.\S+$/.test(email.trim()) || pass.length < 6} />
+          <Btn icon="arrow-right" title="Dalej" onPress={enter} disabled={busy || !/^\S+@\S+\.\S+$/.test(email.trim()) || pass.length < 6} />
         </>}
 
         {step === 'nick' && <>
@@ -75,7 +75,7 @@ export default function Login() {
           <P muted>Nick zobaczą znajomi w lidze. Na start dostajesz 100 monet i 4 karty taktyczne.</P>
           <TextInput style={s.input} value={nick} onChangeText={setNick} placeholder="nick" placeholderTextColor={C.muted}
             autoCapitalize="none" autoComplete="username" maxLength={24} accessibilityLabel="Nick" onSubmitEditing={saveNick} />
-          <Btn title="Gramy!" onPress={saveNick} disabled={busy || nick.trim().length < 2} />
+          <Btn icon="soccer" title="Gramy!" onPress={saveNick} disabled={busy || nick.trim().length < 2} />
         </>}
 
         {msg ? <P style={{ color: C.loss }}>{msg}</P> : null}

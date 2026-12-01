@@ -22,20 +22,20 @@ export default function Dolacz() {
 
   return (
     <Screen bare>
-      <Eyebrow>Zaproszenie do ligi</Eyebrow>
+      <Eyebrow icon="email-outline">Zaproszenie do ligi</Eyebrow>
       <H1>{p?.name ?? 'Liga'}</H1>
       {p && (
         <Box>
           <P>{p.players}/10 graczy · admin: {p.admin}</P>
           {p.started && !p.member && <P muted>Liga już gra. Wejdziesz do terminarza od następnego cyklu.</P>}
-          {p.member ? <><P muted>Już jesteś w tej lidze.</P><Btn title="Przejdź do ligi" onPress={() => router.replace('/liga')} /></>
+          {p.member ? <><P muted>Już jesteś w tej lidze.</P><Btn icon="trophy-outline" title="Przejdź do ligi" onPress={() => router.replace('/liga')} /></>
             : p.other_league ? <P muted>Grasz już w innej lidze. Na razie można grać tylko w jednej.</P>
             : p.full ? <P muted>Liga jest pełna (10 graczy).</P>
-            : <Btn title="Dołącz" onPress={join} />}
+            : <Btn icon="login" title="Dołącz" onPress={join} />}
         </Box>
       )}
       {msg ? <Notice>{msg}</Notice> : null}
-      <Btn ghost title="Do aplikacji" onPress={() => router.replace('/')} />
+      <Btn ghost icon="home-variant" title="Do aplikacji" onPress={() => router.replace('/')} />
     </Screen>
   );
 }
