@@ -19,9 +19,11 @@ export const Coin = ({ size = 16 }: { size?: number }) => <Icon name="circle-mul
 const LED = (Platform.OS === 'web' ? { backgroundImage: 'radial-gradient(rgba(255,255,255,0.06) 1px, transparent 1.3px)', backgroundSize: '7px 7px' } : null) as ViewStyle | null;
 
 /** bare: bez paska z monetami (logowanie, zaproszenie przed logowaniem). */
-export const Screen = ({ children, bare }: { children: ReactNode; bare?: boolean }) => (
+/** footer: przyklejony pasek na dole (np. koszyk albo licznik minut), widoczny przy przewijaniu. */
+export const Screen = ({ children, bare, footer }: { children: ReactNode; bare?: boolean; footer?: ReactNode }) => (
   <SafeAreaView style={[s.screen, LED]} edges={['top']}>
     <ScrollView contentContainerStyle={s.content}>{bare ? null : <TopBar />}{children}</ScrollView>
+    {footer ? <View style={s.footer}><View style={s.footerIn}>{footer}</View></View> : null}
   </SafeAreaView>
 );
 
@@ -101,17 +103,17 @@ const BADGE = { ok: '#1f9d55', warn: C.accent, bad: '#c62828', info: '#111' } as
 export type Badge = { text: string; tone: keyof typeof BADGE };
 
 /** Pionowa karta kolekcjonerska: własny kształt (ścięte przeciwległe rogi), bez zdjęć i herbów. */
-export const Card = ({ code, name, kind, cost, price, rating, position, goals, assists, clean_sheets, effect, badge, on, off, onPress }: {
+export const Card = ({ code, name, kind, cost, price, rating, position, goals, assists, clean_sheets, effect, badge, on, off, onPress, onLongPress }: {
   code: string; name: string; kind: string; cost?: number; price?: number | null; rating?: number | null; position?: string | null;
   goals?: number | null; assists?: number | null; clean_sheets?: number | null;
-  effect?: string; badge?: Badge; on?: boolean; off?: boolean; onPress?: () => void;
+  effect?: string; badge?: Badge; on?: boolean; off?: boolean; onPress?: () => void; onLongPress?: () => void;
 }) => {
   const r = position ? rating ?? 60 : null; // ocena z formy (sync-fixtures), nie z ceny
   const [a, b, ink] = SKIN[r != null ? tier(price) : kind] ?? SKIN.tactic;
   const nm = r != null ? name.split(' ').slice(-1)[0] : name;
   const line = { borderColor: ink + '66' };
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={name} accessibilityState={{ selected: on, disabled: off }} onPress={onPress}
+    <Pressable accessibilityRole="button" accessibilityLabel={name} accessibilityState={{ selected: on, disabled: off }} onPress={onPress} onLongPress={onLongPress}
       style={[s.card, on && s.cardOn, off && { opacity: 0.45 }]}>
       <LinearGradient colors={[a, b]} start={{ x: 0, y: 0 }} end={{ x: 0.6, y: 1 }} style={StyleSheet.absoluteFill} />
       <LinearGradient colors={['transparent', 'rgba(255,255,255,0.4)', 'transparent']} locations={[0.38, 0.47, 0.56]}
@@ -161,6 +163,8 @@ const s = StyleSheet.create({
   pillText: { color: C.accent, fontFamily: F.display, fontSize: 19, lineHeight: 22 },
   iconRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   avatar: { width: 34, height: 34, borderRadius: 17, borderWidth: 2, borderColor: C.accent, backgroundColor: C.surface2, alignItems: 'center', justifyContent: 'center' },
+  footer: { borderTopWidth: 1, borderTopColor: C.accent, backgroundColor: C.surface, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 14 },
+  footerIn: { maxWidth: 520, width: '100%', alignSelf: 'center', gap: 8 },
   content: { padding: 16, gap: 14, paddingBottom: 40, maxWidth: 520, width: '100%', alignSelf: 'center' },
   eyebrow: { color: C.muted, fontSize: 11, letterSpacing: 1.2, textTransform: 'uppercase', fontWeight: '600' },
   h1: { color: C.fg, fontFamily: F.display, fontSize: 34, lineHeight: 36, textTransform: 'uppercase', letterSpacing: 1 },
