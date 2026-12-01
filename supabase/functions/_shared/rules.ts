@@ -46,7 +46,8 @@ export interface PlayedCard {
 
 export interface Side { picks: Pick[]; cards: PlayedCard[] }
 
-export interface LogEntry { side: 'a' | 'b'; text: string; delta: number }
+/** Wpis przebiegu meczu. src: skąd gol (typ / karta) albo gol rywala skasowany kartą (cancel). code = karta, matchId = mecz PL. */
+export interface LogEntry { side: 'a' | 'b'; text: string; delta: number; src: 'typ' | 'card' | 'cancel'; matchId?: number; code?: string }
 
 export interface DuelResult { a: number; b: number; log: LogEntry[] }
 
@@ -94,17 +95,19 @@ function rawGoals(me: Side, opp: Side, facts: Map<number, MatchFacts>, side: 'a'
   const units: Unit[] = [];
   const typed = new Set(me.picks.map((p) => p.matchId));
   const pewniak = me.cards.find((c) => c.code === 'pewniak')?.matchId;
-  const add = (n: number, u: Unit, text: string) => {
+  const add = (n: number, u: Unit, text: string, code?: string, src: LogEntry['src'] = u.src === 'typ' ? 'typ' : 'card') => {
     for (let i = 0; i < n; i++) units.push(u);
-    log.push({ side, text, delta: n });
+    log.push({ side, text, delta: n, src, matchId: u.matchId, code });
   };
 
   for (const p of me.picks) {
     const m = facts.get(p.matchId);
     if (!m) continue; // mecz przełożony: typ przepada
     if (outcomeOf(m) === p.outcome) {
-      const n = goalValue(p.odds) * (pewniak === p.matchId ? 2 : 1);
-      add(n, { src: 'typ', matchId: p.matchId }, `typ trafiony (mecz ${p.matchId})${pewniak === p.matchId ? ' + Pewniak' : ''}`);
+      const n = goalValue(p.odds);
+      add(n, { src: 'typ', matchId: p.matchId }, 'typ trafiony');
+      // Premia Pewniaka to gole z karty, ale dla Muru dalej są golami z typu w tym meczu.
+      if (pewniak === p.matchId) add(n, { src: 'typ', matchId: p.matchId }, 'Pewniak: typ liczy się podwójnie', 'pewniak', 'card');
     }
   }
 
@@ -113,13 +116,13 @@ function rawGoals(me: Side, opp: Side, facts: Map<number, MatchFacts>, side: 'a'
       const m = facts.get(c.matchId);
       if (m) {
         const n = playerPoints(c, m, me.picks.find((p) => p.matchId === c.matchId)!);
-        if (n) add(n, { src: 'scorer', playerId: c.playerId, matchId: c.matchId }, `karta piłkarza ${c.playerId}`);
+        if (n) add(n, { src: 'scorer', playerId: c.playerId, matchId: c.matchId }, 'karta piłkarza', c.code);
       }
     }
     if (c.code === 'kontra' && c.matchId) {
       const m = facts.get(c.matchId);
       const oppPick = opp.picks.find((p) => p.matchId === c.matchId);
-      if (m && oppPick && outcomeOf(m) !== oppPick.outcome) add(1, { src: 'card', matchId: c.matchId }, 'Kontra: typ rywala nie wszedł');
+      if (m && oppPick && outcomeOf(m) !== oppPick.outcome) add(1, { src: 'card', matchId: c.matchId }, 'Kontra: typ rywala nie wszedł', 'kontra');
     }
   }
   return units;
@@ -128,23 +131,23 @@ function rawGoals(me: Side, opp: Side, facts: Map<number, MatchFacts>, side: 'a'
 /** Odejmuje od goli `victim` efekty kart obronnych strony `defender`. */
 function applyDefence(victim: Unit[], defender: Side, facts: Map<number, MatchFacts>, defSide: 'a' | 'b', defTyped: Set<number>, log: LogEntry[]) {
   const goals = [...victim];
-  const removeFirst = (pred: (u: Unit) => boolean, text: string) => {
+  const removeFirst = (pred: (u: Unit) => boolean, text: string, code: string) => {
     const i = goals.findIndex(pred);
-    if (i >= 0) { goals.splice(i, 1); log.push({ side: defSide, text, delta: -1 }); }
+    if (i >= 0) { log.push({ side: defSide, text, delta: -1, src: 'cancel', matchId: goals[i].matchId, code }); goals.splice(i, 1); }
   };
   const has = (code: string) => defender.cards.some((c) => c.code === code);
   // Jednostki 'scorer' to punkty kart piłkarzy (gol, asysta, czyste konto, combo).
 
-  if (has('var')) removeFirst((u) => u.src === 'scorer', 'VAR: pierwszy punkt z karty piłkarza rywala anulowany');
+  if (has('var')) removeFirst((u) => u.src === 'scorer', 'VAR: pierwszy punkt z karty piłkarza rywala anulowany', 'var');
   for (const c of defender.cards) {
-    if (c.code === 'mur' && c.matchId) removeFirst((u) => u.matchId === c.matchId, `Mur: pierwszy gol rywala w meczu ${c.matchId} anulowany`);
+    if (c.code === 'mur' && c.matchId) removeFirst((u) => u.matchId === c.matchId, 'Mur: pierwszy gol rywala w tym meczu anulowany', 'mur');
   }
   for (const c of defender.cards) {
     if (c.kind !== 'gk' || !c.matchId || !defTyped.has(c.matchId)) continue;
     const m = facts.get(c.matchId);
     if (!m) continue;
     const conceded = c.teamId === m.homeTeamId ? m.awayGoals : m.homeGoals;
-    if (conceded === 0) removeFirst(() => true, 'Czyste konto bramkarza: gol rywala anulowany');
+    if (conceded === 0) removeFirst(() => true, 'Czyste konto bramkarza: gol rywala anulowany', c.code);
   }
   return goals.length;
 }

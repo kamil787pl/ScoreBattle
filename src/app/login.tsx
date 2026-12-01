@@ -55,7 +55,7 @@ export default function Login() {
   const nr = step === 'email' ? 1 : 2;
 
   return (
-    <Screen>
+    <Screen bare>
       <Eyebrow>{`Krok ${nr}/2`}</Eyebrow>
       <H1>ScoreBattle</H1>
       {!configured && <Notice>Brak kluczy Supabase. Skopiuj .env.example do .env i uzupełnij (instrukcja w README).</Notice>}

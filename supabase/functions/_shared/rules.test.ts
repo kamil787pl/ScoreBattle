@@ -74,3 +74,18 @@ test('wynik nie spada poniżej zera, monety i terminarz', () => {
   const pairs = rr.flat().map((p) => p.join(''));
   assert.equal(new Set(pairs).size, 20); // każda para dwa razy, raz u siebie
 });
+
+test('przebieg meczu mówi, skąd gol i która karta go dała albo skasowała', () => {
+  const facts = [m(1, 2, 0, { goals: [{ playerId: 9, teamId: 10, minute: 30 }] }), m(2, 0, 0)];
+  const a: Side = {
+    picks: [{ matchId: 1, outcome: 0, odds: 1.5 }, { matchId: 2, outcome: 1, odds: 3.6 }],
+    cards: [{ code: 'p:9', kind: 'player', matchId: 1, playerId: 9, teamId: 10, position: 'FWD' }, { code: 'pewniak', kind: 'tactic', matchId: 2 }],
+  };
+  const r = settleDuel(a, { picks: [], cards: [{ code: 'var', kind: 'reaction' }] }, facts);
+  const sum = (f: (e: (typeof r.log)[number]) => boolean) => r.log.filter(f).reduce((s, e) => s + e.delta, 0);
+  assert.equal(sum((e) => e.side === 'a' && e.src === 'typ'), 1 + 2);
+  assert.equal(sum((e) => e.side === 'a' && e.code === 'pewniak'), 2);   // premia Pewniaka liczy się jako gole z karty
+  assert.equal(sum((e) => e.side === 'a' && e.code === 'p:9'), 3);       // gol napastnika + combo
+  assert.deepEqual(r.log.filter((e) => e.src === 'cancel').map((e) => [e.side, e.code, e.matchId, e.delta]), [['b', 'var', 1, -1]]);
+  assert.equal(r.a, sum((e) => e.side === 'a' && e.src !== 'cancel') - 1); // wynik = gole z przebiegu minus skasowane
+});
