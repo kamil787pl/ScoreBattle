@@ -34,11 +34,12 @@ export function useDuel() {
     setLoading(true); setError('');
     const { data: u } = await supabase.auth.getUser();
     const me = u.user?.id;
-    const { data: rounds } = await supabase.from('rounds').select('id, number').is('settled_at', null).order('number');
+    const { data: rounds } = await supabase.from('rounds').select('id, number, picks_deadline').is('settled_at', null).order('number');
     if (!me || !rounds?.length) { setView(null); setLoading(false); return; }
-    // Kolejka w środku tygodnia nie ma pojedynków, więc nie zasłania weekendowej.
     const { data: mine } = await supabase.from('duels').select('id, round_id').is('settled_at', null).or(`home_user.eq.${me},away_user.eq.${me}`);
-    const duel = rounds.map((r) => mine?.find((d) => d.round_id === r.id)).find(Boolean);
+    // Kolejki mogą na siebie zachodzić: najpierw ta, w której jeszcze coś robisz (typy i karty otwarte), potem najstarsza nierozliczona.
+    const mineByRound = rounds.map((r) => ({ r, d: mine?.find((d) => d.round_id === r.id) })).filter((x) => x.d);
+    const duel = (mineByRound.find((x) => Date.parse(x.r.picks_deadline) > Date.now()) ?? mineByRound[0])?.d;
     const round = rounds.find((r) => r.id === duel?.round_id) ?? rounds[0];
     setRoundNo(round.number);
     const { data: ms } = await supabase.from('matches').select('*').eq('round_id', round.id).order('kickoff');

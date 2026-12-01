@@ -6,7 +6,7 @@
 //   {"action":"live"} (domyślnie)   wyniki rozpoczętych meczów, a po kolejce gole piłkarzy z różnicy tabeli strzelców
 // Sekrety Edge Functions: FOOTBALL_DATA_KEY, ODDS_API_KEY. Dostęp: nagłówek x-cron-secret (Vault, patrz server.ts).
 import { admin, guard, json } from '../_shared/server.ts';
-import { cardCost, TIER_PRICE } from '../_shared/rules.ts';
+import { BANS_BEFORE_KICKOFF_H, cardCost, TIER_PRICE } from '../_shared/rules.ts';
 import { assignRatings, assignTiers, mapPosition, mapStatus, oddsFor, roundGoals, teamCleanSheets, type Tally } from '../_shared/sources.ts';
 
 const FD = 'https://api.football-data.org/v4';
@@ -31,14 +31,6 @@ async function saveSnapshot(roundId: number, t: Tally[]) {
   if (error) throw error;
 }
 
-/** Godzina w Warszawie → UTC (uwzględnia czas letni). */
-function warsaw(day: Date, addDays: number, hour: number) {
-  const d = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate() + addDays, hour));
-  const off = new Intl.DateTimeFormat('en', { timeZone: 'Europe/Warsaw', timeZoneName: 'shortOffset' })
-    .formatToParts(d).find((p) => p.type === 'timeZoneName')!.value; // "GMT+1" / "GMT+2"
-  return new Date(d.getTime() - Number(off.replace('GMT', '') || 0) * 3600_000);
-}
-
 // Jedno zapytanie = kursy wszystkich nadchodzących meczów PL (1 kredyt). Kursy służą tylko do oznaczenia ryzykownych typów.
 async function fetchOdds() {
   const r = await fetch(`https://api.the-odds-api.com/v4/sports/soccer_epl/odds?regions=uk&markets=h2h&oddsFormat=decimal&apiKey=${Deno.env.get('ODDS_API_KEY')}`);
@@ -60,13 +52,13 @@ async function syncRound(number: number, odds?: Awaited<ReturnType<typeof fetchO
   const fx: any[] = (await fd(`/competitions/PL/matches?season=${SEASON}&matchday=${number}`)).matches ?? [];
   if (!fx.length) return { round: number, matches: 0 };
   const first = new Date(Math.min(...fx.map((f) => Date.parse(f.utcDate))));
-  // Tydzień meczowy liczony od środy przed pierwszym meczem.
-  const wed = new Date(first); wed.setUTCDate(first.getUTCDate() - ((first.getUTCDay() + 4) % 7));
+  // Terminy od pierwszego meczu kolejki (także w środku tygodnia): skreślenia do 24 h przed nim, typy i karty do pierwszego gwizdka.
+  const bans = new Date(first.getTime() - BANS_BEFORE_KICKOFF_H * 3600_000).toISOString();
   const { data: round, error } = await db.from('rounds').upsert({
     season: SEASON, number,
-    bans_deadline: warsaw(wed, 0, 20).toISOString(),
-    bans_reveal: warsaw(wed, 1, 8).toISOString(),
-    picks_deadline: new Date(Math.min(warsaw(wed, 2, 20).getTime(), first.getTime())).toISOString(), // mecz w piątek przed 20:00
+    bans_deadline: bans,
+    bans_reveal: bans,
+    picks_deadline: first.toISOString(),
     reveal_at: first.toISOString(),
   }, { onConflict: 'season,number' }).select().single();
   if (error) throw error;

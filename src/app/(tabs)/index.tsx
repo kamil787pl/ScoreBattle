@@ -34,18 +34,18 @@ export default function Start() {
   const step = !r ? '' : now < Date.parse(r.bans_deadline) ? 'bans' : now < Date.parse(r.bans_reveal) ? 'wait' : now < Date.parse(r.picks_deadline) ? 'picks' : 'locked';
   const mine = view && view.duel.home_user !== view.opponent;
   const last = useLastDuel();
-  const TL = r ? ([[r.bans_deadline, 'Skreślenia', 'Do końca skreśleń', 'close-circle-outline'], [r.bans_reveal, 'Odkrycie skreśleń', 'Do odkrycia skreśleń', 'eye-outline'],
+  const TL = r ? ([[r.bans_deadline, 'Skreślenia', 'Do końca skreśleń', 'close-circle-outline'],
     [r.picks_deadline, 'Typy i karty', 'Do zamknięcia typów i kart', 'cards-outline'], [r.reveal_at, 'Start meczu', 'Do odkrycia kart', 'whistle']] as [string, string, string, IconName][]) : [];
   const nowAt = TL.findIndex(([t]) => now < Date.parse(t));
 
   return (
     <Screen>
       <Eyebrow icon="calendar-blank-outline">{roundNo ? `Kolejka ${roundNo}` : 'ScoreBattle'}</Eyebrow>
-      <H1>Twój weekend</H1>
+      <H1>Twoja kolejka</H1>
       {loading ? <P muted>Ładuję…</P> : !view ? (
         <>
         <Box>
-          <P>Nie masz meczu w tej kolejce. Pojedynki są w kolejkach weekendowych ligi, która wystartowała. Załóż ligę albo dołącz kodem od znajomego.</P>
+          <P>Nie masz meczu w tej kolejce. Pojedynki są w każdej kolejce Premier League (także w tygodniu) w lidze, która wystartowała. Załóż ligę albo dołącz kodem od znajomego.</P>
           <Btn icon="trophy-outline" title="Przejdź do ligi" onPress={() => router.push('/liga')} />
         </Box>
         {matches.length ? (
