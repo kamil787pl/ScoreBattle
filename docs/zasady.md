@@ -27,8 +27,9 @@ Gramy tylko kolejki weekendowe (pierwszy mecz od piątku do niedzieli). Kolejka 
 
 ## Karty
 
-- Talia: 15 kart z kolekcji, co najmniej 1 bramkarz. Dopóki kolekcja jest mniejsza, talią jest cała kolekcja.
-- Ręka: 8 kart losowanych z talii na kolejkę. Raz na kolejkę możesz wymienić do 2 kart na losowe z talii.
+- Talia: 15 piłkarzy z kolekcji, co najmniej 1 bramkarz. Dopóki piłkarzy jest mniej, talią są wszyscy.
+- Ręka: 8 piłkarzy losowanych z talii na kolejkę. Raz na kolejkę możesz wymienić do 2 z nich na losowych z talii.
+- Taktyki są poza talią: grasz je z zapasu, każdy rodzaj raz na kolejkę. Są jednorazowe: zagrana taktyka znika po rozliczeniu kolejki (1.12).
 - Budżet: 90 minut na weekend, tyle samo dla każdego. Minuty to tylko waluta (bez okien czasowych). Szpieg kosztuje 15 minut.
 - Lepsza talia daje wybór, nie przewagę.
 
@@ -41,21 +42,26 @@ Gramy tylko kolejki weekendowe (pierwszy mecz od piątku do niedzieli). Kolejka 
 | Bramkarz (np. Raya) | bramkarz | 10' | Czyste konto jego drużyny kasuje 1 gola rywala. |
 | Pewniak | taktyka | 30' | Wybrany własny typ liczy się podwójnie. |
 | Kontra | taktyka | 10' | Typ rywala w wybranym meczu nie wejdzie? +1 gol. |
-| Mur | taktyka | 20' | Kasuje pierwszego gola rywala w wybranym meczu. |
-| VAR | reakcja | 20' | Kasuje pierwszy punkt z karty piłkarza rywala. |
+| Mur | taktyka | 10' | Kasuje pierwszego gola rywala w wybranym meczu. |
+| Faul | taktyka | 20' | Najlepsza karta piłkarza rywala w kolejce (najwięcej punktów) daje 0. |
+| Przechwyt | taktyka | 20' | Pierwszy punkt z karty piłkarza rywala przechodzi na Ciebie (rywal −1, Ty +1). |
+| Pressing | taktyka | 30' | Taktyki rywala w tej kolejce nie działają. Dwa Pressingi kasują się nawzajem razem z resztą taktyk. |
 
 - Karta piłkarza (i bramkarza) liczy się w meczu swojej drużyny, nawet jeśli go nie typujesz. Typ na wygraną jego drużyny daje combo +1. Meczu skreślonego Tobie nie zagrasz.
 - Pewniak tylko na własny typ. Kontra i Mur na mecz, który rywal może typować.
 - Kolor karty piłkarza wynika z formy w sezonie w obrębie pozycji: złoto = top 10%, srebro = następne 30%, reszta brąz. Na darmowych danych forma to gole i asysty, więc bramkarze są na razie brązowi.
 - Ocena na karcie (60–92) też wynika z formy: złoto 82–92, srebro 72–81, brąz 60–71; w obrębie koloru i pozycji najlepszy dostaje górę przedziału, najsłabszy dół. Bez goli i asyst: 60.
 - Na karcie są statystyki sezonu: gole (G) i asysty (A), a u bramkarzy czyste konta (CK) jego drużyny.
-- Start: 100 monet i 4 karty: Pewniak, Kontra, Mur, VAR.
+- Kolejność kart rywala przy liczeniu: Pressing, potem Faul, Przechwyt, Mur, bramkarz.
+- Start: 100 monet, po 1 sztuce Pewniaka, Kontry, Muru i Przechwytu oraz losowy brązowy bramkarz.
+- 1.12: VAR zamieniony na Przechwyt (VAR dawał +0.29 gola za 20'). Symulacja nowych kart: `zasady-kontrola/2026-12-01-karty-na-rywala.md`.
 - Usunięte 28.11: Krycie, Spalony i Doliczony czas (Mur dublował Spalonego, Krycie prawie nic nie dawało, Doliczony czas nie działa bez minut goli).
 
 ## Monety
 
 - Tylko z meczu H2H: wygrana 30, remis 20, porażka 15, plus 5 za każdego swojego gola (spłaszczone 1.12, żeby lepsza talia nie odjeżdżała).
 - Za monety kupujesz karty piłkarzy w sklepie (na zawsze): brąz 15, srebro 40, złoto 80. Złota karta to ok. 2 kolejki oszczędzania.
+- Taktyki kosztują po 15 monet za sztukę i można mieć ich kilka.
 - Monet nie da się kupić ani wypłacić (prawo hazardowe). Brak stawek i żetonów.
 
 ## Wygląd i prawo

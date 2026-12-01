@@ -24,8 +24,9 @@ export default function Reka() {
   const used = view.hand.filter((c) => c.id in played).reduce((s, c) => s + c.cost, 0) + spy;
   const banned = view.banned_for_me ?? [];
 
+  const isPlayer = (c: HandCard) => c.kind === 'player' || c.kind === 'gk';
   const tap = (id: string) => {
-    if (swapSel && !locked) { setSwapSel(swapSel.includes(id) ? swapSel.filter((x) => x !== id) : swapSel.length < SWAP_MAX ? [...swapSel, id] : swapSel); return; }
+    if (swapSel && !locked && isPlayer(view.hand.find((h) => h.id === id)!)) { setSwapSel(swapSel.includes(id) ? swapSel.filter((x) => x !== id) : swapSel.length < SWAP_MAX ? [...swapSel, id] : swapSel); return; }
     setOpen(id);
   };
   const toggle = (id: string) => {
@@ -34,7 +35,6 @@ export default function Reka() {
     const c = view.hand.find((h) => h.id === id)!;
     if (id in played) { const { [id]: _, ...rest } = played; setPlayed(rest); return; }
     if (used + c.cost > MINUTES_PER_WEEKEND) { setMsg(`Za mało minut: ta karta kosztuje ${c.cost}'.`); return; }
-    if (c.kind === 'special' && view.hand.some((h) => h.kind === 'special' && h.id in played)) { setMsg('W weekendzie zagrasz tylko 1 kartę specjalną.'); return; }
     if (badgeOf(c)?.text === '✕ skreślony') { setMsg('Mecz tego piłkarza jest Ci skreślony, karta by przepadła.'); return; }
     if (c.needs_match) { setChoosing(id); return; }
     setPlayed({ ...played, [id]: null }); setMsg('');
@@ -51,7 +51,7 @@ export default function Reka() {
   };
   // Piłkarz liczy się w meczu swojej drużyny, chyba że mecz jest Ci skreślony; typ na wygraną jego drużyny daje combo
   const badgeOf = (c: HandCard): Badge | undefined => {
-    if (c.kind === 'special') return { text: 'jednorazowa', tone: 'info' };
+    if (!isPlayer(c)) return { text: `zapas ×${c.copies ?? 1}`, tone: 'info' };
     const m = c.team_id == null ? null : matches.find((x) => x.home_team_id === c.team_id || x.away_team_id === c.team_id);
     if (!m) return c.team_id == null ? undefined : { text: 'nie gra', tone: 'bad' };
     if (banned.includes(m.id)) return { text: '✕ skreślony', tone: 'bad' };
@@ -63,7 +63,8 @@ export default function Reka() {
       supabase.from('decks').select('card_ids').maybeSingle(),
     ]);
     const all = ((cards ?? []) as unknown as { id: string; code: string; cat: Omit<HandCard, 'id' | 'code'> }[]).map((u) => ({ ...u.cat, id: u.id, code: u.code }));
-    setDeck(d?.card_ids?.length ? all.filter((c) => d.card_ids.includes(c.id)) : all); // bez zapisanej talii talią jest cała kolekcja
+    const players = all.filter(isPlayer);
+    setDeck(d?.card_ids?.length ? players.filter((c) => d.card_ids.includes(c.id)) : players); // bez zapisanej talii talią jest cała kolekcja
   };
   const detail = open ? view.hand.find((h) => h.id === open) : null;
   const playedCards = view.hand.filter((c) => c.id in played);
@@ -85,12 +86,12 @@ export default function Reka() {
           return <Chip key={c.id} on label={`${c.name.split(' ').slice(-1)[0]} · ${c.cost}'${m ? ` · ${m.home}` : ''}`} onPress={() => setOpen(c.id)} />;
         })}</View> : null}
         <P muted>{locked ? `Termin minął ${fmt(view.round.picks_deadline)}: karty są zablokowane.`
-          : playedCards.length ? `${spy ? `${SPY_COST}' poszło na szpiega. ` : ''}Zapisz zagrania przyciskiem na dole.` : 'Stuknij kartę, żeby zobaczyć szczegóły i ją zagrać. Piłkarz punktuje w meczu swojej drużyny, a typ na jej wygraną daje combo +1.'}</P>
+          : playedCards.length ? `${spy ? `${SPY_COST}' poszło na szpiega. ` : ''}Zapisz zagrania przyciskiem na dole.` : 'Stuknij kartę, żeby zobaczyć szczegóły i ją zagrać. Piłkarz punktuje w meczu swojej drużyny, a typ na jej wygraną daje combo +1. Taktyki są jednorazowe: po kolejce znikają, nowe kupisz w sklepie.'}</P>
       </Box>
-      <View style={st.between}><Eyebrow>W ręce · {view.hand.length} kart</Eyebrow><Chip label="Talia" onPress={showDeck} /></View>
+      <View style={st.between}><Eyebrow>W ręce · {view.hand.filter(isPlayer).length} piłkarzy</Eyebrow><Chip label="Talia" onPress={showDeck} /></View>
       <CardSections items={view.hand} render={(c) => <Card key={c.id} code={c.code} name={c.name} kind={c.kind} cost={c.cost} price={c.price} rating={c.rating} position={c.position} goals={c.goals} assists={c.assists} clean_sheets={c.clean_sheets}
         effect={c.team_name ?? c.description} badge={badgeOf(c)} on={swapSel ? swapSel.includes(c.id) : c.id in played}
-        off={!swapSel && !(c.id in played) && used + c.cost > MINUTES_PER_WEEKEND} onPress={() => tap(c.id)} />} />
+        off={swapSel ? !isPlayer(c) : !(c.id in played) && used + c.cost > MINUTES_PER_WEEKEND} onPress={() => tap(c.id)} />} />
       <Modal visible={!!detail} transparent animationType="slide" onRequestClose={() => setOpen(null)}>
         <Pressable style={st.scrim} onPress={() => setOpen(null)} accessibilityLabel="Zamknij">
           {detail && <Pressable style={st.sheet} onPress={() => {}}>
@@ -112,7 +113,7 @@ export default function Reka() {
         <View style={st.scrim}>
           <View style={[st.sheet, { maxHeight: '85%' }]}>
             <View style={st.between}><P style={{ fontWeight: '700', fontSize: 18 }}>Twoja talia · {deck?.length ?? 0} kart</P><Chip label="Zamknij" onPress={() => setDeck(null)} /></View>
-            <P muted>Co kolejkę losujesz {HAND_SIZE} z nich. Wyszarzone są teraz w talii, nie w ręce. Talię ułożysz w zakładce Sklep.</P>
+            <P muted>Co kolejkę losujesz {HAND_SIZE} piłkarzy. Wyszarzeni są teraz w talii, nie w ręce. Talię ułożysz w zakładce Sklep, taktyki grasz z zapasu.</P>
             <ScrollView>
               <CardSections items={deck ?? []} render={(c) => <Card key={c.id} code={c.code} name={c.name} kind={c.kind} cost={c.cost} price={c.price} rating={c.rating} position={c.position}
                 goals={c.goals} assists={c.assists} clean_sheets={c.clean_sheets} effect={c.team_name ?? c.description} off={!view.hand.some((h) => h.id === c.id)} />} />
@@ -128,7 +129,7 @@ export default function Reka() {
           <Btn ghost title="Anuluj" onPress={() => setChoosing(null)} />
         </Box>
       )}
-      {!locked && !view.swapped && view.hand.length >= HAND_SIZE && (swapSel
+      {!locked && !view.swapped && view.hand.filter(isPlayer).length >= HAND_SIZE && (swapSel
         ? <><Btn title={`Wymień ${swapSel.length} z ${SWAP_MAX}`} disabled={!swapSel.length} onPress={swap} /><Btn ghost title="Anuluj wymianę" onPress={() => setSwapSel(null)} /></>
         : <Btn ghost title={`Wymień do ${SWAP_MAX} kart (raz na kolejkę)`} onPress={() => setSwapSel([])} />)}
       {!locked && !swapSel && <Btn title="Zatwierdź karty" onPress={save} />}

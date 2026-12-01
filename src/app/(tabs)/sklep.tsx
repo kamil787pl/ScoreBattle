@@ -4,10 +4,10 @@ import { useFocusEffect } from 'expo-router';
 import { Box, Btn, Card, CardSections, Chip, Eyebrow, H1, Notice, P, Screen, coinsChanged } from '../../components/ui';
 import { errText, supabase } from '../../lib/supabase';
 import { C } from '../../lib/theme';
-import { DECK_SIZE, DECK_MAX_SPECIAL, DECK_MIN_GK, TIER_PRICE } from '../../../supabase/functions/_shared/rules.ts';
+import { DECK_SIZE, DECK_MIN_GK, TACTIC_PRICE, TIER_PRICE } from '../../../supabase/functions/_shared/rules.ts';
 
 interface Item { code: string; kind: string; name: string; price: number; rating: number | null; goals: number | null; assists: number | null; clean_sheets: number | null; cost: number; team_name: string | null; position: string | null; description: string }
-const POSITIONS = [['FWD', 'Napastnicy'], ['MID', 'Pomocnicy'], ['DEF', 'Obrońcy'], ['GK', 'Bramkarze']] as const;
+const POSITIONS = [['FWD', 'Napastnicy'], ['MID', 'Pomocnicy'], ['DEF', 'Obrońcy'], ['GK', 'Bramkarze'], ['tactic', 'Taktyki']] as const;
 const TIERS = [['gold', 'Złote'], ['silver', 'Srebrne'], ['bronze', 'Brązowe']] as const;
 const PAGE = 12;
 // Polskie znaki i wielkość liter bez znaczenia: "odegaard" znajdzie "Ødegaard", "city" znajdzie "Manchester City FC".
@@ -52,11 +52,14 @@ export default function Sklep() {
   };
   const nq = norm(q.trim());
   // Szukanie przeszukuje wszystkie pozycje, żeby "Arsenal" pokazał cały klub.
-  const shown = items.filter((c) => (nq ? norm(`${c.name} ${c.team_name ?? ''}`).includes(nq) : c.position === pos)
-    && (!tier || c.price === TIER_PRICE[tier as keyof typeof TIER_PRICE]));
+  const shown = items.filter((c) => (nq ? norm(`${c.name} ${c.team_name ?? ''}`).includes(nq) : (c.position ?? c.kind) === pos)
+    && (!tier || c.kind === 'tactic' || c.price === TIER_PRICE[tier as keyof typeof TIER_PRICE]));
+  const isTactic = (c: { kind: string }) => c.kind === 'tactic';
   const ownedCodes = new Set(owned.map((o) => o.code));
-  const inDeck = owned.filter((o) => deck.includes(o.id));
-  const specials = inDeck.filter((o) => o.cat.kind === 'special').length, gks = inDeck.filter((o) => o.cat.kind === 'gk').length;
+  const copies = (code: string) => owned.filter((o) => o.code === code).length;
+  const players = owned.filter((o) => !isTactic(o.cat));
+  const inDeck = players.filter((o) => deck.includes(o.id));
+  const gks = inDeck.filter((o) => o.cat.kind === 'gk').length;
 
   return (
     <Screen>
@@ -67,29 +70,30 @@ export default function Sklep() {
         <TextInput style={st.input} value={q} onChangeText={(t) => filter(() => setQ(t))} placeholder="Szukaj: nazwisko albo klub"
           placeholderTextColor={C.muted} autoCapitalize="none" autoCorrect={false} accessibilityLabel="Szukaj piłkarza" />
         {!nq && <View style={st.row}>{POSITIONS.map(([k, label]) =>
-          <Chip key={k} label={`${label} ${items.filter((c) => c.position === k).length}`} on={pos === k} onPress={() => filter(() => setPos(k))} />)}</View>}
+          <Chip key={k} label={`${label} ${items.filter((c) => (c.position ?? c.kind) === k).length}`} on={pos === k} onPress={() => filter(() => setPos(k))} />)}</View>}
         <View style={st.row}>{TIERS.map(([k, label]) =>
           <Chip key={k} label={`${label} · ${TIER_PRICE[k]}`} on={tier === k} onPress={() => filter(() => setTier(tier === k ? null : k))} />)}</View>
       </Box>}
       {items.length > 0 && <P muted>{shown.length === 0 ? 'Nic nie pasuje. Zmień filtr albo wpisz inne nazwisko.' : `Pokazuję ${Math.min(limit, shown.length)} z ${shown.length} · od najdroższych`}</P>}
       <CardSections items={shown.slice(0, limit)} render={(c) => <Card key={c.code} code={c.code} name={c.name} kind={c.kind} cost={c.cost} price={c.price} rating={c.rating} position={c.position} goals={c.goals} assists={c.assists} clean_sheets={c.clean_sheets}
         effect={c.team_name ?? c.description} on={sel?.code === c.code}
-        badge={ownedCodes.has(c.code) ? { text: '✓ masz', tone: 'ok' } : { text: `${c.price} mon.`, tone: coins < c.price ? 'bad' : 'info' }}
-        onPress={() => !ownedCodes.has(c.code) && setSel(c)} />} />
+        badge={isTactic(c) ? { text: `${copies(c.code) ? `×${copies(c.code)} · ` : ''}${c.price} mon.`, tone: coins < c.price ? 'bad' : 'info' }
+          : ownedCodes.has(c.code) ? { text: '✓ masz', tone: 'ok' } : { text: `${c.price} mon.`, tone: coins < c.price ? 'bad' : 'info' }}
+        onPress={() => (isTactic(c) || !ownedCodes.has(c.code)) && setSel(c)} />} />
       {shown.length > limit && <Btn ghost title={`Pokaż więcej (${shown.length - limit})`} onPress={() => setLimit(limit + PAGE)} />}
       {sel && <Btn title={`Kup ${sel.name} · ${sel.price}`} disabled={coins < sel.price} onPress={buy} />}
 
       <Box>
         <P style={{ fontWeight: '700' }}>Twoja talia: {inDeck.length}/{DECK_SIZE} · bramkarze {gks} (min. {DECK_MIN_GK})</P>
-        <P muted>Co kolejkę losujesz z talii 8 kart. Dopóki masz mniej niż {DECK_SIZE} kart, talią jest cała kolekcja.</P>
+        <P muted>Co kolejkę losujesz z talii 8 piłkarzy. Dopóki masz mniej niż {DECK_SIZE} piłkarzy, talią są wszyscy. Taktyki są poza talią.</P>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-          {owned.map((o) => <Chip key={o.id} label={o.cat.name} on={deck.includes(o.id)}
+          {players.map((o) => <Chip key={o.id} label={o.cat.name} on={deck.includes(o.id)}
             onPress={() => setDeck(deck.includes(o.id) ? deck.filter((x) => x !== o.id) : deck.length < DECK_SIZE ? [...deck, o.id] : deck)} />)}
         </View>
-        <Btn title="Zapisz talię" disabled={inDeck.length !== DECK_SIZE || specials > DECK_MAX_SPECIAL || gks < DECK_MIN_GK} onPress={saveDeck} />
+        <Btn title="Zapisz talię" disabled={inDeck.length !== DECK_SIZE || gks < DECK_MIN_GK} onPress={saveDeck} />
       </Box>
       {msg ? <Notice>{msg}</Notice> : null}
-      <Notice>Karty taktyki (Pewniak, Kontra, Mur, VAR) masz od startu. Kolor piłkarza zależy od formy w sezonie: brąz 15, srebro 40, złoto 80 monet. Monet nie da się kupić ani wypłacić.</Notice>
+      <Notice>Taktyki są jednorazowe: po kolejce znikają. Każda kosztuje {TACTIC_PRICE} monet, możesz mieć ich kilka. Kolor piłkarza zależy od formy w sezonie: brąz 15, srebro 40, złoto 80 monet. Monet nie da się kupić ani wypłacić.</Notice>
     </Screen>
   );
 }
