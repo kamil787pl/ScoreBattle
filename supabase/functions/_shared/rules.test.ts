@@ -32,14 +32,17 @@ test('punkty piłkarzy wg pozycji i combo z typem', () => {
   assert.equal(playerPoints(card(5, 'DEF', 11), fact, draw), 0);   // goście stracili gola
 });
 
-test('piłkarz liczy się tylko w typowanym meczu; VAR kasuje pierwszy punkt strzelca', () => {
+test('piłkarz liczy się bez typu na jego mecz (combo tylko z typem); VAR kasuje pierwszy punkt strzelca', () => {
   const goals = [{ playerId: 9, teamId: 10, minute: 30 }];
   const c: PlayedCard = { code: 'p:9', kind: 'player', matchId: 1, playerId: 9, teamId: 10, position: 'FWD' };
   const a: Side = { picks: [{ matchId: 1, outcome: 1, odds: 3.6 }], cards: [c] };
   const notTyped: Side = { picks: [{ matchId: 2, outcome: 0, odds: 1.4 }], cards: [c] };
   const facts = [m(1, 1, 0, { goals }), m(2, 0, 1)];
   assert.equal(settleDuel(a, none, facts).a, 2);
-  assert.equal(settleDuel(notTyped, none, facts).a, 0);
+  assert.equal(settleDuel(notTyped, none, facts).a, 2); // karta bez typu: gol +2, bez combo
+  assert.equal(settleDuel({ picks: [{ matchId: 1, outcome: 0, odds: 1.4 }], cards: [c] }, none, facts).a, 1 + 2 + 1); // typ + gol + combo
+  // bramkarz z czystym kontem kasuje gola także bez typu na jego mecz
+  assert.equal(settleDuel(a, { picks: [], cards: [{ code: 'g:2', kind: 'gk', matchId: 2, teamId: 21 }] }, facts).a, 1);
   assert.equal(settleDuel(a, { picks: [], cards: [{ code: 'var', kind: 'reaction' }] }, facts).a, 1);
 });
 
@@ -66,9 +69,9 @@ test('Mur w wybranym meczu, VAR, czyste konto bramkarza, Kontra', () => {
 test('wynik nie spada poniżej zera, monety i terminarz', () => {
   const r = settleDuel(none, { picks: [], cards: [{ code: 'mur', kind: 'tactic', matchId: 1 }] }, []);
   assert.equal(r.a, 0);
-  assert.equal(coinsFor(3, 2), 55);
-  assert.equal(coinsFor(1, 1), 25);
-  assert.equal(coinsFor(0, 2), 10);
+  assert.equal(coinsFor(3, 2), 30 + 15);
+  assert.equal(coinsFor(1, 1), 20 + 5);
+  assert.equal(coinsFor(0, 2), 15);
   const rr = roundRobin(['A', 'B', 'C', 'D', 'E']);
   assert.equal(rr.length, 10); // 5 graczy: 5 kolejek x 2 rundy, każdy pauzuje raz na rundę
   const pairs = rr.flat().map((p) => p.join(''));

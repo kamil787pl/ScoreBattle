@@ -49,13 +49,13 @@ export default function Reka() {
     const { error } = await supabase.rpc('play_cards', { p_duel: view.duel.id, p_plays: Object.entries(played).map(([card_id, match_id]) => ({ card_id, match_id })) });
     setMsg(error ? errText(error) : 'Karty zapisane.'); reload();
   };
-  // Piłkarz liczy się tylko w typowanym meczu swojej drużyny: pokaż to na karcie
+  // Piłkarz liczy się w meczu swojej drużyny, chyba że mecz jest Ci skreślony; typ na wygraną jego drużyny daje combo
   const badgeOf = (c: HandCard): Badge | undefined => {
     if (c.kind === 'special') return { text: 'jednorazowa', tone: 'info' };
     const m = c.team_id == null ? null : matches.find((x) => x.home_team_id === c.team_id || x.away_team_id === c.team_id);
     if (!m) return c.team_id == null ? undefined : { text: 'nie gra', tone: 'bad' };
     if (banned.includes(m.id)) return { text: '✕ skreślony', tone: 'bad' };
-    return view.my_picks.some((p) => p.match_id === m.id) ? { text: '✓ typujesz', tone: 'ok' } : { text: '! wytypuj mecz', tone: 'warn' };
+    return view.my_picks.some((p) => p.match_id === m.id) ? { text: '✓ gra · combo możliwe', tone: 'ok' } : { text: '✓ gra', tone: 'ok' };
   };
   const showDeck = async () => {
     const [{ data: cards }, { data: d }] = await Promise.all([
@@ -85,7 +85,7 @@ export default function Reka() {
           return <Chip key={c.id} on label={`${c.name.split(' ').slice(-1)[0]} · ${c.cost}'${m ? ` · ${m.home}` : ''}`} onPress={() => setOpen(c.id)} />;
         })}</View> : null}
         <P muted>{locked ? `Termin minął ${fmt(view.round.picks_deadline)}: karty są zablokowane.`
-          : playedCards.length ? `${spy ? `${SPY_COST}' poszło na szpiega. ` : ''}Zapisz zagrania przyciskiem na dole.` : 'Stuknij kartę, żeby zobaczyć szczegóły i ją zagrać. Piłkarz liczy się tylko w meczu, który typujesz.'}</P>
+          : playedCards.length ? `${spy ? `${SPY_COST}' poszło na szpiega. ` : ''}Zapisz zagrania przyciskiem na dole.` : 'Stuknij kartę, żeby zobaczyć szczegóły i ją zagrać. Piłkarz punktuje w meczu swojej drużyny, a typ na jej wygraną daje combo +1.'}</P>
       </Box>
       <View style={st.between}><Eyebrow>W ręce · {view.hand.length} kart</Eyebrow><Chip label="Talia" onPress={showDeck} /></View>
       <CardSections items={view.hand} render={(c) => <Card key={c.id} code={c.code} name={c.name} kind={c.kind} cost={c.cost} price={c.price} rating={c.rating} position={c.position} goals={c.goals} assists={c.assists} clean_sheets={c.clean_sheets}
