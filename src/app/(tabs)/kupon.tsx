@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Box, Btn, H1, Icon, type IconName, Notice, P, Screen } from '../../components/ui';
 import { buzz } from '../../components/fx';
+import { Phase } from '../../components/Phase';
 import { errText, supabase } from '../../lib/supabase';
 import { fmt, type Match, useDuel } from '../../lib/useDuel';
 import { BANS_PER_PLAYER, PICKS_PER_PLAYER, RISKY_ODDS, SPY_COST, goalValue, maxGoals, outcomeOf } from '../../../supabase/functions/_shared/rules.ts';
@@ -15,40 +16,8 @@ const hhmm = (iso: string) => new Date(iso).toLocaleTimeString('pl-PL', { hour: 
 const dayOf = (iso: string) => new Date(iso).toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'numeric' });
 const oddsOf = (m: Match) => [m.odds_home, m.odds_draw, m.odds_away].map((o) => Number(o) || 0);
 
-/** Ile zostało do terminu: "1 d 14 h", "3 h 05 min", "12 min". */
-function left(iso: string, now: number) {
-  const min = Math.max(0, Math.floor((Date.parse(iso) - now) / 6e4)), h = Math.floor(min / 60), d = Math.floor(h / 24);
-  return d ? `${d} d ${h % 24} h` : h ? `${h} h ${String(min % 60).padStart(2, '0')} min` : `${min} min`;
-}
+const STEPS: [string, IconName][] = [['Skreślenia', 'close-circle-outline'], ['Typy', 'ticket-outline'], ['Mecze', 'soccer']];
 
-/** Nagłówek fazy: 3 kroki kolejki, odliczanie w cyfrach tablicy i jedno zdanie, co robić. */
-function Phase({ step, round, deadline, now, title, hint }: { step: 0 | 1 | 2; round: number; deadline?: string; now: number; title: string; hint: string }) {
-  const steps: [string, IconName][] = [['Skreślenia', 'close-circle-outline'], ['Typy', 'ticket-outline'], ['Mecze', 'soccer']];
-  return (
-    <View style={{ gap: 10 }}>
-      <View style={s.steps}>
-        {steps.map(([t, icon], i) => {
-          const on = i === step, past = i < step;
-          return <View key={t} style={[s.step, on && s.stepOn]}>
-            <Icon name={past ? 'check' : icon} size={14} color={on ? C.accentInk : past ? C.win : C.muted} />
-            <Text style={[s.stepT, on && { color: C.accentInk }, past && { color: C.fg }]}>{i + 1}. {t}</Text>
-          </View>;
-        })}
-      </View>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 10 }}>
-        <View style={{ flex: 1 }}><Text style={s.eyebrow}>Kolejka {round}</Text><H1>{title}</H1></View>
-        {deadline && <View style={{ alignItems: 'flex-end' }}>
-          <Text style={s.eyebrow}>zostało</Text>
-          <Text style={[s.led, glow]} accessibilityLabel={`Zostało ${left(deadline, now)}`}>{left(deadline, now)}</Text>
-          <Text style={s.small}>do {fmt(deadline)}</Text>
-        </View>}
-      </View>
-      <P muted>{hint}</P>
-    </View>
-  );
-}
-
-/** Mecze kolejki pogrupowane po dniach; render dostaje jeden mecz. */
 function ByDay({ list, render }: { list: Match[]; render: (m: Match) => ReactNode }) {
   const days = [...new Set(list.map((m) => dayOf(m.kickoff)))];
   return <>{days.map((d) => (
@@ -158,7 +127,7 @@ export default function Kupon() {
         <Btn icon="pencil-outline" title="Zmień skreślenia" onPress={() => setEdit(true)} />
         <Btn ghost icon="hand-back-right-outline" title="Podejrzyj rękę" onPress={() => router.push('/reka')} />
       </>}>
-        <Phase step={0} round={r.number} deadline={r.bans_deadline} now={now} title="Skreślenia zapisane"
+        <Phase steps={STEPS} step={0} round={r.number} deadline={r.bans_deadline} now={now} title="Skreślenia zapisane"
           hint={`Możesz je zmienić do ${fmt(r.bans_deadline)}. Potem zobaczysz, co skreślił Ci ${oppNick}.`} />
         <Box style={{ borderColor: C.loss, gap: 6 }}>
           <View style={s.day}><Icon name="close-circle" size={14} color={C.loss} /><Text style={[s.eyebrow, { color: C.loss }]}>Skreśliłeś rywalowi</Text></View>
@@ -182,7 +151,7 @@ export default function Kupon() {
         <Btn icon="check-bold" title="Zatwierdź skreślenia" disabled={!full} onPress={save} />
         {msg ? <Notice>{msg}</Notice> : null}
       </>}>
-        <Phase step={0} round={r.number} deadline={r.bans_deadline} now={now} title={`Skreśl ${BANS_PER_PLAYER} mecze`}
+        <Phase steps={STEPS} step={0} round={r.number} deadline={r.bans_deadline} now={now} title={`Skreśl ${BANS_PER_PLAYER} mecze`}
           hint={`${oppNick} nie będzie mógł ich typować, a jego karty piłkarzy z tych meczów nie zagrają. On w tym samym czasie skreśla Tobie.`} />
         <View style={s.spy}>
           <Icon name="incognito" size={22} color={C.muted} />
@@ -208,7 +177,7 @@ export default function Kupon() {
   // Między skreśleniami a ich odsłoną (gdy odsłona nie jest natychmiastowa)
   if (now < Date.parse(r.bans_reveal)) return (
     <Screen>
-      <Phase step={1} round={r.number} deadline={r.bans_reveal} now={now} title="Czekamy na skreślenia" hint={`Potem typujesz ${PICKS_PER_PLAYER} z 8 meczów.`} />
+      <Phase steps={STEPS} step={1} round={r.number} deadline={r.bans_reveal} now={now} title="Czekamy na skreślenia" hint={`Potem typujesz ${PICKS_PER_PLAYER} z 8 meczów.`} />
     </Screen>
   );
 
@@ -239,7 +208,7 @@ export default function Kupon() {
         {view.my_picks.length === PICKS_PER_PLAYER && <Btn ghost icon="cards-outline" title="Dalej: zagraj karty" onPress={() => router.push('/reka')} />}
         {msg ? <Notice>{msg}</Notice> : null}
       </>}>
-      <Phase step={locked ? 2 : 1} round={r.number} deadline={locked ? undefined : r.picks_deadline} now={now}
+      <Phase steps={STEPS} step={locked ? 2 : 1} round={r.number} deadline={locked ? undefined : r.picks_deadline} now={now}
         title={locked ? 'Twój kupon' : `Wybierz ${PICKS_PER_PLAYER} typy`}
         hint={locked ? `Trafiony typ to gol w meczu z rywalem (${oppNick}).` : `Trafiony typ = gol w meczu z rywalem (${oppNick}). Typ na wygraną drużyny Twojej karty daje combo +1.`} />
       <View style={s.legend}>
@@ -275,10 +244,6 @@ const s = StyleSheet.create({
   eyebrow: { color: C.muted, fontSize: 11, letterSpacing: 1.2, textTransform: 'uppercase', fontWeight: '600' },
   small: { color: C.muted, fontSize: 12 },
   led: { color: C.accent, fontFamily: F.display, fontSize: 30, lineHeight: 30 },
-  steps: { flexDirection: 'row', gap: 6 },
-  step: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, borderWidth: 1, borderColor: C.line, borderRadius: 999, paddingVertical: 5 },
-  stepOn: { backgroundColor: C.accent, borderColor: C.accent },
-  stepT: { color: C.muted, fontSize: 12, fontWeight: '700' },
   day: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
   dayLine: { flex: 1, height: 1, backgroundColor: C.line },
   row: { backgroundColor: C.surface, borderColor: C.line, borderWidth: 1, borderRadius: 14, padding: 12, gap: 10 },

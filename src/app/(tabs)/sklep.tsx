@@ -1,11 +1,11 @@
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { Box, Btn, Card, CardSections, Chip, Coin, Eyebrow, H1, Icon, Notice, P, POS_ICON, Screen, Title, coinsChanged } from '../../components/ui';
 import { Flip, Overlay, buzz } from '../../components/fx';
 import { errText, supabase } from '../../lib/supabase';
 import { C, F } from '../../lib/theme';
-import { DECK_SIZE, DECK_MIN_GK, TACTIC_PRICE, TIER_PRICE } from '../../../supabase/functions/_shared/rules.ts';
+import { DECK_SIZE, TACTIC_PRICE, TIER_PRICE } from '../../../supabase/functions/_shared/rules.ts';
 
 interface Item { code: string; kind: string; name: string; price: number; rating: number | null; goals: number | null; assists: number | null; clean_sheets: number | null; cost: number; team_name: string | null; position: string | null; description: string }
 const POSITIONS = [['FWD', 'Napastnicy'], ['MID', 'Pomocnicy'], ['DEF', 'Obrońcy'], ['GK', 'Bramkarze'], ['tactic', 'Taktyki']] as const;
@@ -49,11 +49,7 @@ export default function Sklep() {
   const pick = (c: Item) => setSel(picked(c) ? sel.filter((x) => x.code !== c.code) : [...sel, c]);
   const buy = async () => {
     const { error } = await supabase.rpc('buy_cards', { p_codes: sel.map((c) => c.code) });
-    setMsg(error ? errText(error) : `Kupione: ${sel.map((c) => c.name).join(', ')}.${deck.length && sel.some((c) => !isTactic(c)) ? ' Nowi piłkarze są poza zapisaną talią: dodaj ich niżej.' : ''}`); if (!error) { setBought(sel); setSel([]); buzz.win(); } load(); coinsChanged();
-  };
-  const saveDeck = async () => {
-    const { error } = await supabase.rpc('set_deck', { p_cards: deck });
-    setMsg(error ? errText(error) : 'Talia zapisana.'); load();
+    setMsg(error ? errText(error) : `Kupione: ${sel.map((c) => c.name).join(', ')}.${deck.length && sel.some((c) => !isTactic(c)) ? ' Nowi piłkarze są poza zapisaną talią: dodaj ich w Ręka → Talia.' : ''}`); if (!error) { setBought(sel); setSel([]); buzz.win(); } load(); coinsChanged();
   };
   const nq = norm(q.trim());
   // Szukanie przeszukuje wszystkie pozycje, żeby "Arsenal" pokazał cały klub.
@@ -64,7 +60,6 @@ export default function Sklep() {
   const copies = (code: string) => owned.filter((o) => o.code === code).length;
   const players = owned.filter((o) => !isTactic(o.cat));
   const inDeck = players.filter((o) => deck.includes(o.id));
-  const gks = inDeck.filter((o) => o.cat.kind === 'gk').length;
 
   const cart = sel.length > 0 && <>
     <View style={st.between}>
@@ -97,13 +92,9 @@ export default function Sklep() {
       {shown.length > limit && <Btn ghost icon="chevron-down" title={`Pokaż więcej (${shown.length - limit})`} onPress={() => setLimit(limit + PAGE)} />}
 
       <Box>
-        <Title icon="cards-playing-outline">Twoja talia: {inDeck.length}/{DECK_SIZE} · bramkarze {gks} (min. {DECK_MIN_GK})</Title>
-        <P muted>Co kolejkę losujesz z talii 8 piłkarzy do ręki. Dopóki nie zapiszesz talii, talią są wszyscy Twoi piłkarze, a kupiony piłkarz do końca skreśleń dochodzi do niepełnej ręki (później od następnej kolejki). Taktyki są poza talią: grasz je z zapasu.</P>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-          {players.map((o) => <Chip key={o.id} label={o.cat.name} on={deck.includes(o.id)}
-            onPress={() => setDeck(deck.includes(o.id) ? deck.filter((x) => x !== o.id) : deck.length < DECK_SIZE ? [...deck, o.id] : deck)} />)}
-        </View>
-        <Btn icon="content-save-outline" title="Zapisz talię" disabled={inDeck.length !== DECK_SIZE || gks < DECK_MIN_GK} onPress={saveDeck} />
+        <Title icon="cards-playing-outline">Twoja talia: {inDeck.length}/{DECK_SIZE}</Title>
+        <P muted>Z talii co kolejkę dobierasz rękę 8 piłkarzy. Talię układasz w zakładce Ręka. Taktyki są poza talią: grasz je z zapasu.</P>
+        <Btn ghost icon="cards-playing-outline" title="Ułóż talię" onPress={() => router.push('/reka?widok=talia')} />
       </Box>
       {msg ? <Notice>{msg}</Notice> : null}
       {bought.length > 0 && <Overlay onClose={() => setBought([])}>
