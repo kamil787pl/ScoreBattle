@@ -85,7 +85,7 @@ export default function Zasady() {
             <View style={st.tIcon}><Icon name={TACTIC_ICON[t.code] ?? 'strategy'} size={20} color="#7fdcff" /></View>
             <View style={{ flex: 1 }}><Text style={st.stepName}>{t.name} <Text style={st.when}>{t.cost}'</Text></Text><P muted>{t.description}</P></View>
           </View>))}
-        <P muted>Każdą taktykę zagrasz raz na kolejkę, a po rozliczeniu znika. Szpieg ({SPY_COST}') pokaże 2 losowe karty z talii rywala.</P>
+        <P muted>Każdą taktykę zagrasz raz na kolejkę, a po rozliczeniu znika. Szpieg ({SPY_COST}') przed skreśleniami pokaże 2 najmocniejsze karty z ręki rywala i ich drużyny: skreśl ich mecze, a te karty nie zapunktują.</P>
       </Box>
 
       <Box>

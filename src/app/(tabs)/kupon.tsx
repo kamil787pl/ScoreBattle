@@ -5,7 +5,7 @@ import { Box, Btn, H1, Icon, type IconName, Notice, P, Screen } from '../../comp
 import { buzz } from '../../components/fx';
 import { errText, supabase } from '../../lib/supabase';
 import { fmt, type Match, useDuel } from '../../lib/useDuel';
-import { BANS_PER_PLAYER, PICKS_PER_PLAYER, RISKY_ODDS, goalValue, maxGoals, outcomeOf } from '../../../supabase/functions/_shared/rules.ts';
+import { BANS_PER_PLAYER, PICKS_PER_PLAYER, RISKY_ODDS, SPY_COST, goalValue, maxGoals, outcomeOf } from '../../../supabase/functions/_shared/rules.ts';
 import { C, F, glow } from '../../lib/theme';
 
 const LBL = ['1', 'X', '2'];
@@ -150,6 +150,9 @@ export default function Kupon() {
     const save = async () => { const { error } = await supabase.rpc('submit_bans', { p_duel: view.duel.id, p_matches: bans }); setMsg(error ? errText(error) : ''); if (!error) { buzz.win(); setEdit(false); } reload(); };
     const spy = async () => { const { error } = await supabase.rpc('send_spy', { p_duel: view.duel.id }); setMsg(error ? errText(error) : 'Szpieg wrócił z treningu.'); reload(); };
     const full = bans.length >= BANS_PER_PLAYER;
+    // Karty rywala, które widział szpieg ("Imię Nazwisko (Drużyna)"), przy meczu tej drużyny.
+    const spied = (m: Match) => (view.spy_seen ?? []).map((x) => x.match(/^(.*) \((.*)\)$/)).filter((x) => x && [m.home, m.away].includes(x[2]))
+      .map((x): [string, IconName, string] => [x![1].split(' ').slice(-1)[0], 'incognito', C.loss]);
     if (!edit && view.my_bans.length === BANS_PER_PLAYER) return (
       <Screen footer={<>
         <Btn icon="pencil-outline" title="Zmień skreślenia" onPress={() => setEdit(true)} />
@@ -184,8 +187,8 @@ export default function Kupon() {
         <View style={s.spy}>
           <Icon name="incognito" size={22} color={C.muted} />
           {view.spy_seen
-            ? <P style={{ flex: 1 }}>Szpieg widział w talii rywala: <Text style={{ fontWeight: '700' }}>{view.spy_seen.join(', ') || 'nic'}</Text></P>
-            : <><P muted style={{ flex: 1 }}>Talia rywala jest ukryta. Szpieg podejrzy 2 karty.</P><Btn ghost icon="incognito" title="15'" onPress={spy} /></>}
+            ? <P style={{ flex: 1 }}>Szpieg widział w ręce rywala: <Text style={{ fontWeight: '700' }}>{view.spy_seen.join(', ') || 'nic'}</Text></P>
+            : <><P muted style={{ flex: 1 }}>Szpieg pokaże 2 najmocniejsze karty z ręki rywala i ich drużyny. Skreśl ich mecze, a te karty nie zapunktują.</P><Btn ghost icon="incognito" title={`${SPY_COST}'`} onPress={spy} /></>}
         </View>
         <ByDay list={matches} render={(m) => {
           const on = bans.includes(m.id);
@@ -194,7 +197,7 @@ export default function Kupon() {
               onPress={() => { buzz.tap(); toggle(m.id); }} style={[s.x, on && s.xOn]}>
               <Icon name="close-thick" size={20} color={on ? '#fff' : C.loss} />
             </Pressable>}
-            tags={<Tags cards={cardsIn(m)} />}>
+            tags={<Tags cards={cardsIn(m)} extra={spied(m)} />}>
             <Odds m={m} readOnly />
           </Row>;
         }} />
