@@ -21,9 +21,10 @@ const LED = (Platform.OS === 'web' ? { backgroundImage: 'radial-gradient(rgba(25
 
 /** bare: bez paska z monetami (logowanie, zaproszenie przed logowaniem). */
 /** footer: przyklejony pasek na dole (np. koszyk albo licznik minut), widoczny przy przewijaniu. */
-export const Screen = ({ children, bare, footer }: { children: ReactNode; bare?: boolean; footer?: ReactNode }) => (
+/** back: strzałka powrotu przy logo (ekrany spoza zakładek: profil, zasady, mecz). */
+export const Screen = ({ children, bare, footer, back }: { children: ReactNode; bare?: boolean; footer?: ReactNode; back?: boolean }) => (
   <SafeAreaView style={[s.screen, LED]} edges={['top']}>
-    <ScrollView contentContainerStyle={s.content}>{bare ? null : <TopBar />}{children}</ScrollView>
+    <ScrollView contentContainerStyle={s.content}>{bare ? null : <TopBar back={back} />}{children}</ScrollView>
     {footer ? <View style={s.footer}><View style={s.footerIn}>{footer}</View></View> : null}
   </SafeAreaView>
 );
@@ -32,8 +33,8 @@ const coinListeners = new Set<() => void>();
 /** Wołaj po zmianie monet (np. zakup), żeby pasek u góry się odświeżył. */
 export const coinsChanged = () => coinListeners.forEach((f) => f());
 
-/** Pasek u góry: logo, monety i wejście do profilu. */
-function TopBar() {
+/** Pasek u góry: (powrót), logo = Start, monety, zasady i profil. */
+function TopBar({ back }: { back?: boolean }) {
   const [coins, setCoins] = useState<number | null>(null);
   const load = useCallback(async () => {
     const { data: u } = await supabase.auth.getUser();
@@ -44,13 +45,20 @@ function TopBar() {
   useEffect(() => { coinListeners.add(load); return () => { coinListeners.delete(load); }; }, [load]);
   return (
     <View style={s.top}>
-      <Text style={s.logo}>SCORE<Text style={[{ color: C.accent }, glow]}>BATTLE</Text></Text>
+      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+        {back && <Pressable accessibilityRole="button" accessibilityLabel="Wróć" hitSlop={8} onPress={() => (router.canGoBack() ? router.back() : router.navigate('/'))} style={[s.avatar, { borderColor: C.line }]}>
+          <Icon name="arrow-left" size={18} color={C.fg} />
+        </Pressable>}
+        <Pressable accessibilityRole="link" accessibilityLabel="Start" onPress={() => router.navigate('/')}>
+          <Text style={s.logo}>SCORE<Text style={[{ color: C.accent }, glow]}>BATTLE</Text></Text>
+        </Pressable>
+      </View>
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
         {coins != null && <View style={s.pill} accessibilityLabel={`${coins} monet`}><Coin size={15} /><Roll style={s.pillText} value={coins} /></View>}
-        <Pressable accessibilityRole="button" accessibilityLabel="Jak grać" onPress={() => router.push('/zasady')} style={[s.avatar, { borderColor: C.line }]}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Jak grać" onPress={() => router.navigate('/zasady')} style={[s.avatar, { borderColor: C.line }]}>
           <Icon name="help" size={18} color={C.fg} />
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Twój profil" onPress={() => router.push('/profil')} style={s.avatar}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Twój profil" onPress={() => router.navigate('/profil')} style={s.avatar}>
           <Text style={{ color: C.fg, fontFamily: F.display, fontSize: 16 }}>TY</Text>
         </Pressable>
       </View>
