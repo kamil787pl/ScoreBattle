@@ -68,6 +68,13 @@ test('migracje, uprawnienia i przebieg kolejki', async () => {
   assert.ok(!after.includes(hand[0]) && !after.includes(hand[1]));
   await assert.rejects(as(A, `select public.swap_cards($1, $2::uuid[])`, [duel, after.slice(0, 1)]));
   assert.equal((await as(B, `select public.draw_hand($1) h`, [duel]))[0].h.length, 2); // B ma 2 piłkarzy; taktyki nie są losowane
+  // Ręka połączona z talią: stara taktyka w ręce wypada, piłkarz kupiony w trakcie kolejki od razu dochodzi
+  await db.exec(`update public.hands set card_ids = card_ids || (select id from public.user_cards where user_id = '${B}' and code = 'mur') where user_id = '${B}'`);
+  await as(B, `select public.buy_card('p:3')`);
+  const topped = (await as(B, `select public.draw_hand($1) h`, [duel]))[0].h;
+  assert.equal(topped.length, 3);
+  assert.ok((await as(B, `select public.my_duel($1) v`, [duel]))[0].v.hand.some((c) => c.code === 'p:3'));
+  assert.deepEqual((await as(A, `select public.draw_hand($1) h`, [duel]))[0].h, after); // pełna ręka się nie zmienia
   const view = (await as(A, `select public.my_duel($1) v`, [duel]))[0].v;
   assert.equal(view.banned_for_me, null); // jeszcze przed czwartkiem
   assert.equal(view.opp_picks, null);
