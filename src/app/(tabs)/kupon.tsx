@@ -152,8 +152,8 @@ export default function Kupon() {
     const full = bans.length >= BANS_PER_PLAYER;
     if (!edit && view.my_bans.length === BANS_PER_PLAYER) return (
       <Screen footer={<>
-        <Btn icon="cards-outline" title="Dalej: zagraj karty" onPress={() => router.push('/reka')} />
-        <Btn ghost icon="pencil-outline" title="Zmień skreślenia" onPress={() => setEdit(true)} />
+        <Btn icon="pencil-outline" title="Zmień skreślenia" onPress={() => setEdit(true)} />
+        <Btn ghost icon="hand-back-right-outline" title="Podejrzyj rękę" onPress={() => router.push('/reka')} />
       </>}>
         <Phase step={0} round={r.number} deadline={r.bans_deadline} now={now} title="Skreślenia zapisane"
           hint={`Możesz je zmienić do ${fmt(r.bans_deadline)}. Potem zobaczysz, co skreślił Ci ${oppNick}.`} />
@@ -163,8 +163,8 @@ export default function Kupon() {
         </Box>
         <Box style={{ gap: 12 }}>
           <Text style={s.eyebrow}>Co dalej</Text>
-          {([['cards-outline', 'Teraz', 'Zagraj karty z ręki: piłkarzy i taktyki.'],
-            ['ticket-outline', fmt(r.bans_reveal), `Odkrywamy skreślenia. Typujesz ${PICKS_PER_PLAYER} z 8 meczów, które Ci zostały.`],
+          {([['ticket-outline', fmt(r.bans_reveal), `Odkrywamy skreślenia. Najpierw typujesz ${PICKS_PER_PLAYER} z 8 meczów, które Ci zostały.`],
+            ['cards-outline', 'Po typach', 'Zagrywasz karty: piłkarzy i taktyki (Pewniak na swój typ).'],
             ['whistle', fmt(r.picks_deadline), 'Pierwszy gwizdek: typy i karty się zamykają.']] as [IconName, string, string][]).map(([icon, when, what]) => (
             <View key={icon} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
               <Icon name={icon} size={20} color={C.accent} />
@@ -233,6 +233,7 @@ export default function Kupon() {
       : <>
         <Counter n={chosen.length} of={PICKS_PER_PLAYER} label="typy" sub={chosen.length ? `Trafione wszystkie = ${golText(maxGoals(chosen))}` : 'Stuknij 1, X albo 2 przy meczu.'} />
         <Btn icon="content-save-outline" title="Zapisz typy" disabled={chosen.length !== PICKS_PER_PLAYER} onPress={save} />
+        {view.my_picks.length === PICKS_PER_PLAYER && <Btn ghost icon="cards-outline" title="Dalej: zagraj karty" onPress={() => router.push('/reka')} />}
         {msg ? <Notice>{msg}</Notice> : null}
       </>}>
       <Phase step={locked ? 2 : 1} round={r.number} deadline={locked ? undefined : r.picks_deadline} now={now}

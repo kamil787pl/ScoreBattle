@@ -17,6 +17,7 @@ const MSG: Record<string, string> = {
   count: 'Zła liczba meczów.',
   pick: 'Tego meczu nie możesz typować.',
   minutes: 'Za mało minut na te karty.',
+  early: 'Karty zagrasz po odkryciu skreśleń, razem z typami.',
   match: 'Ta karta potrzebuje meczu, który możesz typować.',
   coins: 'Za mało monet.',
   owned: 'Masz już tę kartę.',

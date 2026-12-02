@@ -4,7 +4,7 @@ import { C, F } from '../../lib/theme';
 import { type Badge, Box, Btn, Card, CardSections, Chip, Eyebrow, H1, Icon, P, POS_ICON, Screen, TACTIC_ICON } from '../../components/ui';
 import { errText, supabase } from '../../lib/supabase';
 import { fmt, type HandCard, useDuel } from '../../lib/useDuel';
-import { HAND_SIZE, MINUTES_PER_WEEKEND, SPY_COST, SWAP_MAX } from '../../../supabase/functions/_shared/rules.ts';
+import { HAND_SIZE, MINUTES_PER_WEEKEND, SPY_COST, SWAP_MAX, PICKS_PER_PLAYER } from '../../../supabase/functions/_shared/rules.ts';
 
 export default function Reka() {
   const { view, matches, reload } = useDuel();
@@ -20,6 +20,9 @@ export default function Reka() {
 
   if (!view) return <Screen><H1>Ręka</H1><P muted>Brak meczu w tej kolejce.</P></Screen>;
   const locked = Date.now() >= Date.parse(view.round.picks_deadline);
+  // Karty dopiero po odkryciu skreśleń, razem z typami: wcześniej nie wiesz, czy mecz piłkarza nie jest Ci skreślony, a Pewniak potrzebuje typu.
+  const early = Date.now() < Date.parse(view.round.bans_reveal);
+  const closed = locked || early;
   const spy = view.spy_seen ? SPY_COST : 0;
   const used = view.hand.filter((c) => c.id in played).reduce((s, c) => s + c.cost, 0) + spy;
   const banned = view.banned_for_me ?? [];
@@ -28,12 +31,12 @@ export default function Reka() {
   const tap = (id: string) => {
     if (swapSel && !locked && isPlayer(view.hand.find((h) => h.id === id)!)) { setSwapSel(swapSel.includes(id) ? swapSel.filter((x) => x !== id) : swapSel.length < SWAP_MAX ? [...swapSel, id] : swapSel); return; }
     if (swapSel) return;
-    if (locked) { setOpen(id); return; }
+    if (closed) { setOpen(id); return; }
     toggle(id); // stuknięcie zaznacza kartę do zagrania, przytrzymanie pokazuje szczegóły
   };
   const toggle = (id: string) => {
     setOpen(null);
-    if (locked) return;
+    if (closed) return;
     const c = view.hand.find((h) => h.id === id)!;
     if (id in played) { const { [id]: _, ...rest } = played; setPlayed(rest); return; }
     if (used + c.cost > MINUTES_PER_WEEKEND) { setMsg(`Za mało minut: ta karta kosztuje ${c.cost}'.`); return; }
@@ -90,7 +93,7 @@ export default function Reka() {
         <Chip key={m.id} label={`${m.home} – ${m.away}`} onPress={() => { setPlayed({ ...played, [card.id]: m.id }); setChoosing(null); }} />)}</View>
       <Btn ghost icon="close" title="Anuluj" onPress={() => setChoosing(null)} />
     </>}
-    {!locked && !swapSel && !card && <Btn icon="check-bold" title={n ? `Zagraj ${n} · ${used - spy}'` : 'Zatwierdź: bez kart'} onPress={save} />}
+    {!closed && !swapSel && !card && <Btn icon="check-bold" title={n ? `Zagraj ${n} · ${used - spy}'` : 'Zatwierdź: bez kart'} onPress={save} />}
   </>;
 
   return (
@@ -104,6 +107,8 @@ export default function Reka() {
           return <Chip key={c.id} on icon={TACTIC_ICON[c.code] ?? POS_ICON[c.position ?? ''] ?? 'account'} label={`${c.name.split(' ').slice(-1)[0]} · ${c.cost}'${m ? ` · ${m.home}` : ''}`} onPress={() => setOpen(c.id)} />;
         })}</View> : null}
         <P muted>{locked ? `Termin minął ${fmt(view.round.picks_deadline)}: karty są zablokowane.`
+          : early ? `Karty zagrasz po odkryciu skreśleń (${fmt(view.round.bans_reveal)}), razem z typami. Na razie możesz obejrzeć rękę i wymienić karty.`
+          : view.my_picks.length < PICKS_PER_PLAYER ? 'Najpierw typy na Kuponie: Pewniak działa tylko na Twój typ, a typ na wygraną drużyny piłkarza daje combo +1.'
           : playedCards.length ? `${spy ? `${SPY_COST}' poszło na szpiega. ` : ''}Zapisz je przyciskiem na dole ekranu.` : 'Stuknij karty, które chcesz zagrać: licznik minut liczy się od razu. Przytrzymaj kartę, żeby zobaczyć szczegóły. Piłkarz punktuje w meczu swojej drużyny, a typ na jej wygraną daje combo +1. Taktyki są jednorazowe: po kolejce znikają, nowe kupisz w sklepie.'}</P>
       </Box>
       <View style={st.between}><Eyebrow icon="hand-back-right-outline">W ręce · {view.hand.filter(isPlayer).length} piłkarzy</Eyebrow><Chip icon="cards-playing-outline" label="Talia" onPress={showDeck} /></View>
@@ -122,7 +127,7 @@ export default function Reka() {
             {detail.id in played && played[detail.id] != null && <P muted>Zagrana na: {matches.find((m) => m.id === played[detail.id])?.home} – {matches.find((m) => m.id === played[detail.id])?.away}</P>}
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <View style={{ flex: 1 }}><Btn ghost icon="close" title="Zamknij" onPress={() => setOpen(null)} /></View>
-              <View style={{ flex: 2 }}><Btn icon={locked ? 'lock-outline' : detail.id in played ? 'undo' : 'play'} title={locked ? 'Karty zamknięte' : detail.id in played ? 'Cofnij kartę' : `Zagraj za ${detail.cost}'`} disabled={locked} onPress={() => toggle(detail.id)} /></View>
+              <View style={{ flex: 2 }}><Btn icon={closed ? 'lock-outline' : detail.id in played ? 'undo' : 'play'} title={early ? 'Po odkryciu skreśleń' : locked ? 'Karty zamknięte' : detail.id in played ? 'Cofnij kartę' : `Zagraj za ${detail.cost}'`} disabled={closed} onPress={() => toggle(detail.id)} /></View>
             </View>
           </Pressable>}
         </Pressable>

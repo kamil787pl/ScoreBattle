@@ -94,7 +94,8 @@ export default function Start() {
             </P>
             <Btn icon="ticket-outline" title="Kupon" onPress={() => router.push('/kupon')} ghost />
             <Title icon="cards-outline">2. Zagraj karty</Title>
-            <P muted>{step !== 'locked' ? `Masz ${view.hand.length} kart na ręce i 90 minut. Karty odkryjecie ${fmt(r!.reveal_at)}.`
+            <P muted>{step === 'bans' || step === 'wait' ? `Po typach: od ${fmt(r!.bans_reveal)} do ${fmt(r!.picks_deadline)}. Masz 90 minut na karty.`
+              : step !== 'locked' ? `Masz ${view.hand.length} kart na ręce i 90 minut. Karty odkryjecie ${fmt(r!.reveal_at)}.`
               : now < Date.parse(r!.reveal_at) ? `Zagrane karty: ${view.my_plays.length}. Odkrycie ${fmt(r!.reveal_at)}.`
               : `Karty odkryte. Zagrałeś ${view.my_plays.length}.`}</P>
             <Btn icon="cards-outline" title="Ręka" onPress={() => router.push('/reka')} ghost />
