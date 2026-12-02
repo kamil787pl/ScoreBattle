@@ -7,6 +7,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { C, F, glow, tint } from '../lib/theme';
 import { Roll, buzz } from './fx';
+import { shortName } from '../../supabase/functions/_shared/sources.ts';
 
 export type IconName = keyof typeof MaterialCommunityIcons.glyphMap;
 /** Ikony z zestawu Material Community (darmowe, w @expo/vector-icons). */
@@ -126,7 +127,7 @@ export const Card = ({ code, name, kind, cost, price, rating, position, goals, a
   const r = position ? rating ?? 60 : null; // ocena z formy (sync-fixtures), nie z ceny
   const skin = r != null ? tier(price) : kind;
   const [a, b, ink] = SKIN[skin] ?? SKIN.tactic;
-  const nm = r != null ? name.split(' ').slice(-1)[0] : name;
+  const nm = r != null ? shortName(name) : name;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={name} accessibilityState={{ selected: on, disabled: off }} onPress={onPress && (() => { buzz.tap(); onPress(); })} onLongPress={onLongPress}
       style={[s.card, on && s.cardOn, off && { opacity: 0.45 }]}>

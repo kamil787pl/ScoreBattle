@@ -7,7 +7,7 @@
 // Sekrety Edge Functions: FOOTBALL_DATA_KEY, ODDS_API_KEY. Dostęp: nagłówek x-cron-secret (Vault, patrz server.ts).
 import { admin, guard, json } from '../_shared/server.ts';
 import { BANS_BEFORE_KICKOFF_H, cardCost, TIER_PRICE } from '../_shared/rules.ts';
-import { assignRatings, assignTiers, mapPosition, mapStatus, oddsFor, roundGoals, teamCleanSheets, type Tally } from '../_shared/sources.ts';
+import { assignRatings, assignTiers, mapPosition, mapStatus, oddsFor, playerName, roundGoals, teamCleanSheets, teamName, type Tally } from '../_shared/sources.ts';
 
 const FD = 'https://api.football-data.org/v4';
 const SEASON = Number(Deno.env.get('SEASON') ?? '2026');
@@ -70,7 +70,7 @@ async function syncRound(number: number, odds?: Awaited<ReturnType<typeof fetchO
     if (odds) withOdds++;
     const { error: e } = await db.from('matches').upsert({
       id: f.id, round_id: round.id, kickoff: f.utcDate,
-      home: f.homeTeam.shortName ?? f.homeTeam.name, away: f.awayTeam.shortName ?? f.awayTeam.name,
+      home: teamName(f.homeTeam), away: teamName(f.awayTeam),
       home_team_id: f.homeTeam.id, away_team_id: f.awayTeam.id, status: mapStatus(f.status),
       home_goals: f.score.fullTime.home, away_goals: f.score.fullTime.away, // bez wyniku "live" pominąłby mecz już FT
       ...(odds ?? {}), // brak dopasowania nie kasuje kursów z poprzedniego pobrania
@@ -146,8 +146,8 @@ async function syncPlayers() {
   const tiers = assignTiers(squad); // kolor z formy w obrębie pozycji, z koloru koszt i cena
   const ratings = assignRatings(squad, tiers);
   const rows = squad.map(({ p, t, f, position }: any, i: number) => ({
-    code: `p:${p.id}`, kind: position === 'GK' ? 'gk' : 'player', name: p.name, tier: tiers[i], rating: ratings[i], price: TIER_PRICE[tiers[i]], cost: cardCost(tiers[i], position),
-    player_id: p.id, team_id: t.id, team_name: t.shortName ?? t.name, position, description: DESC[position],
+    code: `p:${p.id}`, kind: position === 'GK' ? 'gk' : 'player', name: playerName(p), tier: tiers[i], rating: ratings[i], price: TIER_PRICE[tiers[i]], cost: cardCost(tiers[i], position),
+    player_id: p.id, team_id: t.id, team_name: teamName(t), position, description: DESC[position],
     // shortcut: czyste konta drużyny dostaje każdy jej bramkarz (także rezerwowy); per bramkarz wymaga płatnych danych.
     goals: f?.goals ?? 0, assists: f?.assists ?? 0, clean_sheets: position === 'GK' ? cs.get(t.id) ?? 0 : null,
   }));

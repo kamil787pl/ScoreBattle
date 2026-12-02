@@ -20,6 +20,32 @@ export function mapPosition(p?: string | null): Pos {
 /** "Brighton & Hove Albion FC" i "Brighton and Hove Albion" → ta sama nazwa. */
 export const normTeam = (n: string) => n.toLowerCase().replace(/&/g, 'and').replace(/\ba?fc\b/g, '').replace(/[^a-z]/g, '');
 
+/** Nazwy klubów na kartach i w kuponie: shortName z football-data, poza tymi, które tam są złe ("Brighton Hove", "Nottingham"). */
+const TEAM_NAME: Record<number, string> = { 397: 'Brighton', 351: 'Nottingham Forest' };
+export const teamName = (t: { id: number; name: string; shortName?: string | null }) => TEAM_NAME[t.id] ?? t.shortName ?? t.name;
+
+/** Błędy w nazwiskach w football-data (brak łącznika, znaków, drugiego członu), po id piłkarza. */
+const PLAYER_NAME: Record<number, string> = {
+  140194: 'Kiernan Dewsbury-Hall', 244778: 'Estêvão', 193627: 'Jens Hjertø-Dahl', 138230: 'Igor Thiago', 1299: 'John Victor',
+};
+export const playerName = (p: { id: number; name: string }) => PLAYER_NAME[p.id] ?? p.name.trim().replace(/\s+/g, ' ');
+
+/** Piłkarze znani z imienia albo z dwuczłonowego nazwiska, którego nie da się zgadnąć z samego zapisu. */
+const KNOWN_AS: Record<string, string> = {
+  'Alisson Becker': 'Alisson', 'Gabriel Magalhães': 'Gabriel', 'João Pedro': 'João Pedro', 'Igor Jesus': 'Igor Jesus', 'Igor Thiago': 'Igor Thiago',
+  'John Victor': 'John Victor', 'Jørgen Strand Larsen': 'Strand Larsen', 'Rayan Aït Nouri': 'Aït-Nouri',
+};
+const PARTICLE = /^(van|von|de|den|der|di|da|das|do|dos|du|del|della|la|le|mac|ter|ten|el|al)$/i;
+
+/** Nazwisko na karcie: ostatni człon razem z przedrostkiem (van Dijk, van de Ven, de Ligt, Mac Allister, Le Fée). */
+export function shortName(name: string) {
+  if (KNOWN_AS[name]) return KNOWN_AS[name];
+  const w = name.split(' ');
+  let i = w.length - 1;
+  while (i > 1 && PARTICLE.test(w[i - 1])) i--;
+  return w.slice(i).join(' ');
+}
+
 export interface OddsEvent {
   commence_time: string; home_team: string; away_team: string;
   bookmakers: { markets: { key: string; outcomes: { name: string; price: number }[] }[] }[];

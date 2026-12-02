@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { assignRatings, assignTiers, teamCleanSheets, mapPosition, mapStatus, normTeam, oddsFor, roundGoals, type OddsEvent } from './sources.ts';
+import { assignRatings, assignTiers, teamCleanSheets, mapPosition, mapStatus, normTeam, oddsFor, playerName, roundGoals, shortName, teamName, type OddsEvent } from './sources.ts';
 import { cardCost, TIER_PRICE } from './rules.ts';
 
 test('nazwy drużyn z obu serwisów pasują do siebie', () => {
@@ -62,4 +62,24 @@ test('czyste konta drużyn z wyników', () => {
   const m = (h: number, a: number, hg: number | null, ag: number | null) => ({ homeTeam: { id: h }, awayTeam: { id: a }, score: { fullTime: { home: hg, away: ag } } });
   const cs = teamCleanSheets([m(1, 2, 2, 0), m(2, 3, 0, 0), m(3, 1, 1, 1), m(1, 3, null, null)]);
   assert.deepEqual([cs.get(1), cs.get(2), cs.get(3)], [1, 1, 1]); // 0:0 to czyste konto obu; mecz bez wyniku pominięty
+});
+
+test('nazwisko na karcie: z przedrostkiem, nie sam ostatni wyraz', () => {
+  const cases: Record<string, string> = {
+    'Virgil van Dijk': 'van Dijk', 'Mickey van de Ven': 'van de Ven', 'Jan Paul van Hecke': 'van Hecke', 'Sepp van den Berg': 'van den Berg',
+    'Matthijs de Ligt': 'de Ligt', 'Alexis Mac Allister': 'Mac Allister', 'Enzo Le Fée': 'Le Fée', 'Michele Di Gregorio': 'Di Gregorio',
+    'Alisson Becker': 'Alisson', 'João Pedro': 'João Pedro', 'Jørgen Strand Larsen': 'Strand Larsen', 'Kiernan Dewsbury-Hall': 'Dewsbury-Hall',
+    'El Hadji Malick Diouf': 'Diouf', 'Bukayo Saka': 'Saka', 'Martin Ødegaard': 'Ødegaard', Richarlison: 'Richarlison',
+  };
+  for (const [full, short] of Object.entries(cases)) assert.equal(shortName(full), short, full);
+});
+
+test('poprawki nazw z football-data: kluby i piłkarze', () => {
+  assert.equal(teamName({ id: 397, name: 'Brighton & Hove Albion FC', shortName: 'Brighton Hove' }), 'Brighton');
+  assert.equal(teamName({ id: 351, name: 'Nottingham Forest FC', shortName: 'Nottingham' }), 'Nottingham Forest');
+  assert.equal(teamName({ id: 57, name: 'Arsenal FC', shortName: 'Arsenal' }), 'Arsenal');
+  assert.equal(teamName({ id: 1, name: 'Hull City AFC', shortName: null }), 'Hull City AFC');
+  assert.equal(playerName({ id: 140194, name: 'Kiernan Dewsbury Hall' }), 'Kiernan Dewsbury-Hall');
+  assert.equal(playerName({ id: 244778, name: 'Estevao' }), 'Estêvão');
+  assert.equal(playerName({ id: 7, name: '  Bukayo   Saka ' }), 'Bukayo Saka');
 });
