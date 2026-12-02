@@ -6,7 +6,7 @@ import { supabase } from '../lib/supabase';
 import { C, F, glow } from '../lib/theme';
 import { Btn, Card, Icon, type IconName } from './ui';
 import { CountUp, Flip, GoalBanner, Rise, Roll, buzz } from './fx';
-import { BANS_PER_PLAYER, COINS, MATCHES_PER_ROUND, MINUTES_PER_WEEKEND, PICKS_PER_PLAYER, RISKY_ODDS, TIER_PRICE } from '../../supabase/functions/_shared/rules.ts';
+import { BANS_PER_PLAYER, COINS, coinsFor, goalValue, MATCHES_PER_ROUND, MINUTES_PER_WEEKEND, PICKS_PER_PLAYER, RISKY_ODDS, TIER_PRICE } from '../../supabase/functions/_shared/rules.ts';
 
 // Otwieranie z dowolnego miejsca (profil, ekran zasad). Flaga na wypadek, gdy zakładki jeszcze nie są zamontowane.
 const openers = new Set<() => void>();
@@ -22,7 +22,7 @@ export function Tutorial() {
   const [i, setI] = useState(0);
 
   useEffect(() => {
-    const show = () => { pending = false; setI(0); setOpen(true); };
+    const show = () => { pending = false; Object.assign(demo, { bans: [], picks: {}, cards: [], auto: false, me: 0, opp: 0 }); setI(0); setOpen(true); };
     openers.add(show);
     if (pending) show();
     // Konto bez znacznika = jeszcze nie widziało samouczka (znacznik w metadanych konta, więc działa też na innym urządzeniu).
@@ -105,55 +105,77 @@ function DemoGoal() {
   );
 }
 
-/** 2. Typ = gol: stuknij 1, X albo 2. */
-const ODDS = [2.05, 3.4, 3.6];
-function DemoPick() {
-  const [pick, setPick] = useState<number | null>(null);
-  const [goal, setGoal] = useState(false);
-  const endGoal = useCallback(() => setGoal(false), []); // stała funkcja, inaczej baner startuje od nowa przy każdym odświeżeniu
-  return (
-    <View style={{ gap: 8 }}>
-      <View style={st.match}>
-        <View style={{ flex: 1 }}><Text style={st.team}>Arsenal</Text><Text style={st.team}>Chelsea</Text></View>
-        {pick != null && <Text style={[st.led, { fontSize: 30, lineHeight: 32 }]}>2:1</Text>}
-        {ODDS.map((o, k) => {
-          const on = pick === k, two = o >= RISKY_ODDS;
-          return (
-            <Pressable key={k} accessibilityRole="button" accessibilityLabel={`Typ ${['1', 'X', '2'][k]}`} onPress={() => { setPick(k); if (k === 0) setGoal(true); else buzz.tap(); }}
-              style={[st.pick, on && { backgroundColor: k === 0 ? C.win : C.surface2, borderColor: k === 0 ? C.win : C.loss }]}>
-              <Text style={[st.pickL, on && k === 0 && { color: C.accentInk }]}>{['1', 'X', '2'][k]}</Text>
-              <Text style={[st.pickO, on && k === 0 && { color: C.accentInk }]}>{two ? <Icon name="fire" size={11} color={on && k === 0 ? C.accentInk : C.accent} /> : null}{o.toFixed(2)}</Text>
-            </Pressable>);
-        })}
-      </View>
-      <View style={st.legend}><Text style={st.legT}><Text style={st.legB}>1</Text> wygra Arsenal</Text><Text style={st.legT}><Text style={st.legB}>X</Text> remis</Text><Text style={st.legT}><Text style={st.legB}>2</Text> wygra Chelsea</Text></View>
-      <Hint done={pick != null}>{pick == null ? 'Spróbuj: stuknij, jak według Ciebie skończy się ten mecz.' : pick === 0 ? 'Trafione! Arsenal wygrał 2:1, więc masz 1 gola w meczu z Olą.' : 'Pudło: Arsenal wygrał 2:1. Nie masz gola, ale niczego nie tracisz. Spróbuj jeszcze raz.'}</Hint>
-      {goal && <GoalBanner line="Arsenal 2:1 Chelsea" sub="+1 gol dla Ciebie w meczu z Olą" onDone={endGoal} />}
-    </View>
-  );
-}
+// Wspólny stan przykładu: to, co gracz zrobi w krokach (skreślenia, typy, karty), rozliczamy w kroku "po meczach".
+const demo = { bans: [] as string[], picks: {} as Record<string, number>, cards: [] as string[], auto: false, me: 0, opp: 0 };
+const L = ['1', 'X', '2'];
+const outOf = ([h, a]: [number, number]) => (h > a ? 0 : h === a ? 1 : 2);
 
-/** 3. Skreślenia: zabierz Oli 2 mecze. */
+/** 2. Skreślenia: zabierz Oli 2 mecze. */
 const PAIRS: [string, boolean][] = [['City–Brighton', true], ['Arsenal–Chelsea', false], ['Liverpool–Everton', true], ['Villa–Newcastle', false], ['Fulham–Brentford', false],
   ['Spurs–West Ham', false], ['Forest–Wolves', false], ['Palace–Hull', false], ['Bournem.–Coventry', false], ['United–Ipswich', true]];
+const BANNED_FOR_ME = ['Liverpool–Everton', 'United–Ipswich'];
 function DemoBans() {
-  const [out, setOut] = useState<number[]>([]);
+  const [out, setOut] = useState<string[]>(demo.bans);
+  useEffect(() => { demo.bans = out; }, [out]);
   const full = out.length === BANS_PER_PLAYER;
-  const easy = out.filter((k) => PAIRS[k][1]).length;
+  const easy = out.filter((p) => PAIRS.find((x) => x[0] === p)?.[1]).length;
   return (
     <View style={{ gap: 8 }}>
-      <View style={st.grid}>{PAIRS.slice(0, MATCHES_PER_ROUND).map(([p, fav], k) => {
-        const on = out.includes(k);
+      <View style={st.grid}>{PAIRS.slice(0, MATCHES_PER_ROUND).map(([p, fav]) => {
+        const on = out.includes(p);
         return (
           <Pressable key={p} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`Skreśl ${p}`}
-            onPress={() => { buzz.tap(); setOut(on ? out.filter((x) => x !== k) : full ? out : [...out, k]); }}
+            onPress={() => { buzz.tap(); setOut(on ? out.filter((x) => x !== p) : full ? out : [...out, p]); }}
             style={[st.pair, on && { borderColor: C.loss, backgroundColor: 'rgba(255,71,71,0.12)' }, full && !on && { opacity: 0.5 }]}>
             <Text style={[st.pairT, on && { color: C.loss, textDecorationLine: 'line-through' }]} numberOfLines={1}>{p}</Text>
             {fav && <Text style={st.fav}>łatwy</Text>}
           </Pressable>);
       })}</View>
       <Hint done={full}>{!full ? `Stuknij ${BANS_PER_PLAYER - out.length} ${out.length ? 'mecz' : 'mecze'}, które zabierasz Oli.`
-        : easy ? 'Dobrze: zabrałeś Oli łatwy mecz, w którym faworyt prawie na pewno wygra.' : 'Skreślone. Podpowiedź: najlepiej zabierać mecze „łatwe”, gdzie faworyt prawie na pewno wygra.'}</Hint>
+        : `${easy ? 'Dobrze, zabrałeś Oli łatwy mecz.' : 'Skreślone. Najlepiej zabierać mecze „łatwe”, gdzie faworyt prawie na pewno wygra.'} Ola w tym czasie skreśliła Tobie: ${BANNED_FOR_ME.join(' i ')}.`}</Hint>
+    </View>
+  );
+}
+
+/** 3. Typy: 3 z 8 meczów, jak w grze. Wynik dopiero po meczach (krok 5). */
+const MATCHES: { key: string; h: string; a: string; odds: [number, number, number]; res: [number, number] }[] = [
+  { key: 'City–Brighton', h: 'Man City', a: 'Brighton', odds: [1.45, 4.8, 6.5], res: [3, 0] },
+  { key: 'Arsenal–Chelsea', h: 'Arsenal', a: 'Chelsea', odds: [2.05, 3.4, 3.6], res: [1, 1] },
+  { key: 'Villa–Newcastle', h: 'Aston Villa', a: 'Newcastle', odds: [2.4, 3.4, 2.9], res: [2, 0] },
+  { key: 'Fulham–Brentford', h: 'Fulham', a: 'Brentford', odds: [2.2, 3.3, 3.6], res: [0, 2] },
+  { key: 'Spurs–West Ham', h: 'Tottenham', a: 'West Ham', odds: [1.9, 3.7, 3.9], res: [0, 1] },
+  { key: 'Forest–Wolves', h: 'Forest', a: 'Wolves', odds: [2.1, 3.3, 3.5], res: [1, 1] },
+  { key: 'Palace–Hull', h: 'Palace', a: 'Hull', odds: [1.75, 3.6, 4.6], res: [2, 0] },
+  { key: 'Bournem.–Coventry', h: 'Bournemouth', a: 'Coventry', odds: [1.95, 3.6, 3.8], res: [3, 1] },
+];
+function DemoPick() {
+  const [picks, setPicks] = useState<Record<string, number>>(demo.picks);
+  const [msg, setMsg] = useState('');
+  useEffect(() => { demo.picks = picks; }, [picks]);
+  const n = Object.keys(picks).length;
+  const tap = (key: string, k: number) => {
+    if (picks[key] === k) { const { [key]: _, ...rest } = picks; setPicks(rest); setMsg(''); return; }
+    if (!(key in picks) && n >= PICKS_PER_PLAYER) { setMsg(`Masz już ${PICKS_PER_PLAYER} typy. Stuknij wybrany, żeby go zdjąć.`); return; }
+    buzz.tap(); setPicks({ ...picks, [key]: k }); setMsg('');
+  };
+  return (
+    <View style={{ gap: 6 }}>
+      <View style={st.legend}><Text style={st.legT}><Text style={st.legB}>1</Text> wygra gospodarz</Text><Text style={st.legT}><Text style={st.legB}>X</Text> remis</Text><Text style={st.legT}><Text style={st.legB}>2</Text> wygra gość</Text></View>
+      {MATCHES.map((m) => (
+        <View key={m.key} style={[st.mRow, m.key in picks && { borderColor: C.accent }]}>
+          <View style={{ flex: 1 }}><Text style={st.mTeam} numberOfLines={1}>{m.h}</Text><Text style={st.mTeam} numberOfLines={1}>{m.a}</Text></View>
+          {m.odds.map((o, k) => {
+            const on = picks[m.key] === k;
+            return (
+              <Pressable key={k} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${m.h} ${m.a} typ ${L[k]}`} onPress={() => tap(m.key, k)}
+                style={[st.pick, on && { backgroundColor: C.accent, borderColor: C.accent }]}>
+                <Text style={[st.pickL, on && { color: C.accentInk }]}>{L[k]}</Text>
+                <Text style={[st.pickO, on && { color: C.accentInk }]}>{o >= RISKY_ODDS ? <Icon name="fire" size={11} color={on ? C.accentInk : C.accent} /> : null}{o.toFixed(2)}</Text>
+              </Pressable>);
+          })}
+        </View>))}
+      <Text style={[st.count, { textAlign: 'center' }]}>WYBRANE {n}/{PICKS_PER_PLAYER}</Text>
+      <Hint done={n === PICKS_PER_PLAYER}>{msg || (n === PICKS_PER_PLAYER ? 'Typy zapisane. Wynik poznasz dopiero po meczach. Teraz karty.' : `Wybierz ${PICKS_PER_PLAYER - n} ${PICKS_PER_PLAYER - n === 1 ? 'mecz' : 'mecze'}: stuknij 1, X albo 2.`)}</Hint>
     </View>
   );
 }
@@ -164,7 +186,8 @@ const DEMO_CARDS = [
   { id: 'm', code: 'mur', name: 'Mur', kind: 'tactic', cost: 10, effect: 'Kasuje 1. gola rywala' },
 ];
 function DemoCards() {
-  const [on, setOn] = useState<string[]>([]);
+  const [on, setOn] = useState<string[]>(demo.cards);
+  useEffect(() => { demo.cards = on; }, [on]);
   const used = DEMO_CARDS.filter((c) => on.includes(c.id)).reduce((s, c) => s + c.cost, 0);
   return (
     <View style={{ gap: 8 }}>
@@ -184,38 +207,82 @@ function DemoCards() {
   );
 }
 
-/** 5. Weekend: przykładowy mecz Ty kontra Ola, zdarzenie po zdarzeniu. */
-const EVENTS: [string, string, number, number][] = [
-  ['Sob. · Liverpool 2:0 Everton', 'Twój typ „1” trafiony', 1, 0],
-  ['Sob. · Man City 3:0 Brighton, Haaland strzela', 'Twoja karta Haalanda: +2', 3, 0],
-  ['Sob. · Arsenal 1:1 Chelsea', 'Typ Oli „X” trafiony', 3, 1],
-  ['Niedz. · Villa 2:0 Newcastle', 'Typ Oli „1” trafiony… ale Twój Mur kasuje tego gola', 3, 1],
-  ['Niedz. · Spurs 0:1 West Ham', 'Twój typ „1” pudło, nic się nie dzieje', 3, 1],
-];
-function DemoMatch() {
-  const { k } = useSeq(EVENTS.map((_, n) => n), 1500);
-  useEffect(() => { if (EVENTS[k][2] + EVENTS[k][3] > (k ? EVENTS[k - 1][2] + EVENTS[k - 1][3] : 0)) buzz.hit(); }, [k]);
+/** 5. Po meczach: pobieramy wyniki, sprawdzamy typy i karty obu stron, liczymy wynik. */
+type Ev = { sec: string; what: string; eff: string; me: number; opp: number };
+function settleDemo(): Ev[] {
+  // brakujące typy uzupełniamy, żeby przykład zawsze się rozliczył
+  const picks = { ...demo.picks };
+  demo.auto = Object.keys(picks).length < PICKS_PER_PLAYER;
+  for (const m of MATCHES) if (Object.keys(picks).length < PICKS_PER_PLAYER && !(m.key in picks)) picks[m.key] = 0;
+  const res = (m: (typeof MATCHES)[number]) => `${m.h} ${m.res[0]}:${m.res[1]} ${m.a}`;
+  const ev: Ev[] = MATCHES.filter((m) => m.key in picks).map((m) => {
+    const p = picks[m.key], hit = outOf(m.res) === p, g = hit ? goalValue(m.odds[p]) : 0;
+    return { sec: 'Twoje typy', what: res(m), eff: hit ? `Twój typ „${L[p]}”: trafiony, +${g}` : `Twój typ „${L[p]}”: pudło, 0`, me: g, opp: 0 };
+  });
+  if (demo.cards.includes('n')) {
+    ev.push({ sec: 'Twoje karty', what: 'Haaland strzelił gola dla City', eff: 'Twoja karta Haalanda: +2', me: 2, opp: 0 });
+    if (picks['City–Brighton'] === 0) ev.push({ sec: 'Twoje karty', what: 'Combo: typowałeś wygraną City', eff: 'Karta dała punkty i typ trafiony: +1', me: 1, opp: 0 });
+  }
+  // Ola typuje mecze, których jej nie skreśliłeś
+  const ola: [string, number][] = ([['Arsenal–Chelsea', 1], ['Villa–Newcastle', 0], ['Spurs–West Ham', 0], ['Palace–Hull', 0], ['Fulham–Brentford', 0]] as [string, number][])
+    .filter(([k]) => !demo.bans.includes(k)).slice(0, PICKS_PER_PLAYER);
+  let mur = demo.cards.includes('m');
+  for (const [k, p] of ola) {
+    const m = MATCHES.find((x) => x.key === k)!, hit = outOf(m.res) === p, g = hit ? goalValue(m.odds[p]) : 0;
+    if (hit && mur) { mur = false; ev.push({ sec: 'Typy Oli', what: res(m), eff: `Typ Oli „${L[p]}”: trafiony, ale Twój Mur kasuje tego gola`, me: 0, opp: g - 1 }); continue; }
+    ev.push({ sec: 'Typy Oli', what: res(m), eff: hit ? `Typ Oli „${L[p]}”: trafiony, +${g} dla Oli` : `Typ Oli „${L[p]}”: pudło, 0`, me: 0, opp: g });
+  }
+  return ev;
+}
+function DemoSettle() {
+  const [ev] = useState(settleDemo);
+  const fetch = useSeq([0, 1, 2, 3, 4, 5, 6, 7, 8], 260);
+  const fetched = fetch.k === 8;
+  const [k, setK] = useState(-1);
+  useEffect(() => {
+    if (!fetched || k >= ev.length) return;
+    const t = setTimeout(() => { setK(k + 1); if (k + 1 < ev.length && ev[k + 1].me + ev[k + 1].opp > 0) buzz.hit(); }, k < 0 ? 500 : 1000);
+    return () => clearTimeout(t);
+  }, [fetched, k, ev]);
+  const shown = ev.slice(0, Math.max(0, k + 1));
+  const me = shown.reduce((s, e) => s + e.me, 0), opp = shown.reduce((s, e) => s + e.opp, 0);
+  const done = k >= ev.length;
+  useEffect(() => { if (done) { demo.me = me; demo.opp = opp; buzz.win(); } }, [done]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <View style={{ gap: 8 }}>
-      <Board me={EVENTS[k][2]} opp={EVENTS[k][3]} />
-      {EVENTS.slice(0, k + 1).map(([what, eff], n) => (
-        <Rise key={n} from={12} style={st.ev}>
-          <Text style={st.evWhat}>{what}</Text>
-          <Text style={[st.evEff, { color: eff.includes('Oli') && !eff.includes('Mur') ? C.loss : eff.includes('pudło') ? C.muted : C.win }]}>{eff}</Text>
-        </Rise>))}
-      {k === EVENTS.length - 1 && <Rise from={8}><Text style={[st.win, { textAlign: 'center' }]}>KONIEC: WYGRYWASZ 3:1</Text></Rise>}
+      <View style={st.fetch}>
+        <Icon name={fetched ? 'check-circle' : 'cloud-download-outline'} size={18} color={fetched ? C.win : C.accent} />
+        <Text style={st.fetchT}>{fetched ? 'Wyniki pobrane: 8/8 meczów i gole piłkarzy' : `Pobieramy wyniki meczów… ${fetch.v}/8`}</Text>
+      </View>
+      {fetched && <Board me={me} opp={opp} />}
+      {shown.map((e, n) => (<View key={n} style={{ gap: 6 }}>
+        {(n === 0 || shown[n - 1].sec !== e.sec) && <Text style={st.secH}>{e.sec.toUpperCase()}</Text>}
+        <Rise from={12} style={st.ev}>
+          <Text style={st.evWhat}>{e.what}</Text>
+          <Text style={[st.evEff, { color: e.eff.includes('pudło') ? C.muted : e.eff.includes('Oli') && !e.eff.includes('Mur') ? C.loss : C.win }]}>{e.eff}</Text>
+        </Rise></View>))}
+      {done && <View style={st.sum}>
+        <Text style={st.sumT}>Ty: {ev.filter((e) => e.sec === 'Twoje typy').reduce((s, e) => s + e.me, 0)} z typów + {ev.filter((e) => e.sec === 'Twoje karty').reduce((s, e) => s + e.me, 0)} z kart = <Text style={{ color: C.accent }}>{me}</Text></Text>
+        <Text style={st.sumT}>Ola: {opp} z typów{demo.cards.includes('m') && ev.some((e) => e.eff.includes('Mur')) ? ' (po Murze)' : ''} = <Text style={{ color: C.accent }}>{opp}</Text></Text>
+      </View>}
+      {done && <Rise from={8}><Text style={[st.win, { textAlign: 'center', color: me > opp ? C.win : me === opp ? C.draw : C.loss }]}>
+        KONIEC: {me > opp ? 'WYGRYWASZ' : me === opp ? 'REMIS' : 'PRZEGRYWASZ'} {me}:{opp}</Text></Rise>}
+      {done && demo.auto && <Hint>Brakujące typy uzupełniliśmy za Ciebie, żeby pokazać rozliczenie.</Hint>}
     </View>
   );
 }
 
-/** 6. Nagroda: punkty w tabeli i monety. */
+/** 6. Nagroda: punkty w tabeli i monety z wyniku przykładu. */
 function DemoReward() {
-  const coins = COINS.win + 3 * COINS.perGoal;
+  const { me, opp } = demo, coins = coinsFor(me, opp), base = coins - COINS.perGoal * me;
+  const pts = me > opp ? 3 : me === opp ? 1 : 0;
   return (
     <View style={{ gap: 10 }}>
+      <Text style={[st.count, { textAlign: 'center' }]}>TWÓJ MECZ Z OLĄ: {me}:{opp}</Text>
       <View style={st.rewards}>
-        <View style={st.tile}><Text style={st.tileV}>+3</Text><Text style={st.tileL}>punkty w tabeli</Text></View>
-        <View style={st.tile}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Icon name="circle-multiple" size={20} color={C.accent} style={glow} /><CountUp to={coins} prefix="+" style={st.tileV} /></View><Text style={st.tileL}>monet ({COINS.win} za wygraną + {COINS.perGoal} za każdego z 3 goli)</Text></View>
+        <View style={st.tile}><Text style={st.tileV}>+{pts}</Text><Text style={st.tileL}>{pts === 1 ? 'punkt' : 'punkty'} w tabeli</Text></View>
+        <View style={st.tile}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Icon name="circle-multiple" size={20} color={C.accent} style={glow} /><CountUp to={coins} prefix="+" style={st.tileV} /></View>
+          <Text style={st.tileL}>monet ({base} za {me > opp ? 'wygraną' : me === opp ? 'remis' : 'porażkę'} + {COINS.perGoal} × {me} {me === 1 ? 'gol' : 'gole'})</Text></View>
       </View>
       <Hint done>Za {TIER_PRICE.silver} monet kupisz w Sklepie srebrnego piłkarza. Lepsi piłkarze = więcej goli w kolejnych kolejkach.</Hint>
     </View>
@@ -241,20 +308,20 @@ const STEPS: { eyebrow: string; icon: IconName; title: string; text: string[]; w
   { eyebrow: 'O co chodzi', icon: 'account-group-outline', title: 'Pokonaj znajomych w lidze',
     text: ['Zakładasz ligę ze znajomymi. W każdej kolejce Premier League grasz mecz z jednym z nich, na przykład z Olą.',
       'Nikt tu nie kopie piłki. Gole strzelasz, przewidując wyniki prawdziwych meczów. Kto ma więcej goli, wygrywa i rośnie w tabeli.'],
-    why: 'Nic nie obstawiasz i nie płacisz. To gra o tabelę i o to, kto lepiej zna się na piłce.', Demo: DemoGoal },
-  { eyebrow: 'Skąd gole · typy', icon: 'ticket-outline', title: 'Trafisz wynik = masz gola',
-    text: [`Typ to Twoje przewidywanie, jak skończy się mecz. W każdej kolejce wybierasz ${PICKS_PER_PLAYER} mecze i dla każdego stukasz 1, X albo 2.`],
-    why: `Płomień przy liczbie oznacza trudny typ (kurs ${RISKY_ODDS.toFixed(2)} lub więcej). Trafisz taki = 2 gole zamiast 1.`, Demo: DemoPick },
-  { eyebrow: 'Zanim zaczniesz typować', icon: 'close-circle-outline', title: 'Zabierz rywalowi 2 mecze',
-    text: [`Kolejka ma ${MATCHES_PER_ROUND} meczów. Na początku każde z Was skreśla drugiemu ${BANS_PER_PLAYER} z nich. Skreślonego meczu rywal nie może typować.`],
+    why: 'Nic nie obstawiasz i nie płacisz. To gra o tabelę i o to, kto lepiej zna się na piłce. Przejdźmy razem jedną kolejkę.', Demo: DemoGoal },
+  { eyebrow: 'Krok 1 · do 24 h przed meczami', icon: 'close-circle-outline', title: 'Zabierz rywalowi 2 mecze',
+    text: [`Kolejka ma ${MATCHES_PER_ROUND} meczów. Najpierw każde z Was skreśla drugiemu ${BANS_PER_PLAYER} z nich. Skreślonego meczu rywal nie może typować.`],
     why: 'Zabierasz Oli łatwe gole. Ona robi to samo Tobie, więc zostaje Ci 8 meczów do wyboru.', Demo: DemoBans },
-  { eyebrow: 'Skąd gole · karty', icon: 'cards-outline', title: 'Karty dorzucają gole',
+  { eyebrow: 'Krok 2 · do pierwszego meczu', icon: 'ticket-outline', title: `Wytypuj ${PICKS_PER_PLAYER} mecze`,
+    text: [`Typ to Twoje przewidywanie wyniku. Z 8 meczów, które Ci zostały, wybierz ${PICKS_PER_PLAYER} i przy każdym stuknij 1, X albo 2. Trafiony typ = 1 gol, z płomieniem (kurs ${RISKY_ODDS.toFixed(2)}+) = 2 gole.`],
+    why: 'Wyniku nie poznasz od razu. Typy sprawdzimy dopiero po prawdziwych meczach.', Demo: DemoPick },
+  { eyebrow: 'Krok 3 · do pierwszego meczu', icon: 'cards-outline', title: 'Zagraj karty',
     text: ['Masz talię kart z prawdziwymi piłkarzami. Gdy Twój napastnik strzeli gola w swoim prawdziwym meczu, Ty dostajesz +2. Nie musisz typować jego meczu.',
       `Taktyki (np. Mur) psują plan rywalowi. Każda karta kosztuje minuty, a na kolejkę masz ${MINUTES_PER_WEEKEND}.`],
     why: 'Karty to druga droga do goli i sposób, żeby zatrzymać rywala.', Demo: DemoCards },
-  { eyebrow: 'Weekend', icon: 'whistle', title: 'Mecz z Olą na żywo',
-    text: ['Gdy zaczyna się pierwszy mecz kolejki, typy i karty są zamknięte, a karty obu stron się odsłaniają. Gole wpadają, gdy grają prawdziwe drużyny. Zobacz przykład:'],
-    Demo: DemoMatch },
+  { eyebrow: 'Krok 4 · po meczach', icon: 'cloud-download-outline', title: 'Wyniki i rozliczenie',
+    text: ['Z pierwszym meczem kolejki typy i karty się zamykają i odsłaniają obu stronom. Po meczach aplikacja pobiera prawdziwe wyniki i gole piłkarzy, sprawdza typy i karty Twoje i Oli, i liczy wynik.'],
+    why: 'W trakcie meczów widzisz wyniki na żywo. Ostateczne rozliczenie przychodzi ok. 4 h po ostatnim meczu kolejki.', Demo: DemoSettle },
   { eyebrow: 'Po kolejce', icon: 'circle-multiple', title: 'Punkty i monety',
     text: [`Wygrana daje 3 punkty w tabeli ligi, remis 1. Za każdy mecz dostajesz też monety: ${COINS.win} za wygraną, ${COINS.draw} za remis, ${COINS.loss} za porażkę i ${COINS.perGoal} za każdego swojego gola.`],
     why: 'Monet nie da się kupić ani wypłacić. Zdobywasz je tylko grając.', Demo: DemoReward },
@@ -305,6 +372,13 @@ const st = StyleSheet.create({
   legend: { flexDirection: 'row', justifyContent: 'space-around' },
   legT: { color: C.muted, fontSize: 12.5 },
   legB: { color: C.accent, fontFamily: F.display, fontSize: 17 },
+  mRow: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.surface2, borderRadius: 10, padding: 6, paddingLeft: 10, borderWidth: 1, borderColor: C.line },
+  mTeam: { color: C.fg, fontWeight: '700', fontSize: 13.5, lineHeight: 17 },
+  fetch: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.surface2, borderRadius: 10, padding: 10 },
+  fetchT: { color: C.fg, fontSize: 14, fontWeight: '700', flex: 1 },
+  secH: { color: C.muted, fontSize: 11, fontWeight: '800', letterSpacing: 1, marginTop: 4 },
+  sum: { backgroundColor: C.surface, borderRadius: 10, borderWidth: 1, borderColor: C.accent, padding: 10, gap: 2 },
+  sumT: { color: C.fg, fontSize: 14, fontWeight: '700' },
   ev: { backgroundColor: C.surface, borderRadius: 10, borderWidth: 1, borderColor: C.line, paddingVertical: 7, paddingHorizontal: 10 },
   evWhat: { color: C.fg, fontWeight: '700', fontSize: 13.5 },
   evEff: { fontSize: 13, fontWeight: '700' },
