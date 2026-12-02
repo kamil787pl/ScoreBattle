@@ -47,6 +47,9 @@ function TopBar() {
       <Text style={s.logo}>SCORE<Text style={[{ color: C.accent }, glow]}>BATTLE</Text></Text>
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
         {coins != null && <View style={s.pill} accessibilityLabel={`${coins} monet`}><Coin size={15} /><Roll style={s.pillText} value={coins} /></View>}
+        <Pressable accessibilityRole="button" accessibilityLabel="Jak grać" onPress={() => router.push('/zasady')} style={[s.avatar, { borderColor: C.line }]}>
+          <Icon name="help" size={18} color={C.fg} />
+        </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel="Twój profil" onPress={() => router.push('/profil')} style={s.avatar}>
           <Text style={{ color: C.fg, fontFamily: F.display, fontSize: 16 }}>TY</Text>
         </Pressable>
