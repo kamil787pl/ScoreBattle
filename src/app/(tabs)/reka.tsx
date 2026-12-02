@@ -85,7 +85,7 @@ export default function Reka() {
           <P muted>{`Talia to wszyscy Twoi piłkarze, najwyżej ${DECK_SIZE} (min. ${DECK_MIN_GK} bramkarz). Co kolejkę dobierasz z niej rękę ${HAND_SIZE}. Pełna talia? Stuknij piłkarza, żeby go sprzedać za połowę ceny.`}</P>
         </Box>
         <Eyebrow icon="cards-playing-outline">W talii · {col.players.length}/{DECK_SIZE} · bramkarze {gks}</Eyebrow>
-        <CardSections items={col.players} render={(c) => <Card key={c.id} code={c.code} name={c.name} kind={c.kind} cost={c.cost} price={c.price} rating={c.rating} position={c.position}
+        <CardSections items={col.players} render={(c) => <Card key={c.id} code={c.code} name={c.name} kind={c.kind} team={c.team_name} cost={c.cost} price={c.price} rating={c.rating} position={c.position}
           goals={c.goals} assists={c.assists} clean_sheets={c.clean_sheets} effect={c.team_name ?? undefined} on={sell?.id === c.id}
           badge={hand.some((h) => h.id === c.id) ? { text: '✋ w ręce', tone: 'ok' } : undefined} onPress={() => { setMsg(''); setSell(sell?.id === c.id ? null : c); }} />} />
         <Btn ghost icon="storefront-outline" title="Kup piłkarzy w Sklepie" onPress={() => router.push('/sklep')} />
@@ -147,7 +147,7 @@ export default function Reka() {
   const options = card?.code === 'pewniak' ? matches.filter((m) => view.my_picks.some((p) => p.match_id === m.id))
     : card && ['kontra', 'mur'].includes(card.code) ? matches.filter((m) => !view.my_bans.includes(m.id))
     : matches.filter((m) => !banned.includes(m.id));
-  const render = (c: HandCard) => <Card key={c.id} code={c.code} name={c.name} kind={c.kind} cost={c.cost} price={c.price} rating={c.rating} position={c.position} goals={c.goals} assists={c.assists} clean_sheets={c.clean_sheets}
+  const render = (c: HandCard) => <Card key={c.id} code={c.code} name={c.name} kind={c.kind} team={c.team_name} cost={c.cost} price={c.price} rating={c.rating} position={c.position} goals={c.goals} assists={c.assists} clean_sheets={c.clean_sheets}
     effect={c.team_name ?? c.description} badge={badgeOf(c)} on={swapSel ? swapSel.includes(c.id) : c.id in played}
     off={swapSel ? !isPlayer(c) : !(c.id in played) && (locked || (!closed && used + c.cost > MINUTES_PER_WEEKEND))} onPress={() => tap(c.id)} onLongPress={() => setOpen(c.id)} />;
 
@@ -213,7 +213,7 @@ export default function Reka() {
         <Pressable style={st.scrim} onPress={() => setOpen(null)} accessibilityLabel="Zamknij">
           {detail && <Pressable style={st.sheet} onPress={() => {}}>
             <View style={{ width: 170, alignSelf: 'center' }}>
-              <Card code={detail.code} name={detail.name} kind={detail.kind} cost={detail.cost} price={detail.price} rating={detail.rating} position={detail.position}
+              <Card code={detail.code} name={detail.name} kind={detail.kind} team={detail.team_name} cost={detail.cost} price={detail.price} rating={detail.rating} position={detail.position}
                 goals={detail.goals} assists={detail.assists} clean_sheets={detail.clean_sheets} effect={detail.team_name ?? undefined} badge={badgeOf(detail)} />
             </View>
             <P style={{ fontWeight: '700', fontSize: 18 }}>{detail.name}</P>

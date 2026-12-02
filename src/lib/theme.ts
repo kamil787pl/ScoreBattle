@@ -11,6 +11,6 @@ export const C = {
   gk: '#e0a83a', def: '#4f8fe0', mid: '#3fb27a', fwd: '#e0604f', tactic: '#8a63d8', special: '#c8406f', reaction: '#3a3f4a',
 } as const;
 
-export const F = { display: 'BarlowCondensed_700Bold', displayMed: 'BarlowCondensed_600SemiBold', heavy: 'BarlowCondensed_800ExtraBold_Italic' } as const;
+export const F = { display: 'BarlowCondensed_700Bold', displayMed: 'BarlowCondensed_600SemiBold', heavy: 'BarlowCondensed_800ExtraBold_Italic', num: 'BarlowCondensed_800ExtraBold' } as const;
 
 export const glow = { textShadowColor: tint(0.55), textShadowRadius: 10, textShadowOffset: { width: 0, height: 0 } } as const;

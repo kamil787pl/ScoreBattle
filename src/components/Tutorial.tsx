@@ -218,7 +218,7 @@ function DemoPick() {
 
 /** 4. Karty piłkarzy i taktyki. */
 const DEMO_CARDS = [
-  { id: 'n', code: 'demo', name: 'Erling Haaland', kind: 'player', position: 'FWD', rating: 90, price: 80, goals: 12, assists: 2, cost: 30 },
+  { id: 'n', code: 'demo', name: 'Erling Haaland', kind: 'player', team: 'Man City', position: 'FWD', rating: 90, price: 80, goals: 12, assists: 2, cost: 30 },
   { id: 'm', code: 'mur', name: 'Mur', kind: 'tactic', cost: 10, effect: 'Kasuje 1. gola rywala' },
 ];
 function DemoCards() {
@@ -410,7 +410,7 @@ function DemoPlayers() {
         </Pressable>))}</View>}
       <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
         <Flip key={pos + t} style={{ width: 96 }}>
-          <Card code="demo" name={ex} kind={pos === 'GK' ? 'gk' : 'player'} position={pos} rating={TIER_INFO[t][1]} price={TIER_PRICE[t]} goals={6} assists={4} clean_sheets={7} cost={cardCost(t, pos)} />
+          <Card code="demo" name={ex} team={team} kind={pos === 'GK' ? 'gk' : 'player'} position={pos} rating={TIER_INFO[t][1]} price={TIER_PRICE[t]} goals={6} assists={4} clean_sheets={7} cost={cardCost(t, pos)} />
         </Flip>
         <View style={{ flex: 1, gap: 4 }}>
           <Text style={st.mTeam}>{name} · {team}</Text>
@@ -487,7 +487,7 @@ function DemoShop() {
       {bought.length > 0 && <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', justifyContent: 'center' }}>{bought.map((b, n) => (
         <Flip key={n} style={{ width: 80 }}>
           {b === 'tactic' ? <Card code="mur" name="Mur" kind="tactic" cost={10} />
-            : <Card code="demo" name={['Jarrod Bowen', 'Ollie Watkins', 'Cole Palmer'][['bronze', 'silver', 'gold'].indexOf(b)]} kind="player" position="FWD" rating={TIER_INFO[b as Tier][1]} price={TIER_PRICE[b as Tier]} goals={5} assists={3} />}
+            : <Card code="demo" name={['Jarrod Bowen', 'Ollie Watkins', 'Cole Palmer'][['bronze', 'silver', 'gold'].indexOf(b)]} team={['', 'Aston Villa', 'Chelsea'][['bronze', 'silver', 'gold'].indexOf(b)]} kind="player" position="FWD" rating={TIER_INFO[b as Tier][1]} price={TIER_PRICE[b as Tier]} goals={5} assists={3} />}
         </Flip>))}</View>}
       <Hint done={bought.length > 0}>{msg || (bought.length ? 'Kupione! Piłkarz od razu jest w talii. Kupiony przed końcem skreśleń może trafić do ręki jeszcze w tej kolejce, później gra od następnej.' : `Stuknij, żeby kupić. W talii masz ${deck} piłkarzy, więc zmieści się jeszcze ${DECK_SIZE - deck}.`)}</Hint>
     </View>
