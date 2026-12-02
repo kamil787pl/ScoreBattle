@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { Box, Btn, Eyebrow, H1, Icon, type IconName, Notice, P, POS_ICON, Screen, TACTIC_ICON } from '../../components/ui';
-import { CountUp, Flip, GoalBanner, Overlay, Rise, Roll, Ticker } from '../../components/fx';
-import { markSeen, wasSeen } from '../../lib/seen';
-import { supabase } from '../../lib/supabase';
-import { C, F } from '../../lib/theme';
-import type { DuelView, Match } from '../../lib/useDuel';
-import { type DuelRow, RESULT, loadNicks, mySide, resultOf } from '../../lib/history';
-import { COINS, coinsFor, goalValue, outcomeOf, type LogEntry } from '../../../supabase/functions/_shared/rules.ts';
+import { Box, Btn, Eyebrow, H1, Icon, type IconName, Notice, P, POS_ICON, Screen, TACTIC_ICON } from '../../../components/ui';
+import { CountUp, Flip, GoalBanner, Overlay, Rise, Roll, Ticker } from '../../../components/fx';
+import { markSeen, wasSeen } from '../../../lib/seen';
+import { supabase } from '../../../lib/supabase';
+import { C, F } from '../../../lib/theme';
+import type { DuelView, Match } from '../../../lib/useDuel';
+import { type DuelRow, RESULT, loadNicks, mySide, resultOf } from '../../../lib/history';
+import { COINS, coinsFor, goalValue, outcomeOf, type LogEntry } from '../../../../supabase/functions/_shared/rules.ts';
 
 const DONE = ['FT', 'AET', 'PEN'];
 const golText = (n: number) => (n === 1 ? '1 gol' : n > 1 && n < 5 ? `${n} gole` : `${n} goli`);
@@ -76,9 +76,8 @@ export default function Mecz() {
   }, [matches, view]);
   const endGoal = useCallback(() => setGoal(null), []);
 
-  const back = <Btn ghost icon="arrow-left" title="Wróć" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />;
-  if (err) return <Screen>{back}<P muted>{err}</P></Screen>;
-  if (!d || !view) return <Screen>{back}<P muted>Ładuję…</P></Screen>;
+  if (err) return <Screen back><P muted>{err}</P></Screen>;
+  if (!d || !view) return <Screen back><P muted>Ładuję…</P></Screen>;
 
   const s = mySide(d, me), settled = !!d.settled_at, log = d.log ?? [];
   const mine = (e: LogEntry) => e.side === s.side;
@@ -133,8 +132,7 @@ export default function Mecz() {
     .map((x) => `${x.home} ${x.home_goals}:${x.away_goals} ${x.away}${x.status === 'HT' ? ' (przerwa)' : DONE.includes(x.status) ? ' (koniec)' : ''}`);
 
   return (
-    <Screen>
-      {back}
+    <Screen back>
       <Eyebrow icon="calendar-blank-outline">Kolejka {view.round.number}{settled ? ' · rozliczona' : ' · trwa'}</Eyebrow>
       <H1>Ty vs {oppNick}</H1>
       <View style={[st.hero, { borderColor: settled ? rc : C.line }]}>
