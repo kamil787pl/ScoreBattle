@@ -7,6 +7,8 @@ import { supabase } from '../lib/supabase';
 import { C, F } from '../lib/theme';
 import { BANS_BEFORE_KICKOFF_H, BANS_PER_PLAYER, COINS, DECK_SIZE, HAND_SIZE, MATCHES_PER_ROUND, MINUTES_PER_WEEKEND, PICKS_PER_PLAYER, RISKY_ODDS, SPY_COST, SWAP_MAX, TACTIC_PRICE, TIER_PRICE, cardCost } from '../../supabase/functions/_shared/rules.ts';
 
+const COINS_START = 100; // profiles.coins default 100 w migracji init
+
 /** Linia "ikona · co · ile". */
 const Line = ({ icon, color = C.accent, what, val }: { icon: IconName; color?: string; what: ReactNode; val?: ReactNode }) => (
   <View style={st.line}>
@@ -75,7 +77,12 @@ export default function Zasady() {
 
       <Box>
         <Title icon="cards-outline">Karty</Title>
-        <P muted>Talia to {DECK_SIZE} Twoich piłkarzy. Co kolejkę losujesz z niej {HAND_SIZE} na rękę. Każda karta kosztuje minuty, a na kolejkę masz {MINUTES_PER_WEEKEND}'.</P>
+        <Line icon="bookshelf" what="Kolekcja: wszystkie Twoje karty, kupione zostają na zawsze" />
+        <Line icon="cards-outline" what={`Talia: ${DECK_SIZE} piłkarzy z kolekcji (min. 1 bramkarz), układasz ją w Sklepie`} />
+        <Line icon="hand-back-right-outline" what={`Ręka: ${HAND_SIZE} piłkarzy losowanych z talii co kolejkę`} />
+        <Line icon="timer-outline" what={`Zagrywasz z ręki, ile zmieścisz w ${MINUTES_PER_WEEKEND}' na kolejkę`} />
+        <P muted>Kolor i ocena karty to forma piłkarza w sezonie na jego pozycji: złoto (ocena 82–92) to najlepsze 10%, srebro (72–81) następne 30%, reszta brąz (60–71). Na karcie są też gole (G) i asysty (A), a u bramkarza czyste konta (CK). Na start masz {COINS_START} monet, losowego brązowego bramkarza oraz Pewniaka, Kontrę, Mur i Przechwyt.</P>
+        <Eyebrow>Koszt zagrania w minutach</Eyebrow>
         <Line icon="soccer" color={C.fwd} what="Napastnik: brąz / srebro / złoto" val={`${cardCost('bronze', 'FWD')}' / ${cardCost('silver', 'FWD')}' / ${cardCost('gold', 'FWD')}'`} />
         <Line icon="run" color={C.mid} what="Pomocnik, obrońca: brąz / srebro i złoto" val={`${cardCost('bronze', 'MID')}' / ${cardCost('gold', 'MID')}'`} />
         <Line icon="hand-back-left" color={C.gk} what="Bramkarz" val={`${cardCost('bronze', 'GK')}'`} />
@@ -101,6 +108,8 @@ export default function Zasady() {
         <Line icon="circle-multiple" what="Monety za mecz" val={`${COINS.win} / ${COINS.draw} / ${COINS.loss}`} />
         <Line icon="plus-circle-outline" what="Do tego za każdego swojego gola" val={`+${COINS.perGoal}`} />
         <Line icon="storefront-outline" what="Piłkarz w sklepie: brąz / srebro / złoto" val={`${TIER_PRICE.bronze} / ${TIER_PRICE.silver} / ${TIER_PRICE.gold}`} />
+        <Line icon="strategy" what="Taktyka w sklepie, za sztukę" val={`${TACTIC_PRICE}`} />
+        <P muted>Kupiony piłkarz trafia do kolekcji na zawsze. Kupiony przed końcem skreśleń może jeszcze dojść do niepełnej ręki, później gra od następnej kolejki.</P>
         <P muted>Liga to do 10 znajomych. W cyklu gra każdy z każdym raz, zwycięzca cyklu dostaje trofeum. Przy nieparzystej liczbie ktoś pauzuje.</P>
       </Box>
       <Notice>Monet nie da się kupić ani wypłacić. Kursy służą tylko do oznaczenia ryzykownych typów.</Notice>
