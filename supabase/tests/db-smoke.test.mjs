@@ -38,11 +38,18 @@ test('migracje, uprawnienia i przebieg kolejki', async () => {
     insert into public.user_cards(user_id, code) values ('${B}', 'p:1'), ('${B}', 'p:2');`);
   const mine = (await as(A, `select array_agg(id) ids from public.user_cards where code like 'p:%' or code like 'g:%'`))[0].ids;
   assert.equal(mine.length, 15);
-  await assert.rejects(as(A, 'select public.set_deck($1::uuid[])', [mine.slice(1)]));
-  await assert.rejects(as(A, 'select public.set_deck($1::uuid[])', [[...mine.slice(1), (await as(A, `select id from public.user_cards where code = 'mur'`))[0].id]]), /deck/); // taktyka nie wchodzi do talii
-  await as(A, 'select public.set_deck($1::uuid[])', [mine]);
-  assert.equal((await as(A, 'select * from public.decks')).length, 1);
-  assert.equal((await as(B, 'select * from public.decks')).length, 0); // cudzej talii nie widać
+  // Bez kolekcji: talia = wszyscy piłkarze, najwyżej 15. Pełna talia: najpierw sprzedaj (połowa ceny), potem kupuj.
+  await db.exec(`insert into public.card_catalog(code, kind, name, cost, price, player_id, team_id, position, rating, goals, assists) values ('p:15', 'player', 'Piłkarz 15', 15, 30, 15, 10, 'FWD', 92, 3, 1)`);
+  await assert.rejects(as(A, `select public.buy_card('p:15')`), /deck_full/);
+  const idOf = async (code) => (await as(A, `select id from public.user_cards where code = $1 and not spent`, [code]))[0].id;
+  await assert.rejects(as(A, `select public.sell_card($1)`, [await idOf('g:1')]), /deck_gk/); // ostatni bramkarz zostaje
+  await assert.rejects(as(B, `select public.sell_card($1)`, [await idOf('p:14')]), /card/); // cudzej karty nie sprzedasz
+  await assert.rejects(as(A, `select public.sell_card($1)`, [await idOf('mur')]), /card/); // taktyki się nie sprzedaje
+  assert.equal((await as(A, `select public.sell_card($1) c`, [await idOf('p:14')]))[0].c, 115);
+  assert.equal((await as(A, `select public.buy_card('p:15') c`))[0].c, 85);
+  await assert.rejects(as(A, `select public.buy_card('p:14')`), /deck_full/);
+  assert.equal((await as(A, `select public.my_stats() s`))[0].s.players_owned, 15);
+  await db.exec(`update public.profiles set coins = 100 where id = '${A}'`);
   assert.equal((await as(A, 'select coins from public.profiles where id = auth.uid()'))[0].coins, 100);
   // Bezpośredni zapis zablokowany
   await assert.rejects(as(A, `update public.profiles set coins = 9999`));
@@ -97,6 +104,7 @@ test('migracje, uprawnienia i przebieg kolejki', async () => {
   await db.exec(`update public.rounds set bans_deadline = now() - interval '3 days', bans_reveal = now() - interval '1 day'`);
   // Ręka zamknięta ze skreśleniami: bez wymiany i bez dobierania kupionych piłkarzy (szpieg widzi to, czym rywal zagra)
   await assert.rejects(as(B, `select public.swap_cards($1, $2::uuid[])`, [duel, topped.slice(0, 1)]), /deadline/);
+  await assert.rejects(as(A, `select public.sell_card($1)`, [after[2]]), /locked/); // karty z zamkniętej ręki nie sprzedasz
   await db.exec(`insert into public.user_cards(user_id, code) values ('${B}', 'p:4')`); // jak kupiony po skreśleniach
   assert.deepEqual((await as(B, `select public.draw_hand($1) h`, [duel]))[0].h, topped);
   await db.exec(`delete from public.user_cards where user_id = '${B}' and code = 'p:4'`);

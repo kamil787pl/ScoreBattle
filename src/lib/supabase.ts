@@ -32,6 +32,8 @@ const MSG: Record<string, string> = {
   pool: 'W talii nie ma tylu kart do dobrania.',
   banned: 'Mecz tego piłkarza jest Ci skreślony, karta by przepadła.',
   deck: 'Talia musi mieć dokładnie 15 piłkarzy.',
+  deck_full: 'Masz już 15 piłkarzy. Sprzedaj któregoś, żeby kupić nowego.',
+  locked: 'Ten piłkarz jest w ręce zamkniętej skreśleniami. Sprzedasz go po rozliczeniu kolejki.',
   dup: 'Każdą taktykę zagrasz w kolejce raz.',
   card: 'Tej karty nie masz w ręce ani w zapasie.',
   deck_gk: 'W talii musi być co najmniej 1 bramkarz.',

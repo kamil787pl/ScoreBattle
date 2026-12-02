@@ -5,7 +5,9 @@ export const BANS_PER_PLAYER = 2;
 export const BANS_BEFORE_KICKOFF_H = 24; // 1.12: skreślenia zamykają się 24 h przed pierwszym meczem kolejki, typy i karty z pierwszym gwizdkiem
 export const PICKS_PER_PLAYER = 3; // 1.12: mniej typów, więcej kart
 export const MATCHES_PER_ROUND = 10;
-export const DECK_SIZE = 15;
+export const DECK_SIZE = 15; // 2.12: bez kolekcji: wszyscy Twoi piłkarze to talia, najwyżej 15
+export const SELL_SHARE = 0.5; // sprzedaż piłkarza za połowę obecnej ceny w sklepie (SQL sell_card: price / 2)
+export const sellPrice = (price: number) => Math.floor(price * SELL_SHARE);
 export const DECK_MAX_SPECIAL = 2;
 export const DECK_MIN_GK = 1;
 export const HAND_SIZE = 8;

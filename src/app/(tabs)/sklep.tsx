@@ -1,11 +1,11 @@
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { Box, Btn, Card, CardSections, Chip, Coin, Eyebrow, H1, Icon, Notice, P, POS_ICON, Screen, Title, coinsChanged } from '../../components/ui';
 import { Flip, Overlay, buzz } from '../../components/fx';
 import { errText, supabase } from '../../lib/supabase';
 import { C, F } from '../../lib/theme';
-import { DECK_SIZE, TACTIC_PRICE, TIER_PRICE } from '../../../supabase/functions/_shared/rules.ts';
+import { DECK_SIZE, TACTIC_PRICE, TIER_PRICE, sellPrice } from '../../../supabase/functions/_shared/rules.ts';
 
 interface Item { code: string; kind: string; name: string; price: number; rating: number | null; goals: number | null; assists: number | null; clean_sheets: number | null; cost: number; team_name: string | null; position: string | null; description: string }
 const POSITIONS = [['FWD', 'Napastnicy'], ['MID', 'Pomocnicy'], ['DEF', 'Obrońcy'], ['GK', 'Bramkarze'], ['tactic', 'Taktyki']] as const;
@@ -19,7 +19,7 @@ interface Owned { id: string; code: string; cat: { kind: string; name: string } 
 export default function Sklep() {
   const [items, setItems] = useState<Item[]>([]);
   const [owned, setOwned] = useState<Owned[]>([]);
-  const [deck, setDeck] = useState<string[]>([]);
+  const [sell, setSell] = useState<Item | null>(null); // piłkarz do sprzedania (czeka na potwierdzenie)
   const [coins, setCoins] = useState(0);
   const [sel, setSel] = useState<Item[]>([]); // koszyk: kilka kart naraz
   const [msg, setMsg] = useState('');
@@ -32,24 +32,22 @@ export default function Sklep() {
 
   const load = useCallback(async () => {
     const { data: u } = await supabase.auth.getUser();
-    const [{ data: cat }, { data: mine }, { data: me }, { data: d }] = await Promise.all([
+    const [{ data: cat }, { data: mine }, { data: me }] = await Promise.all([
       supabase.from('card_catalog').select('code,kind,name,price,rating,goals,assists,clean_sheets,cost,team_name,position,description').not('price', 'is', null).order('price', { ascending: false }).order('rating', { ascending: false, nullsFirst: false }),
       supabase.from('user_cards').select('id,code,cat:card_catalog(kind,name)').eq('spent', false),
       supabase.from('profiles').select('coins').eq('id', u.user?.id ?? '').maybeSingle(),
-      supabase.from('decks').select('card_ids').maybeSingle(),
     ]);
     setItems((cat ?? []) as Item[]); setOwned((mine ?? []) as unknown as Owned[]); setCoins(me?.coins ?? 0);
-    setDeck(d?.card_ids ?? []);
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   const total = sel.reduce((s, c) => s + c.price, 0);
   const left = coins - total;
   const picked = (c: Item) => sel.some((x) => x.code === c.code);
-  const pick = (c: Item) => setSel(picked(c) ? sel.filter((x) => x.code !== c.code) : [...sel, c]);
+  const pick = (c: Item) => { setSell(null); setSel(picked(c) ? sel.filter((x) => x.code !== c.code) : [...sel, c]); };
   const buy = async () => {
     const { error } = await supabase.rpc('buy_cards', { p_codes: sel.map((c) => c.code) });
-    setMsg(error ? errText(error) : `Kupione: ${sel.map((c) => c.name).join(', ')}.${deck.length && sel.some((c) => !isTactic(c)) ? ' Nowi piłkarze są poza zapisaną talią: dodaj ich w Ręka → Talia.' : ''}`); if (!error) { setBought(sel); setSel([]); buzz.win(); } load(); coinsChanged();
+    setMsg(error ? errText(error) : `Kupione: ${sel.map((c) => c.name).join(', ')}.`); if (!error) { setBought(sel); setSel([]); buzz.win(); } load(); coinsChanged();
   };
   const nq = norm(q.trim());
   // Szukanie przeszukuje wszystkie pozycje, żeby "Arsenal" pokazał cały klub.
@@ -59,7 +57,19 @@ export default function Sklep() {
   const ownedCodes = new Set(owned.map((o) => o.code));
   const copies = (code: string) => owned.filter((o) => o.code === code).length;
   const players = owned.filter((o) => !isTactic(o.cat));
-  const inDeck = players.filter((o) => deck.includes(o.id));
+  // Bez kolekcji: wszyscy piłkarze to talia, najwyżej DECK_SIZE. Przy pełnej najpierw sprzedajesz.
+  const full = players.length + sel.filter((c) => !isTactic(c)).length >= DECK_SIZE;
+  const doSell = async () => {
+    const id = owned.find((o) => o.code === sell?.code)?.id;
+    const { error } = await supabase.rpc('sell_card', { p_card: id });
+    setMsg(error ? errText(error) : `Sprzedane: ${sell?.name} za ${sellPrice(sell?.price ?? 0)} monet.`); setSell(null); load(); coinsChanged();
+  };
+
+  const selling = sell && <>
+    <P>Sprzedać <Text style={{ fontWeight: '700' }}>{sell.name}</Text> za {sellPrice(sell.price)} monet (połowa ceny)? Zwolnisz miejsce w talii.</P>
+    <View style={st.row}><View style={{ flex: 2 }}><Btn icon="cash-refund" title={`Sprzedaj · +${sellPrice(sell.price)}`} onPress={doSell} /></View>
+      <View style={{ flex: 1 }}><Btn ghost icon="close" title="Anuluj" onPress={() => setSell(null)} /></View></View>
+  </>;
 
   const cart = sel.length > 0 && <>
     <View style={st.between}>
@@ -71,7 +81,7 @@ export default function Sklep() {
   </>;
 
   return (
-    <Screen footer={cart}>
+    <Screen footer={selling || cart}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Coin size={14} /><Eyebrow>Masz {coins} monet · zarabiasz je tylko meczami H2H</Eyebrow></View>
       <H1>Sklep kart</H1>
       {items.length === 0 && <P muted>Sklep jest pusty, dopóki serwer nie pobierze piłkarzy z API.</P>}
@@ -85,16 +95,16 @@ export default function Sklep() {
       </Box>}
       {items.length > 0 && <P muted>{shown.length === 0 ? 'Nic nie pasuje. Zmień filtr albo wpisz inne nazwisko.' : `Pokazuję ${Math.min(limit, shown.length)} z ${shown.length} · od najdroższych`}</P>}
       <CardSections items={shown.slice(0, limit)} render={(c) => <Card key={c.code} code={c.code} name={c.name} kind={c.kind} cost={c.cost} price={c.price} rating={c.rating} position={c.position} goals={c.goals} assists={c.assists} clean_sheets={c.clean_sheets}
-        effect={c.team_name ?? c.description} on={picked(c)}
+        effect={c.team_name ?? c.description}
         badge={isTactic(c) ? { text: `${copies(c.code) ? `×${copies(c.code)} · ` : ''}${c.price} mon.`, tone: !picked(c) && left < c.price ? 'bad' : 'info' }
-          : ownedCodes.has(c.code) ? { text: '✓ masz', tone: 'ok' } : { text: `${c.price} mon.`, tone: !picked(c) && left < c.price ? 'bad' : 'info' }}
-        off={!picked(c) && left < c.price} onPress={() => (isTactic(c) || !ownedCodes.has(c.code)) && pick(c)} />} />
+          : ownedCodes.has(c.code) ? { text: `✓ masz · sprzedasz za ${sellPrice(c.price)}`, tone: 'ok' } : { text: `${c.price} mon.`, tone: !picked(c) && (left < c.price || full) ? 'bad' : 'info' }}
+        off={!picked(c) && !(ownedCodes.has(c.code) && !isTactic(c)) && (left < c.price || (full && !isTactic(c)))} on={picked(c) || sell?.code === c.code}
+        onPress={() => (ownedCodes.has(c.code) && !isTactic(c) ? (setSel([]), setSell(c)) : pick(c))} />} />
       {shown.length > limit && <Btn ghost icon="chevron-down" title={`Pokaż więcej (${shown.length - limit})`} onPress={() => setLimit(limit + PAGE)} />}
 
       <Box>
-        <Title icon="cards-playing-outline">Twoja talia: {inDeck.length}/{DECK_SIZE}</Title>
-        <P muted>Z talii co kolejkę dobierasz rękę 8 piłkarzy. Talię układasz w zakładce Ręka. Taktyki są poza talią: grasz je z zapasu.</P>
-        <Btn ghost icon="cards-playing-outline" title="Ułóż talię" onPress={() => router.push('/reka?widok=talia')} />
+        <Title icon="cards-playing-outline">Twoja talia: {players.length}/{DECK_SIZE}</Title>
+        <P muted>Wszyscy Twoi piłkarze to talia: co kolejkę losujesz z niej rękę 8. {players.length >= DECK_SIZE ? 'Talia jest pełna: stuknij swojego piłkarza (✓ masz), żeby go sprzedać za połowę ceny i zrobić miejsce.' : `Zmieścisz jeszcze ${DECK_SIZE - players.length}.`} Taktyki są poza talią: grasz je z zapasu.</P>
       </Box>
       {msg ? <Notice>{msg}</Notice> : null}
       {bought.length > 0 && <Overlay onClose={() => setBought([])}>
