@@ -28,7 +28,7 @@ Od 1.12 gramy każdą kolejkę, także w środku tygodnia. Terminy liczą się o
 ## Karty
 
 - Talia: 15 piłkarzy z kolekcji, co najmniej 1 bramkarz. Dopóki piłkarzy jest mniej, talią są wszyscy.
-- Ręka: 8 piłkarzy losowanych z talii na kolejkę. Raz na kolejkę możesz wymienić do 2 z nich na losowych z talii.
+- Ręka: 8 piłkarzy losowanych z talii na kolejkę. Raz na kolejkę możesz wymienić do 2 z nich na losowych z talii. Jeśli w ręce jest mniej niż 8 piłkarzy (mała kolekcja), do terminu kart dochodzą do niej nowo kupieni piłkarze z talii.
 - Taktyki są poza talią: grasz je z zapasu, każdy rodzaj raz na kolejkę. Są jednorazowe: zagrana taktyka znika po rozliczeniu kolejki (1.12).
 - Budżet: 90 minut na kolejkę, tyle samo dla każdego. Minuty to tylko waluta (bez okien czasowych). Szpieg kosztuje 15 minut.
 - Lepsza talia daje wybór, nie przewagę.

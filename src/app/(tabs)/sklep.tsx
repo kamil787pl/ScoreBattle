@@ -49,7 +49,7 @@ export default function Sklep() {
   const pick = (c: Item) => setSel(picked(c) ? sel.filter((x) => x.code !== c.code) : [...sel, c]);
   const buy = async () => {
     const { error } = await supabase.rpc('buy_cards', { p_codes: sel.map((c) => c.code) });
-    setMsg(error ? errText(error) : `Kupione: ${sel.map((c) => c.name).join(', ')}`); if (!error) { setBought(sel); setSel([]); buzz.win(); } load(); coinsChanged();
+    setMsg(error ? errText(error) : `Kupione: ${sel.map((c) => c.name).join(', ')}.${deck.length && sel.some((c) => !isTactic(c)) ? ' Nowi piłkarze są poza zapisaną talią: dodaj ich niżej.' : ''}`); if (!error) { setBought(sel); setSel([]); buzz.win(); } load(); coinsChanged();
   };
   const saveDeck = async () => {
     const { error } = await supabase.rpc('set_deck', { p_cards: deck });
@@ -98,7 +98,7 @@ export default function Sklep() {
 
       <Box>
         <Title icon="cards-playing-outline">Twoja talia: {inDeck.length}/{DECK_SIZE} · bramkarze {gks} (min. {DECK_MIN_GK})</Title>
-        <P muted>Co kolejkę losujesz z talii 8 piłkarzy. Dopóki masz mniej niż {DECK_SIZE} piłkarzy, talią są wszyscy. Taktyki są poza talią.</P>
+        <P muted>Co kolejkę losujesz z talii 8 piłkarzy do ręki. Dopóki nie zapiszesz talii, talią są wszyscy Twoi piłkarze, a kupiony piłkarz od razu dochodzi do niepełnej ręki. Taktyki są poza talią: grasz je z zapasu.</P>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           {players.map((o) => <Chip key={o.id} label={o.cat.name} on={deck.includes(o.id)}
             onPress={() => setDeck(deck.includes(o.id) ? deck.filter((x) => x !== o.id) : deck.length < DECK_SIZE ? [...deck, o.id] : deck)} />)}
@@ -112,7 +112,7 @@ export default function Sklep() {
           <Flip key={c.code} delay={300 + i * 350} style={[st.slot, { width: bought.length > 4 ? '30%' : bought.length > 1 ? '45%' : '55%' }]}>
             <Card code={c.code} name={c.name} kind={c.kind} cost={c.cost} price={c.price} rating={c.rating} position={c.position} goals={c.goals} assists={c.assists} clean_sheets={c.clean_sheets} effect={c.team_name ?? c.description} />
           </Flip>))}</View>
-        <Btn icon="check-bold" title="Do talii" onPress={() => setBought([])} />
+        <Btn icon="check-bold" title="Gotowe" onPress={() => setBought([])} />
       </Overlay>}
       <Notice>Taktyki są jednorazowe: po kolejce znikają. Każda kosztuje {TACTIC_PRICE} monet, możesz mieć ich kilka. Kolor piłkarza zależy od formy w sezonie: brąz 15, srebro 40, złoto 80 monet. Monet nie da się kupić ani wypłacić.</Notice>
     </Screen>
