@@ -131,8 +131,18 @@ function DemoBans() {
             {fav && <Text style={st.fav}>łatwy</Text>}
           </Pressable>);
       })}</View>
-      <Hint done={full}>{!full ? `Stuknij ${BANS_PER_PLAYER - out.length} ${out.length ? 'mecz' : 'mecze'}, które zabierasz Oli.`
-        : `${easy ? 'Dobrze, zabrałeś Oli łatwy mecz.' : 'Skreślone. Najlepiej zabierać mecze „łatwe”, gdzie faworyt prawie na pewno wygra.'} Ola w tym czasie skreśliła Tobie: ${BANNED_FOR_ME.join(' i ')}.`}</Hint>
+      <Hint done={full}>{!full ? `Stuknij ${BANS_PER_PLAYER - out.length} ${out.length ? 'mecz' : 'mecze'}, które zabierasz Oli. Ola w tym samym czasie, też w ciemno, skreśla 2 mecze Tobie.`
+        : easy ? 'Dobrze, zabrałeś Oli łatwy mecz.' : 'Skreślone. Najlepiej zabierać mecze „łatwe”, gdzie faworyt prawie na pewno wygra.'}</Hint>
+      {full && <Rise delay={500} from={16} style={st.reveal}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name="eye-outline" size={18} color={C.accent} /><Text style={st.revealH}>ODKRYCIE: OLA SKREŚLIŁA TOBIE</Text></View>
+        <View style={{ flexDirection: 'row', gap: 8 }}>{BANNED_FOR_ME.map((p, k) => (
+          <Flip key={p} delay={900 + k * 350} style={{ flex: 1 }}>
+            <View style={[st.pair, { width: '100%', borderColor: C.loss, backgroundColor: 'rgba(255,71,71,0.12)' }]}>
+              <Text style={[st.pairT, { color: C.loss, textDecorationLine: 'line-through' }]} numberOfLines={1}>{p}</Text>
+            </View>
+          </Flip>))}</View>
+        <Text style={st.hint2}>Tych 2 meczów nie wytypujesz. Twoi piłkarze z tych drużyn (Liverpool, Everton, United, Ipswich) też nie zdobędą w tej kolejce punktów. Zostaje Ci 8 meczów.</Text>
+      </Rise>}
     </View>
   );
 }
@@ -173,6 +183,11 @@ function DemoPick() {
                 <Text style={[st.pickO, on && { color: C.accentInk }]}>{o >= RISKY_ODDS ? <Icon name="fire" size={11} color={on ? C.accentInk : C.accent} /> : null}{o.toFixed(2)}</Text>
               </Pressable>);
           })}
+        </View>))}
+      {BANNED_FOR_ME.map((p) => (
+        <View key={p} style={[st.mRow, { opacity: 0.55, borderColor: C.loss }]} accessibilityLabel={`${p}: skreślony przez Olę`}>
+          <Text style={[st.mTeam, { flex: 1, textDecorationLine: 'line-through' }]}>{p}</Text>
+          <Icon name="close-circle-outline" size={16} color={C.loss} /><Text style={[st.fav, { color: C.loss, flexShrink: 0, paddingRight: 4 }]}>skreśliła Ola</Text>
         </View>))}
       <Text style={[st.count, { textAlign: 'center' }]}>WYBRANE {n}/{PICKS_PER_PLAYER}</Text>
       <Hint done={n === PICKS_PER_PLAYER}>{msg || (n === PICKS_PER_PLAYER ? 'Typy zapisane. Wynik poznasz dopiero po meczach. Teraz karty.' : `Wybierz ${PICKS_PER_PLAYER - n} ${PICKS_PER_PLAYER - n === 1 ? 'mecz' : 'mecze'}: stuknij 1, X albo 2.`)}</Hint>
@@ -311,7 +326,7 @@ const STEPS: { eyebrow: string; icon: IconName; title: string; text: string[]; w
     why: 'Nic nie obstawiasz i nie płacisz. To gra o tabelę i o to, kto lepiej zna się na piłce. Przejdźmy razem jedną kolejkę.', Demo: DemoGoal },
   { eyebrow: 'Krok 1 · do 24 h przed meczami', icon: 'close-circle-outline', title: 'Zabierz rywalowi 2 mecze',
     text: [`Kolejka ma ${MATCHES_PER_ROUND} meczów. Najpierw każde z Was skreśla drugiemu ${BANS_PER_PLAYER} z nich. Skreślonego meczu rywal nie może typować.`],
-    why: 'Zabierasz Oli łatwe gole. Ona robi to samo Tobie, więc zostaje Ci 8 meczów do wyboru.', Demo: DemoBans },
+    why: 'Zabierasz Oli łatwe gole. Ona robi to samo Tobie. Skreślenia obu stron odkrywają się zaraz po terminie, przed typowaniem.', Demo: DemoBans },
   { eyebrow: 'Krok 2 · do pierwszego meczu', icon: 'ticket-outline', title: `Wytypuj ${PICKS_PER_PLAYER} mecze`,
     text: [`Typ to Twoje przewidywanie wyniku. Z 8 meczów, które Ci zostały, wybierz ${PICKS_PER_PLAYER} i przy każdym stuknij 1, X albo 2. Trafiony typ = 1 gol, z płomieniem (kurs ${RISKY_ODDS.toFixed(2)}+) = 2 gole.`],
     why: 'Wyniku nie poznasz od razu. Typy sprawdzimy dopiero po prawdziwych meczach.', Demo: DemoPick },
@@ -379,6 +394,8 @@ const st = StyleSheet.create({
   secH: { color: C.muted, fontSize: 11, fontWeight: '800', letterSpacing: 1, marginTop: 4 },
   sum: { backgroundColor: C.surface, borderRadius: 10, borderWidth: 1, borderColor: C.accent, padding: 10, gap: 2 },
   sumT: { color: C.fg, fontSize: 14, fontWeight: '700' },
+  reveal: { gap: 8, backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.loss, padding: 10 },
+  revealH: { color: C.fg, fontSize: 12, fontWeight: '800', letterSpacing: 1 },
   ev: { backgroundColor: C.surface, borderRadius: 10, borderWidth: 1, borderColor: C.line, paddingVertical: 7, paddingHorizontal: 10 },
   evWhat: { color: C.fg, fontWeight: '700', fontSize: 13.5 },
   evEff: { fontSize: 13, fontWeight: '700' },
