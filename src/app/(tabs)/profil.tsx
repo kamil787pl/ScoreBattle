@@ -1,12 +1,12 @@
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import { Box, Btn, Eyebrow, H1, Notice, P, Screen } from '../components/ui';
-import { showTutorial } from '../components/Tutorial';
-import { supabase } from '../lib/supabase';
-import { C, F } from '../lib/theme';
-import { type DuelRow, loadDuels, loadNicks, mySide, resultOf } from '../lib/history';
-import { coinsFor } from '../../supabase/functions/_shared/rules.ts';
+import { Box, Btn, Eyebrow, H1, Notice, P, Screen } from '../../components/ui';
+import { showTutorial } from '../../components/Tutorial';
+import { supabase } from '../../lib/supabase';
+import { C, F } from '../../lib/theme';
+import { type DuelRow, loadDuels, loadNicks, mySide, resultOf } from '../../lib/history';
+import { coinsFor } from '../../../supabase/functions/_shared/rules.ts';
 
 interface Stats {
   since: string; picks: number; hits: number; risky: number; risky_hits: number; risky_round: number; streak: number;
@@ -81,8 +81,7 @@ export default function Profil() {
   const tile = (v: string | number, l: string) => <View style={st.tile}><Text style={st.tileV}>{v}</Text><Text style={st.tileL}>{l}</Text></View>;
 
   return (
-    <Screen>
-      <Btn ghost icon="arrow-left" title="Wróć" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+    <Screen back>
       <Eyebrow icon="account-outline">Twój profil</Eyebrow>
       <H1>{nick || 'Ty'}</H1>
       {since && <P muted>{[league, `gra od ${since.getDate()} ${MONTHS[since.getMonth()]} ${since.getFullYear()}`].filter(Boolean).join(' · ')}</P>}

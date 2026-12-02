@@ -37,6 +37,8 @@ export default function Start() {
   const TL = r ? ([[r.bans_deadline, 'Skreślenia', 'Do końca skreśleń', 'close-circle-outline'],
     [r.picks_deadline, 'Typy i karty', 'Do zamknięcia typów i kart', 'cards-outline'], [r.reveal_at, 'Start meczu', 'Do odkrycia kart', 'whistle']] as [string, string, string, IconName][]) : [];
   const nowAt = TL.findIndex(([t]) => now < Date.parse(t));
+  // Podświetlony (pełny) przycisk = to, co masz zrobić teraz.
+  const todo = !view ? '' : step === 'bans' || (step === 'picks' && view.my_picks.length < PICKS_PER_PLAYER) ? 'kupon' : step === 'picks' ? 'reka' : '';
 
   return (
     <Screen>
@@ -92,13 +94,13 @@ export default function Start() {
                 : step === 'picks' ? `Wybierz ${PICKS_PER_PLAYER} z 8 meczów do ${fmt(r!.picks_deadline)}. ${view.my_picks.length}/${PICKS_PER_PLAYER} gotowe.`
                 : 'Typy zamknięte.'}
             </P>
-            <Btn icon="ticket-outline" title="Kupon" onPress={() => router.push('/kupon')} ghost />
+            <Btn icon="ticket-outline" title={step === 'bans' ? 'Skreśl mecze' : step === 'picks' ? 'Typuj mecze' : 'Kupon'} onPress={() => router.navigate('/kupon')} ghost={todo !== 'kupon'} />
             <Title icon="cards-outline">2. Zagraj karty</Title>
             <P muted>{step === 'bans' || step === 'wait' ? `Po typach: od ${fmt(r!.bans_reveal)} do ${fmt(r!.picks_deadline)}. Masz 90 minut na karty.`
               : step !== 'locked' ? `Masz ${view.hand.length} kart na ręce i 90 minut. Karty odkryjecie ${fmt(r!.reveal_at)}.`
               : now < Date.parse(r!.reveal_at) ? `Zagrane karty: ${view.my_plays.length}. Odkrycie ${fmt(r!.reveal_at)}.`
               : `Karty odkryte. Zagrałeś ${view.my_plays.length}.`}</P>
-            <Btn icon="cards-outline" title="Ręka" onPress={() => router.push('/reka')} ghost />
+            <Btn icon="cards-outline" title={todo === 'reka' ? 'Zagraj karty' : 'Ręka'} onPress={() => router.navigate('/reka')} ghost={todo !== 'reka'} />
             {step === 'locked' && <Btn icon="scoreboard-outline" title="Podsumowanie meczu" onPress={() => router.push(`/mecz/${view.duel.id}`)} />}
           </Box>
         </>

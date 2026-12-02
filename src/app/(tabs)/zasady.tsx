@@ -1,11 +1,11 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { Box, Btn, Eyebrow, H1, Icon, type IconName, Notice, P, Screen, TACTIC_ICON, Title } from '../components/ui';
-import { showTutorial } from '../components/Tutorial';
-import { supabase } from '../lib/supabase';
-import { C, F } from '../lib/theme';
-import { BANS_BEFORE_KICKOFF_H, BANS_PER_PLAYER, COINS, DECK_SIZE, HAND_SIZE, MATCHES_PER_ROUND, MINUTES_PER_WEEKEND, PICKS_PER_PLAYER, RISKY_ODDS, SPY_COST, SWAP_MAX, TACTIC_PRICE, TIER_PRICE, cardCost } from '../../supabase/functions/_shared/rules.ts';
+import { Box, Btn, Eyebrow, H1, Icon, type IconName, Notice, P, Screen, TACTIC_ICON, Title } from '../../components/ui';
+import { showTutorial } from '../../components/Tutorial';
+import { supabase } from '../../lib/supabase';
+import { C, F } from '../../lib/theme';
+import { BANS_BEFORE_KICKOFF_H, BANS_PER_PLAYER, COINS, DECK_SIZE, HAND_SIZE, MATCHES_PER_ROUND, MINUTES_PER_WEEKEND, PICKS_PER_PLAYER, RISKY_ODDS, SPY_COST, SWAP_MAX, TACTIC_PRICE, TIER_PRICE, cardCost } from '../../../supabase/functions/_shared/rules.ts';
 
 const COINS_START = 100; // profiles.coins default 100 w migracji init
 
@@ -25,7 +25,6 @@ export default function Zasady() {
     supabase.from('card_catalog').select('code,name,cost,description').eq('kind', 'tactic').order('cost')
       .then(({ data }: { data: typeof tactics | null }) => setTactics(data ?? []));
   }, []);
-  const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
   const steps: [IconName, string, string, string][] = [
     ['close-circle-outline', 'Skreślenia', `do ${BANS_BEFORE_KICKOFF_H} h przed 1. meczem`, `Skreślasz rywalowi ${BANS_PER_PLAYER} z ${MATCHES_PER_ROUND} meczów, on Tobie też. Skreślonego meczu nie typuje, a jego piłkarze z tego meczu nie zagrają. Skreślenia odkrywają się od razu po terminie.`],
     ['ticket-outline', 'Typy', 'do pierwszego gwizdka', `Z 8 meczów, które Ci zostały, wybierasz ${PICKS_PER_PLAYER}: 1, X albo 2.`],
@@ -34,8 +33,7 @@ export default function Zasady() {
   ];
 
   return (
-    <Screen>
-      <Btn ghost icon="arrow-left" title="Wróć" onPress={back} />
+    <Screen back>
       <Eyebrow icon="book-open-variant">Zasady</Eyebrow>
       <H1>Jak grać</H1>
 
