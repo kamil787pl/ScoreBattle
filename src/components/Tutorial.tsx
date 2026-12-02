@@ -337,7 +337,7 @@ const FLOW: [string, string, string][] = [
   ['Talia', `${DECK_SIZE} piłkarzy`, `Talia to wszyscy Twoi piłkarze, najwyżej ${DECK_SIZE}, w tym co najmniej 1 bramkarz. Nic nie układasz: każdy kupiony piłkarz od razu do niej trafia.`],
   ['Ręka', `${HAND_SIZE} z ${DECK_SIZE}`, `Przed każdą kolejką gra losuje Ci z talii ${HAND_SIZE} piłkarzy. Tylko nimi grasz w tej kolejce.`],
   ['Zagrane', `60' z ${MINUTES_PER_WEEKEND}'`, `Z ręki zagrywasz tylu piłkarzy, ilu zmieścisz w ${MINUTES_PER_WEEKEND} minutach. Tu: złoty napastnik 30', srebrny pomocnik 20', brązowy obrońca 10'.`],
-  ['Wymiana', `+${sellPrice(TIER_PRICE.bronze)} monet`, `Talia pełna, a chcesz nowego piłkarza? Najpierw sprzedajesz w Sklepie któregoś za połowę ceny (brąz ${sellPrice(TIER_PRICE.bronze)}, srebro ${sellPrice(TIER_PRICE.silver)}, złoto ${sellPrice(TIER_PRICE.gold)} monet), potem kupujesz nowego.`],
+  ['Wymiana', `+${sellPrice(TIER_PRICE.bronze)} monet`, `Talia pełna, a chcesz nowego piłkarza? Najpierw sprzedajesz któregoś (w Sklepie albo w zakładce Ręka → Talia) za połowę ceny (brąz ${sellPrice(TIER_PRICE.bronze)}, srebro ${sellPrice(TIER_PRICE.silver)}, złoto ${sellPrice(TIER_PRICE.gold)} monet), potem kupujesz nowego.`],
 ];
 function DemoFlow() {
   const [ph, setPh] = useState(0);
