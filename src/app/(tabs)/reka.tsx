@@ -7,6 +7,7 @@ import { Phase } from '../../components/Phase';
 import { errText, supabase } from '../../lib/supabase';
 import { type HandCard, useDuel } from '../../lib/useDuel';
 import { DECK_MIN_GK, DECK_SIZE, HAND_SIZE, MINUTES_PER_WEEKEND, SPY_COST, SWAP_MAX, PICKS_PER_PLAYER, TACTIC_PRICE, sellPrice } from '../../../supabase/functions/_shared/rules.ts';
+import { shortName } from '../../../supabase/functions/_shared/sources.ts';
 
 const STEPS: [string, IconName][] = [['Ręka', 'hand-back-right-outline'], ['Karty', 'cards-outline'], ['Mecze', 'soccer']];
 const isPlayer = (c: { kind: string }) => c.kind === 'player' || c.kind === 'gk';
@@ -183,7 +184,7 @@ export default function Reka() {
         <Eyebrow icon="cards-outline">{locked ? 'Twoje karty w tej kolejce' : 'Zagrywasz'}</Eyebrow>
         {n ? <View style={st.chips}>{playedCards.map((c) => {
           const m = matches.find((x) => x.id === played[c.id]);
-          return <Chip key={c.id} on icon={TACTIC_ICON[c.code] ?? POS_ICON[c.position ?? ''] ?? 'account'} label={`${c.name.split(' ').slice(-1)[0]} · ${c.cost}'${m ? ` · ${m.home}` : ''}`} onPress={() => setOpen(c.id)} />;
+          return <Chip key={c.id} on icon={TACTIC_ICON[c.code] ?? POS_ICON[c.position ?? ''] ?? 'account'} label={`${shortName(c.name)} · ${c.cost}'${m ? ` · ${m.home}` : ''}`} onPress={() => setOpen(c.id)} />;
         })}</View> : <P muted>bez kart</P>}
         {spy > 0 && <P muted>{SPY_COST}' poszło na szpiega.</P>}
         {view.opp_plays && <><Eyebrow icon="account-outline">Karty rywala</Eyebrow><P>{view.opp_plays.map((p) => p.name).join(', ') || 'bez kart'}</P></>}

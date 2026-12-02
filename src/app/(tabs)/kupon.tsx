@@ -7,6 +7,7 @@ import { Phase } from '../../components/Phase';
 import { errText, supabase } from '../../lib/supabase';
 import { fmt, type Match, useDuel } from '../../lib/useDuel';
 import { BANS_PER_PLAYER, PICKS_PER_PLAYER, RISKY_ODDS, SPY_COST, goalValue, maxGoals, outcomeOf } from '../../../supabase/functions/_shared/rules.ts';
+import { shortName } from '../../../supabase/functions/_shared/sources.ts';
 import { C, F, glow, tint } from '../../lib/theme';
 
 const LBL = ['1', 'X', '2'];
@@ -111,7 +112,7 @@ export default function Kupon() {
   const r = view.round;
   const bannedForMe = view.banned_for_me ?? [];
   const cardsIn = (m: Match) => view.hand.filter((c) => c.team_id != null && (c.team_id === m.home_team_id || c.team_id === m.away_team_id))
-    .map((c) => c.name.split(' ').slice(-1)[0]);
+    .map((c) => shortName(c.name));
 
   // Krok 1: skreślenia
   if (now < Date.parse(r.bans_deadline)) {
@@ -121,7 +122,7 @@ export default function Kupon() {
     const full = bans.length >= BANS_PER_PLAYER;
     // Karty rywala, które widział szpieg ("Imię Nazwisko (Drużyna)"), przy meczu tej drużyny.
     const spied = (m: Match) => (view.spy_seen ?? []).map((x) => x.match(/^(.*) \((.*)\)$/)).filter((x) => x && [m.home, m.away].includes(x[2]))
-      .map((x): [string, IconName, string] => [x![1].split(' ').slice(-1)[0], 'incognito', C.loss]);
+      .map((x): [string, IconName, string] => [shortName(x![1]), 'incognito', C.loss]);
     if (!edit && view.my_bans.length === BANS_PER_PLAYER) return (
       <Screen footer={<>
         <Btn icon="pencil-outline" title="Zmień skreślenia" onPress={() => setEdit(true)} />

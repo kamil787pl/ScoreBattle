@@ -19,7 +19,15 @@ test('migracje, uprawnienia i przebieg kolejki', async () => {
     create schema auth; create table auth.users(id uuid primary key, email text);
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
     grant usage on schema auth to authenticated; grant execute on function auth.uid() to authenticated;`);
-  for (const f of readdirSync(dir).sort()) await db.exec(readFileSync(new URL(f, dir), 'utf8'));
+  const files = readdirSync(dir).sort();
+  for (const f of files) await db.exec(readFileSync(new URL(f, dir), 'utf8'));
+  // Poprawki nazw z football-data trafiają do kart i meczów (migracja 20261202130000_nazwy)
+  await db.exec(`insert into public.card_catalog(code, kind, name, cost, price, player_id, team_id, team_name, position)
+      values ('p:140194', 'player', 'Kiernan Dewsbury Hall', 15, 30, 140194, 62, 'Everton', 'MID'), ('p:9', 'player', 'Murillo', 15, 30, 9, 351, 'Nottingham', 'DEF');`);
+  await db.exec(readFileSync(new URL(files.find((f) => f.endsWith('_nazwy.sql')), dir), 'utf8'));
+  assert.deepEqual((await db.query(`select name, team_name from public.card_catalog where code in ('p:140194', 'p:9') order by code`)).rows,
+    [{ name: 'Kiernan Dewsbury-Hall', team_name: 'Everton' }, { name: 'Murillo', team_name: 'Nottingham Forest' }]);
+  await db.exec(`delete from public.card_catalog where code in ('p:140194', 'p:9')`);
   await db.exec(`grant usage on schema public to authenticated;
     insert into auth.users values ('${A}', 'ala@x.pl'), ('${B}', 'bartek@x.pl');
     insert into public.rounds(season, number, bans_deadline, bans_reveal, picks_deadline, reveal_at)
