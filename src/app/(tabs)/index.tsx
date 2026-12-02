@@ -7,6 +7,8 @@ import { type DuelRow, RESULT, loadDuels, loadNicks, mySide, resultOf } from '..
 import { C, F, tint } from '../../lib/theme';
 import { COINS, PICKS_PER_PLAYER } from '../../../supabase/functions/_shared/rules.ts';
 
+// Odmiana: 2–4 karty (bez 12–14), poza tym kart.
+const kart = (n: number) => (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'karty' : 'kart');
 /** "2 dni 6 h", "5 h 20 min", "12 min" */
 const left = (ms: number) => {
   const m = Math.max(0, Math.floor(ms / 60000)), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60);
@@ -97,7 +99,7 @@ export default function Start() {
             <Btn icon="ticket-outline" title={step === 'bans' ? 'Skreśl mecze' : step === 'picks' ? 'Typuj mecze' : 'Kupon'} onPress={() => router.navigate('/kupon')} ghost={todo !== 'kupon'} />
             <Title icon="cards-outline">2. Zagraj karty</Title>
             <P muted>{step === 'bans' || step === 'wait' ? `Po typach: od ${fmt(r!.bans_reveal)} do ${fmt(r!.picks_deadline)}. Masz 90 minut na karty.`
-              : step !== 'locked' ? `Masz ${view.hand.length} kart na ręce i 90 minut. Karty odkryjecie ${fmt(r!.reveal_at)}.`
+              : step !== 'locked' ? `Masz ${view.hand.length} ${kart(view.hand.length)} w ręce i 90 minut. Karty odkryjecie ${fmt(r!.reveal_at)}.`
               : now < Date.parse(r!.reveal_at) ? `Zagrane karty: ${view.my_plays.length}. Odkrycie ${fmt(r!.reveal_at)}.`
               : `Karty odkryte. Zagrałeś ${view.my_plays.length}.`}</P>
             <Btn icon="cards-outline" title={todo === 'reka' ? 'Zagraj karty' : 'Ręka'} onPress={() => router.navigate('/reka')} ghost={todo !== 'reka'} />

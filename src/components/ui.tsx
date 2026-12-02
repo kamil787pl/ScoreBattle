@@ -23,8 +23,8 @@ export const Icon = ({ name, size = 18, color = C.fg, style }: { name: IconName;
 /** Moneta: krążek w kolorze akcentu. */
 export const Coin = ({ size = 16 }: { size?: number }) => <Icon name="circle-multiple" size={size} color={C.accent} style={glow} />;
 
-// Murawa w pasy i światło reflektorów z góry (tylko web; na telefonie zostaje gładkie tło).
-const PITCH = (Platform.OS === 'web' ? { backgroundImage: 'radial-gradient(120% 40% at 50% -10%, rgba(235,255,220,0.13), transparent 60%), repeating-linear-gradient(90deg, rgba(255,255,255,0.022) 0 48px, transparent 48px 96px)' } : null) as ViewStyle | null;
+// Murawa w pasy i dwa reflektory w górnych rogach, jak na kartach (tylko web; na telefonie zostaje gładkie tło).
+const PITCH = (Platform.OS === 'web' ? { backgroundImage: 'radial-gradient(45% 28% at 4% -4%, rgba(255,251,230,0.13), transparent 70%), radial-gradient(45% 28% at 96% -4%, rgba(255,251,230,0.13), transparent 70%), radial-gradient(120% 40% at 50% -10%, rgba(235,255,220,0.08), transparent 60%), repeating-linear-gradient(90deg, rgba(255,255,255,0.022) 0 48px, transparent 48px 96px)' } : null) as ViewStyle | null;
 
 /** bare: bez paska z monetami (logowanie, zaproszenie przed logowaniem). */
 /** footer: przyklejony pasek na dole (np. koszyk albo licznik minut), widoczny przy przewijaniu. */
@@ -78,7 +78,7 @@ export const Eyebrow = ({ children, icon }: { children: ReactNode; icon?: IconNa
   : <Text style={s.eyebrow}>{children}</Text>;
 /** Nagłówek sekcji w pudełku: ikona + pogrubiony tekst. */
 export const Title = ({ children, icon, color = C.accent }: { children: ReactNode; icon: IconName; color?: string }) => (
-  <View style={s.iconRow}><Icon name={icon} size={20} color={color} /><Text style={[s.p, { fontWeight: '700', flex: 1 }]}>{children}</Text></View>
+  <View style={s.iconRow}><Icon name={icon} size={20} color={color} /><Text style={s.title}>{children}</Text></View>
 );
 export const H1 = ({ children }: { children: ReactNode }) => <Text style={s.h1}>{children}</Text>;
 export const P = ({ children, muted, style }: { children: ReactNode; muted?: boolean; style?: TextStyle }) => (
@@ -355,10 +355,11 @@ const s = StyleSheet.create({
   eyebrow: { color: C.muted, fontSize: 11, letterSpacing: 1.2, textTransform: 'uppercase', fontWeight: '600' },
   h1: { color: C.fg, fontFamily: F.heavy, fontSize: 32, lineHeight: 36, textTransform: 'uppercase', letterSpacing: 1 },
   p: { color: C.fg, fontSize: 14, lineHeight: 20 },
-  box: { backgroundColor: C.surface, borderColor: C.line, borderWidth: 1, borderRadius: 14, padding: 14, gap: 10 },
-  btn: { backgroundColor: C.accent, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 },
-  btnGhost: { backgroundColor: 'transparent', borderWidth: 1, borderColor: C.line },
-  btnText: { color: C.accentInk, fontWeight: '700', fontSize: 15 },
+  box: { backgroundColor: C.surface, borderColor: C.line, borderWidth: 1, borderRadius: 12, padding: 14, gap: 10, boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06), 0 6px 16px rgba(0,0,0,0.35)' },
+  btn: { backgroundColor: C.accent, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, boxShadow: `0 0 14px ${tint(0.3)}` },
+  title: { flex: 1, color: C.fg, fontFamily: F.display, fontSize: 18, lineHeight: 21, letterSpacing: 0.5, textTransform: 'uppercase' },
+  btnGhost: { backgroundColor: 'rgba(4,11,8,0.55)', borderWidth: 1, borderColor: C.line, boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.05)' },
+  btnText: { color: C.accentInk, fontFamily: F.display, fontSize: 18, lineHeight: 21, letterSpacing: 0.6, textTransform: 'uppercase' },
   score: { color: C.accent, fontFamily: F.display, fontSize: 56, lineHeight: 60, textAlign: 'center' },
   chip: { borderWidth: 1, borderColor: C.line, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 5 },
   chipOn: { backgroundColor: C.accent, borderColor: C.accent },

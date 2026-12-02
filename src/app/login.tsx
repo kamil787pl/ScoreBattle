@@ -72,7 +72,7 @@ export default function Login() {
 
         {step === 'nick' && <>
           <P>Jak mają Cię widzieć rywale?</P>
-          <P muted>Nick zobaczą znajomi w lidze. Na start dostajesz 100 monet i 4 karty taktyczne.</P>
+          <P muted>Nick zobaczą znajomi w lidze. Na start dostajesz 100 monet, losowego bramkarza i 4 taktyki.</P>
           <TextInput style={s.input} value={nick} onChangeText={setNick} placeholder="nick" placeholderTextColor={C.muted}
             autoCapitalize="none" autoComplete="username" maxLength={24} accessibilityLabel="Nick" onSubmitEditing={saveNick} />
           <Btn icon="soccer" title="Gramy!" onPress={saveNick} disabled={busy || nick.trim().length < 2} />

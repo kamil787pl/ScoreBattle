@@ -89,7 +89,7 @@ export default function Zasady() {
             <View style={st.tIcon}><Icon name={TACTIC_ICON[t.code] ?? 'strategy'} size={20} color="#7fdcff" /></View>
             <View style={{ flex: 1 }}><Text style={st.stepName}>{t.name} <Text style={st.when}>{t.cost}'</Text></Text><P muted>{t.description}</P></View>
           </View>))}
-        <P muted>Każdą taktykę zagrasz raz na kolejkę, a po rozliczeniu znika. Szpieg ({SPY_COST}') przed skreśleniami pokaże 2 najmocniejsze karty z ręki rywala i ich drużyny: skreśl ich mecze, a te karty nie zapunktują.</P>
+        <P muted>Każda taktyka jest jednorazowa: zagrasz ją raz, a po rozliczeniu znika. Szpieg ({SPY_COST}') przed skreśleniami pokaże 2 najmocniejsze karty z ręki rywala i ich drużyny: skreśl ich mecze, a te karty nie zapunktują.</P>
       </Box>
 
       <Box>
@@ -104,8 +104,8 @@ export default function Zasady() {
         <Line icon="trophy-outline" what="Wygrana / remis / porażka" val="3 / 1 / 0 pkt" />
         <Line icon="circle-multiple" what="Monety za mecz" val={`${COINS.win} / ${COINS.draw} / ${COINS.loss}`} />
         <Line icon="plus-circle-outline" what="Do tego za każdego swojego gola" val={`+${COINS.perGoal}`} />
-        <Line icon="storefront-outline" what="Piłkarz w sklepie: brąz / srebro / złoto" val={`${TIER_PRICE.bronze} / ${TIER_PRICE.silver} / ${TIER_PRICE.gold}`} />
-        <Line icon="strategy" what="Taktyka w sklepie, za sztukę" val={`${TACTIC_PRICE}`} />
+        <Line icon="storefront-outline" what="Piłkarz w Sklepie: brąz / srebro / złoto" val={`${TIER_PRICE.bronze} / ${TIER_PRICE.silver} / ${TIER_PRICE.gold}`} />
+        <Line icon="strategy" what="Taktyka w Sklepie, za sztukę" val={`${TACTIC_PRICE}`} />
         <Line icon="cash-refund" what="Sprzedaż piłkarza: połowa obecnej ceny" val={`${sellPrice(TIER_PRICE.bronze)} / ${sellPrice(TIER_PRICE.silver)} / ${sellPrice(TIER_PRICE.gold)}`} />
         <P muted>Przy pełnej talii ({DECK_SIZE}) najpierw sprzedaj piłkarza, potem kup nowego. Kupiony przed końcem skreśleń może jeszcze dojść do niepełnej ręki, później gra od następnej kolejki. Piłkarza z ręki zamkniętej skreśleniami sprzedasz po rozliczeniu kolejki.</P>
         <P muted>Liga to do 10 znajomych. W cyklu gra każdy z każdym raz, zwycięzca cyklu dostaje trofeum. Przy nieparzystej liczbie ktoś pauzuje.</P>
