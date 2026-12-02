@@ -141,7 +141,7 @@ export default function Profil() {
         <Eyebrow icon="circle-multiple">Monety</Eyebrow>
         <View style={st.line}><P>Masz teraz</P><P style={{ fontWeight: '700', color: C.accent }}>{coins}</P></View>
         <View style={st.line}><P>Zarobione w meczach</P><P style={{ fontWeight: '700' }}>{earned}</P></View>
-        {!!stats && <View style={st.line}><P>Wydane w sklepie</P><P style={{ fontWeight: '700' }}>{stats.spent}</P></View>}
+        {!!stats && <View style={st.line}><P>Wydane w Sklepie</P><P style={{ fontWeight: '700' }}>{stats.spent}</P></View>}
       </Box>
       <Notice>Monet nie da się kupić ani wypłacić.</Notice>
       <Btn ghost icon="book-open-variant" title="Jak grać: zasady" onPress={() => router.push('/zasady')} />

@@ -162,7 +162,7 @@ function DemoBans() {
               <Text style={[st.pairT, { color: C.loss, textDecorationLine: 'line-through' }]} numberOfLines={1}>{p}</Text>
             </View>
           </Flip>))}</View>
-        <Text style={st.hint2}>Tych 2 meczów nie wytypujesz. Twoi piłkarze z tych drużyn (Liverpool, Everton, United, Ipswich) też nie zdobędą w tej kolejce punktów. Zostaje Ci 8 meczów.</Text>
+        <Text style={st.hint2}>Tych 2 meczów nie wytypujesz. Twoi piłkarze z tych drużyn (Liverpool, Everton, Man United, Ipswich) też nie zdobędą w tej kolejce punktów. Zostaje Ci 8 meczów.</Text>
       </Rise>}
     </View>
   );
@@ -238,7 +238,7 @@ function DemoCards() {
           <Text style={st.side}>ZOSTAŁO</Text>
         </View>
       </View>
-      <Hint done={on.length > 0}>{on.length === 2 ? 'Obie zagrane. Ola zobaczy Twoje karty dopiero, gdy zaczną się mecze.' : on.length ? 'Zagrana! Liczba w kółku to koszt w minutach. Zagraj drugą.' : 'Stuknij kartę, żeby ją zagrać.'}</Hint>
+      <Hint done={on.length > 0}>{on.length === 2 ? 'Obie zagrane. Ola zobaczy Twoje karty dopiero, gdy zaczną się mecze.' : on.length ? 'Zagrana! Liczba w rogu karty (np. 30\') to koszt w minutach. Zagraj drugą.' : 'Stuknij kartę, żeby ją zagrać.'}</Hint>
     </View>
   );
 }
@@ -419,7 +419,7 @@ function DemoPlayers() {
           {pos !== 'GK' && <Text style={st.hint2}>Combo +1: karta coś dała, a Ty trafiłeś typ „wygra {team}”.</Text>}
         </View>
       </View>
-      <Hint>Kolor i ocena to forma piłkarza w tym sezonie. Lepsza forma = częściej punktuje, ale drożej kosztuje.</Hint>
+      <Hint>Kolor ramki (brąz, srebro, złoto) i numer na koszulce to forma piłkarza w tym sezonie, a koszulka ma barwy jego klubu. Lepsza forma = częściej punktuje, ale drożej kosztuje.</Hint>
     </View>
   );
 }
@@ -428,7 +428,7 @@ function DemoPlayers() {
 const TACTICS: [string, string, number, string, string][] = [
   ['pewniak', 'Pewniak', 30, 'Wybrany Twój typ liczy się podwójnie.', 'Trafiasz typ z Pewniakiem: 2 gole zamiast 1.'],
   ['kontra', 'Kontra', 10, 'Wskazujesz mecz. Jeśli typ Oli w nim nie wejdzie, masz +1.', 'Ola typuje wygraną Arsenalu, jest remis: Ty +1.'],
-  ['mur', 'Mur', 10, 'Kasuje pierwszego gola Oli w wybranym meczu.', 'Ola trafia typ na Villę, ale Mur kasuje ten gol.'],
+  ['mur', 'Mur', 10, 'Kasuje pierwszego gola Oli w wybranym meczu.', 'Ola trafia typ na Villę, ale Mur kasuje tego gola.'],
   ['przechwyt', 'Przechwyt', 20, 'Pierwszy punkt z karty piłkarza Oli przechodzi na Ciebie.', 'Salah daje Oli +2, z Przechwytem: Ola +1, Ty +1.'],
   ['faul', 'Faul', 20, 'Najlepsza karta piłkarza Oli w tej kolejce daje 0.', 'Salah strzela, ale po Faulu Ola nic za niego nie dostaje.'],
   ['pressing', 'Pressing', 30, 'Taktyki Oli w tej kolejce nie działają.', 'Ola zagrała Mur i Kontrę: obie przepadają. Dwa Pressingi kasują się nawzajem.'],
@@ -521,7 +521,7 @@ const STEPS: { eyebrow: string; icon: IconName; title: string; text: string[]; w
     text: ['Karta piłkarza punktuje, gdy piłkarz coś zrobi w swoim prawdziwym meczu, nawet jeśli tego meczu nie typujesz. Ile dostaniesz, zależy od pozycji.'],
     why: `Na start dostajesz ${START_COINS} monet, losowego bramkarza i 4 taktyki. Resztę kart kupujesz w Sklepie.`, Demo: DemoPlayers },
   { eyebrow: 'Zanim zagrasz · taktyki', icon: 'strategy', title: 'Taktyki',
-    text: [`Taktyki nie strzelają goli same. Wzmacniają Twoje typy albo psują plan rywalowi. Leżą w zapasie poza talią, kosztują po ${TACTIC_PRICE} monet, każdą zagrasz raz na kolejkę i po kolejce znika.`],
+    text: [`Taktyki nie strzelają goli same. Wzmacniają Twoje typy albo psują plan rywalowi. Leżą w zapasie poza talią, kosztują po ${TACTIC_PRICE} monet, każdą zagrasz tylko raz, a po kolejce znika.`],
     Demo: DemoTactics },
   { eyebrow: 'Krok 1 · do 24 h przed meczami', icon: 'close-circle-outline', title: 'Zabierz rywalowi 2 mecze',
     text: [`Kolejka ma ${MATCHES_PER_ROUND} meczów. Najpierw każde z Was skreśla drugiemu ${BANS_PER_PLAYER} z nich. Skreślonego meczu rywal nie może typować, a jego piłkarze z tego meczu nie punktują.`,

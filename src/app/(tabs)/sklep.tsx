@@ -104,7 +104,7 @@ export default function Sklep() {
 
       <Box>
         <Title icon="cards-playing-outline">Twoja talia: {players.length}/{DECK_SIZE}</Title>
-        <P muted>Wszyscy Twoi piłkarze to talia: co kolejkę losujesz z niej rękę 8. {players.length >= DECK_SIZE ? 'Talia jest pełna: stuknij swojego piłkarza (✓ masz), żeby go sprzedać za połowę ceny i zrobić miejsce.' : `Zmieścisz jeszcze ${DECK_SIZE - players.length}.`} Taktyki są poza talią: grasz je z zapasu.</P>
+        <P muted>Wszyscy Twoi piłkarze to talia: co kolejkę gra losuje z niej 8 piłkarzy do ręki. {players.length >= DECK_SIZE ? 'Talia jest pełna: stuknij swojego piłkarza (✓ masz), żeby go sprzedać za połowę ceny i zrobić miejsce.' : `Zmieścisz jeszcze ${DECK_SIZE - players.length}.`} Taktyki są poza talią: grasz je z zapasu.</P>
       </Box>
       {msg ? <Notice>{msg}</Notice> : null}
       {bought.length > 0 && <Overlay onClose={() => setBought([])}>
@@ -115,7 +115,7 @@ export default function Sklep() {
           </Flip>))}</View>
         <Btn icon="check-bold" title="Gotowe" onPress={() => setBought([])} />
       </Overlay>}
-      <Notice>Taktyki są jednorazowe: po kolejce znikają. Każda kosztuje {TACTIC_PRICE} monet, możesz mieć ich kilka. Kolor piłkarza zależy od formy w sezonie: brąz 15, srebro 40, złoto 80 monet. Monet nie da się kupić ani wypłacić.</Notice>
+      <Notice>Taktyki są jednorazowe: po kolejce znikają. Każda kosztuje {TACTIC_PRICE} monet, możesz mieć ich kilka. Kolor ramki piłkarza zależy od formy w sezonie: brąz 15, srebro 40, złoto 80 monet. Monet nie da się kupić ani wypłacić.</Notice>
     </Screen>
   );
 }

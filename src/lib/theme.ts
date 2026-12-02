@@ -4,7 +4,7 @@ const ACCENT_RGB = '215,242,90';
 export const tint = (alpha: number) => `rgba(${ACCENT_RGB},${alpha})`;
 
 export const C = {
-  bg: '#071812', surface: '#0d241b', surface2: '#123126', line: '#23503d',
+  bg: '#071812', surface: '#0a1d16', surface2: '#0f2a20', line: '#23503d',
   fg: '#eef6f0', muted: '#8fb3a3', accent: '#d7f25a', accentInk: '#0d1c05',
   win: '#5ee08e', loss: '#ff5a4f', draw: '#a3b8ae',
   // kolory kart

@@ -82,7 +82,7 @@ export default function Reka() {
         <H1>Talia</H1>
         {tabs}
         <Box>
-          <P muted>{`Talia to wszyscy Twoi piłkarze, najwyżej ${DECK_SIZE} (min. ${DECK_MIN_GK} bramkarz). Co kolejkę dobierasz z niej rękę ${HAND_SIZE}. Pełna talia? Stuknij piłkarza, żeby go sprzedać za połowę ceny.`}</P>
+          <P muted>{`Talia to wszyscy Twoi piłkarze, najwyżej ${DECK_SIZE} (min. ${DECK_MIN_GK} bramkarz). Co kolejkę gra losuje z niej ${HAND_SIZE} piłkarzy do ręki. Pełna talia? Stuknij piłkarza, żeby go sprzedać za połowę ceny.`}</P>
         </Box>
         <Eyebrow icon="cards-playing-outline">W talii · {col.players.length}/{DECK_SIZE} · bramkarze {gks}</Eyebrow>
         <CardSections items={col.players} render={(c) => <Card key={c.id} code={c.code} name={c.name} kind={c.kind} team={c.team_name} cost={c.cost} price={c.price} rating={c.rating} position={c.position}
@@ -156,7 +156,7 @@ export default function Reka() {
     : early ? { step: 1, deadline: r.bans_reveal, title: 'Ręka zamknięta', hint: 'Skład na tę kolejkę jest ustalony. Karty zagrasz po odkryciu skreśleń, razem z typami.' }
     : !locked ? { step: 1, deadline: r.picks_deadline, title: 'Zagraj karty', hint: view.my_picks.length < PICKS_PER_PLAYER
       ? `Najpierw ${PICKS_PER_PLAYER} typy na Kuponie: Pewniak działa tylko na Twój typ, a typ na wygraną drużyny piłkarza daje combo +1.`
-      : `Stuknij karty, które grasz. Masz ${MINUTES_PER_WEEKEND} minut, przytrzymaj kartę, żeby zobaczyć szczegóły.` }
+      : `Stuknij karty, które grasz. Masz ${MINUTES_PER_WEEKEND} minut. Przytrzymaj kartę, żeby zobaczyć szczegóły.` }
     : { step: 2, deadline: undefined, title: 'Karty zagrane', hint: 'Termin minął, karty są odkryte. Wynik po meczach.' };
 
   const n = playedCards.length;
@@ -217,7 +217,7 @@ export default function Reka() {
                 goals={detail.goals} assists={detail.assists} clean_sheets={detail.clean_sheets} effect={detail.team_name ?? undefined} badge={badgeOf(detail)} />
             </View>
             <P style={{ fontWeight: '700', fontSize: 18 }}>{detail.name}</P>
-            <P>{detail.description}{['FWD', 'MID', 'DEF'].includes(detail.position ?? '') ? ' Combo: +1, jeśli trafisz typ "wygra jego drużyna".' : ''}</P>
+            <P>{detail.description}{['FWD', 'MID', 'DEF'].includes(detail.position ?? '') ? ' Combo: +1, jeśli trafisz typ „wygra jego drużyna”.' : ''}</P>
             {detail.id in played && played[detail.id] != null && <P muted>Zagrana na: {matches.find((m) => m.id === played[detail.id])?.home} – {matches.find((m) => m.id === played[detail.id])?.away}</P>}
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <View style={{ flex: 1 }}><Btn ghost icon="close" title="Zamknij" onPress={() => setOpen(null)} /></View>
