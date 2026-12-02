@@ -11,9 +11,9 @@ Liga znajomych (do 10 osób) gra cyklami: w cyklu każdy z każdym raz, a zwyci�
 
 | Kiedy | Co |
 | --- | --- |
-| do 24 h przed pierwszym meczem kolejki | Skreślasz rywalowi w ciemno 2 z 10 meczów kolejki. Możesz wysłać szpiega (10 minut z puli kart): pokaże 2 najmocniejsze karty z ręki rywala razem z drużyną. Skreśl mecz tej drużyny, a te karty rywala nie zapunktują (rywal może je jeszcze wymienić, raz do 2 kart). |
+| do 24 h przed pierwszym meczem kolejki | Skreślasz rywalowi w ciemno 2 z 10 meczów kolejki. Możesz wysłać szpiega (10 minut z puli kart): pokaże 2 najmocniejsze karty z ręki rywala razem z drużyną. Skreśl mecz tej drużyny, a te karty rywala nie zapunktują. Ręka zamyka się razem ze skreśleniami, więc rywal już przed tym nie ucieknie. |
 | zaraz potem | Odkrycie skreśleń. Zostaje Ci 8 meczów. |
-| do pierwszego gwizdka kolejki | Typujesz 3 z 8 meczów (1X2), możesz raz wymienić do 2 kart z ręki i zagrywasz karty. |
+| do pierwszego gwizdka kolejki | Typujesz 3 z 8 meczów (1X2), zagrywasz karty. |
 | pierwszy gwizdek kolejki | Odkrycie kart obu graczy. Mecz H2H "trwa" do ostatniego meczu kolejki. |
 | po ostatnim meczu | Serwer rozlicza wynik i monety. |
 
@@ -28,7 +28,7 @@ Od 1.12 gramy każdą kolejkę, także w środku tygodnia. Terminy liczą się o
 ## Karty
 
 - Talia: 15 piłkarzy z kolekcji, co najmniej 1 bramkarz. Dopóki piłkarzy jest mniej, talią są wszyscy.
-- Ręka: 8 piłkarzy losowanych z talii na kolejkę. Raz na kolejkę możesz wymienić do 2 z nich na losowych z talii. Jeśli w ręce jest mniej niż 8 piłkarzy (mała kolekcja), do terminu kart dochodzą do niej nowo kupieni piłkarze z talii.
+- Ręka: 8 piłkarzy losowanych z talii na kolejkę. Raz na kolejkę, do końca skreśleń, możesz wymienić do 2 z nich na losowych z talii. Potem ręka jest zamknięta. Jeśli w ręce jest mniej niż 8 piłkarzy (mała kolekcja), do końca skreśleń dochodzą do niej nowo kupieni piłkarze z talii.
 - Taktyki są poza talią: grasz je z zapasu, każdy rodzaj raz na kolejkę. Są jednorazowe: zagrana taktyka znika po rozliczeniu kolejki (1.12).
 - Budżet: 90 minut na kolejkę, tyle samo dla każdego. Minuty to tylko waluta (bez okien czasowych). Szpieg kosztuje 10 minut.
 - Lepsza talia daje wybór, nie przewagę.

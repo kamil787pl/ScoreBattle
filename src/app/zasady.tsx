@@ -27,7 +27,7 @@ export default function Zasady() {
   const steps: [IconName, string, string, string][] = [
     ['close-circle-outline', 'Skreślenia', `do ${BANS_BEFORE_KICKOFF_H} h przed 1. meczem`, `Skreślasz rywalowi ${BANS_PER_PLAYER} z ${MATCHES_PER_ROUND} meczów, on Tobie też. Skreślonego meczu nie typuje, a jego piłkarze z tego meczu nie zagrają. Skreślenia odkrywają się od razu po terminie.`],
     ['ticket-outline', 'Typy', 'do pierwszego gwizdka', `Z 8 meczów, które Ci zostały, wybierasz ${PICKS_PER_PLAYER}: 1, X albo 2.`],
-    ['cards-outline', 'Karty', 'do pierwszego gwizdka', `Zagrywasz karty z ręki za ${MINUTES_PER_WEEKEND} minut. Raz możesz wymienić do ${SWAP_MAX} piłkarzy na losowych z talii.`],
+    ['cards-outline', 'Karty', 'do pierwszego gwizdka', `Zagrywasz karty z ręki za ${MINUTES_PER_WEEKEND} minut. Do końca skreśleń możesz raz wymienić do ${SWAP_MAX} piłkarzy na losowych z talii, potem ręka się zamyka.`],
     ['whistle', 'Mecze', 'od pierwszego gwizdka', 'Karty obu graczy się odkrywają, gole wpadają na żywo. Wynik i monety są ok. 4 h po ostatnim meczu kolejki.'],
   ];
 

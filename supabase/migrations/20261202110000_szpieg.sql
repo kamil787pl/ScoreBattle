@@ -61,3 +61,49 @@ begin
     from jsonb_array_elements(p_plays) e join public.user_cards u on u.id = (e->>'card_id')::uuid join public.card_catalog cc on cc.code = u.code;
   return 90 - total - spy;
 end $$;
+
+
+create or replace function public.draw_hand(p_duel uuid) returns uuid[]
+language plpgsql security definer set search_path = '' as $$
+declare c record; h uuid[]; fresh uuid[];
+begin
+  select * into c from public.duel_ctx(p_duel);
+  select card_ids into h from public.hands where duel_id = p_duel and user_id = auth.uid();
+  if now() >= (c.r).picks_deadline and h is null then raise exception 'deadline'; end if;
+  if now() >= (c.r).bans_deadline and h is not null then return h; end if; -- ręka zamknięta ze skreśleniami: kupiony piłkarz wejdzie od następnej kolejki
+  if h is null then
+    insert into public.hands(duel_id, user_id, card_ids) values (p_duel, auth.uid(), '{}') on conflict do nothing;
+    h := '{}';
+  end if;
+  h := array(select x from unnest(h) x join public.user_cards u on u.id = x join public.card_catalog cc on cc.code = u.code
+             where u.user_id = auth.uid() and not u.spent and cc.kind in ('player', 'gk'));
+  if coalesce(array_length(h, 1), 0) < 8 then
+    select coalesce(array_agg(id), '{}') into fresh from (
+      select id from public.deck_source(auth.uid()) id where not (id = any(h)) order by random() limit 8 - coalesce(array_length(h, 1), 0)) s;
+    h := h || fresh;
+  end if;
+  update public.hands set card_ids = h where duel_id = p_duel and user_id = auth.uid() and card_ids is distinct from h;
+  return h;
+end $$;
+
+create or replace function public.swap_cards(p_duel uuid, p_out uuid[]) returns uuid[]
+language plpgsql security definer set search_path = '' as $$
+declare c record; h public.hands; fresh uuid[];
+begin
+  select * into c from public.duel_ctx(p_duel);
+  if now() >= (c.r).bans_deadline then raise exception 'deadline'; end if; -- ręka zamknięta ze skreśleniami
+  select * into h from public.hands where duel_id = p_duel and user_id = auth.uid();
+  if h.duel_id is null then raise exception 'hand'; end if;
+  if h.swapped then raise exception 'swapped'; end if;
+  if coalesce(array_length(p_out, 1), 0) not between 1 and 2 or not (p_out <@ h.card_ids)
+     or (select count(distinct x) from unnest(p_out) x) <> array_length(p_out, 1) then raise exception 'card'; end if;
+  select coalesce(array_agg(id), '{}') into fresh from (
+    select id from public.deck_source(auth.uid()) id where not (id = any(h.card_ids)) order by random() limit array_length(p_out, 1)) s;
+  if coalesce(array_length(fresh, 1), 0) < array_length(p_out, 1) then raise exception 'pool'; end if; -- nie zużywaj wymiany na nic
+  delete from public.plays where duel_id = p_duel and user_id = auth.uid() and card_id = any(p_out);
+  update public.hands set swapped = true,
+    card_ids = array(select x from unnest(h.card_ids) x where not (x = any(p_out))) || fresh
+    where duel_id = p_duel and user_id = auth.uid()
+    returning card_ids into fresh;
+  return fresh;
+end $$;

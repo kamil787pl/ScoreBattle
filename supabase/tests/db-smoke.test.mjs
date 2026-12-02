@@ -92,7 +92,14 @@ test('migracje, uprawnienia i przebieg kolejki', async () => {
   const free = cards.filter((c) => !c.needs_match && c.kind !== 'special');
   // Karty dopiero po odkryciu skreśleń (razem z typami)
   await assert.rejects(as(A, `select public.play_cards($1, $2)`, [duel, JSON.stringify([{ card_id: free[0].id }])]), /early/);
+  // B ma w ręce wszystkich swoich piłkarzy: wymiana nie ma czego dobrać i nie przepada
+  await assert.rejects(as(B, `select public.swap_cards($1, $2::uuid[])`, [duel, topped.slice(0, 1)]), /pool/);
   await db.exec(`update public.rounds set bans_deadline = now() - interval '3 days', bans_reveal = now() - interval '1 day'`);
+  // Ręka zamknięta ze skreśleniami: bez wymiany i bez dobierania kupionych piłkarzy (szpieg widzi to, czym rywal zagra)
+  await assert.rejects(as(B, `select public.swap_cards($1, $2::uuid[])`, [duel, topped.slice(0, 1)]), /deadline/);
+  await db.exec(`insert into public.user_cards(user_id, code) values ('${B}', 'p:4')`); // jak kupiony po skreśleniach
+  assert.deepEqual((await as(B, `select public.draw_hand($1) h`, [duel]))[0].h, topped);
+  await db.exec(`delete from public.user_cards where user_id = '${B}' and code = 'p:4'`);
   if (free.length) {
     const left = (await as(A, `select public.play_cards($1, $2) l`, [duel, JSON.stringify([{ card_id: free[0].id }])]))[0].l;
     assert.equal(left, 90 - 10 - cost([free[0].code]));
@@ -111,9 +118,6 @@ test('migracje, uprawnienia i przebieg kolejki', async () => {
   assert.equal((await as(A, `select public.buy_cards(array['mur', 'kontra']) c`))[0].c, 40);
   assert.equal((await as(A, `select public.my_duel($1) v`, [duel]))[0].v.hand.find((c) => c.code === 'pewniak').copies, 2);
 
-  // B ma tylko 6 kart: wymiana nie ma czego dobrać i nie przepada
-  const handB = (await as(B, `select public.draw_hand($1) h`, [duel]))[0].h;
-  await assert.rejects(as(B, `select public.swap_cards($1, $2::uuid[])`, [duel, handB.slice(0, 1)]), /pool/);
   const cardB = async (code) => (await as(B, `select id from public.user_cards where code = $1 order by acquired_at`, [code]))[0].id;
   const play = (plays) => as(B, `select public.play_cards($1, $2)`, [duel, JSON.stringify(plays)]);
   // Cudza karta albo piłkarz spoza ręki nie przejdzie

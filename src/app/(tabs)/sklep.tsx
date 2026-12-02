@@ -98,7 +98,7 @@ export default function Sklep() {
 
       <Box>
         <Title icon="cards-playing-outline">Twoja talia: {inDeck.length}/{DECK_SIZE} · bramkarze {gks} (min. {DECK_MIN_GK})</Title>
-        <P muted>Co kolejkę losujesz z talii 8 piłkarzy do ręki. Dopóki nie zapiszesz talii, talią są wszyscy Twoi piłkarze, a kupiony piłkarz od razu dochodzi do niepełnej ręki. Taktyki są poza talią: grasz je z zapasu.</P>
+        <P muted>Co kolejkę losujesz z talii 8 piłkarzy do ręki. Dopóki nie zapiszesz talii, talią są wszyscy Twoi piłkarze, a kupiony piłkarz do końca skreśleń dochodzi do niepełnej ręki (później od następnej kolejki). Taktyki są poza talią: grasz je z zapasu.</P>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           {players.map((o) => <Chip key={o.id} label={o.cat.name} on={deck.includes(o.id)}
             onPress={() => setDeck(deck.includes(o.id) ? deck.filter((x) => x !== o.id) : deck.length < DECK_SIZE ? [...deck, o.id] : deck)} />)}
