@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { C, F } from '../../lib/theme';
+import { C, F, tint } from '../../lib/theme';
 import { type Badge, Box, Btn, Card, CardSections, Chip, Eyebrow, H1, Icon, type IconName, Notice, P, POS_ICON, Screen, TACTIC_ICON, Title, coinsChanged } from '../../components/ui';
 import { Phase } from '../../components/Phase';
 import { errText, supabase } from '../../lib/supabase';
@@ -238,7 +238,7 @@ const st = StyleSheet.create({
   tabOn: { borderColor: C.accent, borderWidth: 2, backgroundColor: C.surface2 },
   tabT: { color: C.muted, fontSize: 12, letterSpacing: 1.2, textTransform: 'uppercase', fontWeight: '700' },
   tabN: { color: C.accent, fontFamily: F.display, fontSize: 30, lineHeight: 32 },
-  minsNum: { color: C.accent, fontFamily: F.display, fontSize: 24, lineHeight: 26, textShadowColor: 'rgba(255,176,0,0.7)', textShadowRadius: 8 },
+  minsNum: { color: C.accent, fontFamily: F.display, fontSize: 24, lineHeight: 26, textShadowColor: tint(0.7), textShadowRadius: 8 },
   mbar: { height: 8, borderRadius: 4, backgroundColor: C.surface2, overflow: 'hidden' },
   mfill: { height: '100%', backgroundColor: C.accent },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },

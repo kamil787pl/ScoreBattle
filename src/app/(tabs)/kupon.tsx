@@ -7,7 +7,7 @@ import { Phase } from '../../components/Phase';
 import { errText, supabase } from '../../lib/supabase';
 import { fmt, type Match, useDuel } from '../../lib/useDuel';
 import { BANS_PER_PLAYER, PICKS_PER_PLAYER, RISKY_ODDS, SPY_COST, goalValue, maxGoals, outcomeOf } from '../../../supabase/functions/_shared/rules.ts';
-import { C, F, glow } from '../../lib/theme';
+import { C, F, glow, tint } from '../../lib/theme';
 
 const LBL = ['1', 'X', '2'];
 const DONE = ['FT', 'AET', 'PEN'];
@@ -251,7 +251,7 @@ const s = StyleSheet.create({
   team: { color: C.fg, fontSize: 15.5, fontWeight: '700', lineHeight: 20 },
   odd: { flex: 1, alignItems: 'center', borderWidth: 1, borderColor: C.line, backgroundColor: C.surface2, borderRadius: 10, paddingTop: 4, paddingBottom: 6, minHeight: 52, justifyContent: 'center' },
   oddRO: { backgroundColor: 'transparent', minHeight: 0, flexDirection: 'row', justifyContent: 'center', gap: 6, paddingVertical: 3 },
-  oddOn: { backgroundColor: C.accent, borderColor: C.accent, boxShadow: '0 0 10px rgba(255,176,0,0.5)' },
+  oddOn: { backgroundColor: C.accent, borderColor: C.accent, boxShadow: `0 0 10px ${tint(0.5)}` },
   oddL: { color: C.fg, fontFamily: F.display, fontSize: 24, lineHeight: 26 },
   oddO: { color: C.muted, fontSize: 12.5, fontWeight: '700' },
   tag: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 1 },

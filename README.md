@@ -8,7 +8,7 @@ Technologia: Expo (React Native, TypeScript, Expo Router) + Supabase (Postgres, 
 
 ```
 src/app/              ekrany: login, Start, Kupon (skreślenia i typy), Ręka (karty), Sklep, Liga
-src/components/ui.tsx wspólne elementy w stylu "Tablica wyników"
+src/components/ui.tsx wspólne elementy w stylu "Stadion nocą"
 src/lib/              połączenie z Supabase, kolory, pobieranie bieżącego meczu
 supabase/migrations/  schemat bazy: tabele z RLS, zapisy tylko przez funkcje RPC
 supabase/functions/   _shared/rules.ts (zasady i liczenie wyniku), _shared/sources.ts (dopasowanie danych z API), sync-fixtures (pobieranie danych), settle-round (rozliczenie)

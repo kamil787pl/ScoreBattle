@@ -6,7 +6,7 @@ import * as Linking from 'expo-linking';
 import { Box, Btn, Chip, Eyebrow, H1, Icon, Notice, P, Screen, Title } from '../../components/ui';
 import { Rise } from '../../components/fx';
 import { errText, supabase } from '../../lib/supabase';
-import { C, F } from '../../lib/theme';
+import { C, F, tint } from '../../lib/theme';
 
 interface League { id: string; name: string; invite_code: string; owner_id: string; started: boolean; cycle: number }
 interface Row { user_id: string; nick: string; played: number; won: number; drawn: number; lost: number; gf: number; ga: number; pts: number }
@@ -114,7 +114,7 @@ export default function Liga() {
       <Box>
         <View style={s.row}>{['Gracz', 'M', 'Z', 'R', 'P', 'Bramki', 'Pkt', 'Forma'].map((h, i) => <Text key={h} style={[s.th, i === 0 && s.name, i === 7 && s.form]}>{h}</Text>)}</View>
         {rows.map((r, n) => { const mv = move(r.user_id), sr = streak(r.user_id); return (
-          <Rise key={r.user_id} from={r.user_id === me && mv > 0 ? 30 : 0} delay={r.user_id === me ? 300 : 0} style={[s.row, r.user_id === me && { backgroundColor: 'rgba(255,176,0,0.12)' }]}>
+          <Rise key={r.user_id} from={r.user_id === me && mv > 0 ? 30 : 0} delay={r.user_id === me ? 300 : 0} style={[s.row, r.user_id === me && { backgroundColor: tint(0.12) }]}>
             <View style={[s.name, { flexDirection: 'row', alignItems: 'center', gap: 4 }]}>
               <Text style={s.pos}>{n + 1}</Text>
               <Icon name={mv > 0 ? 'menu-up' : mv < 0 ? 'menu-down' : 'minus'} size={mv ? 16 : 10} color={mv > 0 ? C.win : mv < 0 ? C.loss : C.line} />
