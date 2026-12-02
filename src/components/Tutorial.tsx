@@ -4,9 +4,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { supabase } from '../lib/supabase';
 import { C, F, glow } from '../lib/theme';
-import { Btn, Card, Icon, type IconName } from './ui';
+import { Btn, Card, Icon, type IconName, TACTIC_ICON } from './ui';
 import { CountUp, Flip, GoalBanner, Rise, Roll, buzz } from './fx';
-import { BANS_PER_PLAYER, COINS, coinsFor, goalValue, MATCHES_PER_ROUND, MINUTES_PER_WEEKEND, PICKS_PER_PLAYER, RISKY_ODDS, SPY_COST, TIER_PRICE } from '../../supabase/functions/_shared/rules.ts';
+import { BANS_PER_PLAYER, COINS, DECK_SIZE, HAND_SIZE, TACTIC_PRICE, cardCost, coinsFor, goalValue, MATCHES_PER_ROUND, MINUTES_PER_WEEKEND, PICKS_PER_PLAYER, RISKY_ODDS, SPY_COST, TIER_PRICE } from '../../supabase/functions/_shared/rules.ts';
 
 // Otwieranie z dowolnego miejsca (profil, ekran zasad). Flaga na wypadek, gdy zakładki jeszcze nie są zamontowane.
 const openers = new Set<() => void>();
@@ -108,6 +108,7 @@ function DemoGoal() {
 // Wspólny stan przykładu: to, co gracz zrobi w krokach (skreślenia, typy, karty), rozliczamy w kroku "po meczach".
 const demo = { bans: [] as string[], picks: {} as Record<string, number>, cards: [] as string[], auto: false, me: 0, opp: 0 };
 const L = ['1', 'X', '2'];
+const START_COINS = 100; // profiles.coins default 100 w migracji init
 const outOf = ([h, a]: [number, number]) => (h > a ? 0 : h === a ? 1 : 2);
 
 /** 2. Skreślenia: zabierz Oli 2 mecze. */
@@ -328,6 +329,123 @@ function DemoReward() {
   );
 }
 
+/** Karty piłkarzy: kolekcja → talia → ręka → zagrane, a potem wybór pozycji i koloru, żeby zobaczyć, jak karta punktuje. */
+type Pos = 'FWD' | 'MID' | 'DEF' | 'GK';
+type Tier = 'bronze' | 'silver' | 'gold';
+const POS_INFO: Record<Pos, [string, string, string, string]> = { // nazwa, przykład, drużyna, jak punktuje
+  FWD: ['Napastnik', 'Erling Haaland', 'Man City', 'Strzeli gola w meczu swojej drużyny: +2.'],
+  MID: ['Pomocnik', 'Declan Rice', 'Arsenal', 'W meczu swojej drużyny: +1 za gola i +1 za asystę.'],
+  DEF: ['Obrońca', 'Virgil van Dijk', 'Liverpool', 'W meczu swojej drużyny: +1 za czyste konto i +1 za gola.'],
+  GK: ['Bramkarz', 'David Raya', 'Arsenal', 'Czyste konto jego drużyny kasuje rywalowi 1 gola.'],
+};
+const TIER_INFO: Record<Tier, [string, number, string]> = { bronze: ['Brąz', 66, '60–71'], silver: ['Srebro', 77, '72–81'], gold: ['Złoto', 88, '82–92'] };
+const FUNNEL: [string, string, string][] = [
+  ['KOLEKCJA', 'wszystkie Twoje karty', 'Kupione w Sklepie zostają na zawsze.'],
+  [`TALIA ${DECK_SIZE}`, 'Twoja jedenastka i rezerwa', 'Układasz ją w Sklepie, min. 1 bramkarz.'],
+  [`RĘKA ${HAND_SIZE}`, 'losowana z talii co kolejkę', 'Z tych kart grasz w danej kolejce.'],
+  ['ZAGRANE', `tyle, ile zmieścisz w ${MINUTES_PER_WEEKEND}'`, 'Każda karta kosztuje minuty.'],
+];
+function DemoPlayers() {
+  const [pos, setPos] = useState<Pos>('FWD');
+  const [tier, setTier] = useState<Tier>('gold');
+  const [name, ex, team, how] = POS_INFO[pos];
+  const t = pos === 'GK' ? 'bronze' : tier; // bramkarze są na razie brązowi (forma = gole i asysty)
+  return (
+    <View style={{ gap: 10 }}>
+      <View style={{ gap: 4 }}>{FUNNEL.map(([h, sub, note], k) => (
+        <Rise key={h} delay={100 + k * 180} from={10} style={[st.fun, { marginHorizontal: k * 10 }]}>
+          <Text style={st.funH}>{h}</Text>
+          <View style={{ flex: 1 }}><Text style={st.mTeam}>{sub}</Text><Text style={st.hint2}>{note}</Text></View>
+          {k < FUNNEL.length - 1 && <Icon name="arrow-down" size={14} color={C.accent} />}
+        </Rise>))}</View>
+      <Text style={st.secH}>STUKNIJ, ŻEBY ZOBACZYĆ, JAK PUNKTUJE KARTA</Text>
+      <View style={st.chips}>{(Object.keys(POS_INFO) as Pos[]).map((p) => (
+        <Pressable key={p} accessibilityRole="button" accessibilityState={{ selected: pos === p }} onPress={() => { buzz.tap(); setPos(p); }} style={[st.chip, pos === p && st.chipOn]}>
+          <Text style={[st.chipT, pos === p && { color: C.accentInk }]}>{POS_INFO[p][0]}</Text>
+        </Pressable>))}</View>
+      {pos !== 'GK' && <View style={st.chips}>{(Object.keys(TIER_INFO) as Tier[]).map((x) => (
+        <Pressable key={x} accessibilityRole="button" accessibilityState={{ selected: tier === x }} onPress={() => { buzz.tap(); setTier(x); }} style={[st.chip, tier === x && st.chipOn]}>
+          <Text style={[st.chipT, tier === x && { color: C.accentInk }]}>{TIER_INFO[x][0]}</Text>
+        </Pressable>))}</View>}
+      <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+        <Flip key={pos + t} style={{ width: 96 }}>
+          <Card code="demo" name={ex} kind={pos === 'GK' ? 'gk' : 'player'} position={pos} rating={TIER_INFO[t][1]} price={TIER_PRICE[t]} goals={6} assists={4} clean_sheets={7} cost={cardCost(t, pos)} />
+        </Flip>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={st.mTeam}>{name} · {team}</Text>
+          <Text style={st.whyT}>{how}</Text>
+          <Text style={st.hint2}>{TIER_INFO[t][0]}: ocena {TIER_INFO[t][2]}, w Sklepie {TIER_PRICE[t]} monet, zagranie {cardCost(t, pos)}'.</Text>
+          {pos !== 'GK' && <Text style={st.hint2}>Combo +1: karta coś dała, a Ty trafiłeś typ „wygra {team}”.</Text>}
+        </View>
+      </View>
+      <Hint>Kolor i ocena to forma piłkarza w tym sezonie. Lepsza forma = częściej punktuje, ale drożej kosztuje.</Hint>
+    </View>
+  );
+}
+
+/** Taktyki: stuknij, żeby zobaczyć przykład z Olą. */
+const TACTICS: [string, string, number, string, string][] = [
+  ['pewniak', 'Pewniak', 30, 'Wybrany Twój typ liczy się podwójnie.', 'Trafiasz typ z Pewniakiem: 2 gole zamiast 1.'],
+  ['kontra', 'Kontra', 10, 'Wskazujesz mecz. Jeśli typ Oli w nim nie wejdzie, masz +1.', 'Ola typuje wygraną Arsenalu, jest remis: Ty +1.'],
+  ['mur', 'Mur', 10, 'Kasuje pierwszego gola Oli w wybranym meczu.', 'Ola trafia typ na Villę, ale Mur kasuje ten gol.'],
+  ['przechwyt', 'Przechwyt', 20, 'Pierwszy punkt z karty piłkarza Oli przechodzi na Ciebie.', 'Salah daje Oli +2, z Przechwytem: Ola +1, Ty +1.'],
+  ['faul', 'Faul', 20, 'Najlepsza karta piłkarza Oli w tej kolejce daje 0.', 'Salah strzela, ale po Faulu Ola nic za niego nie dostaje.'],
+  ['pressing', 'Pressing', 30, 'Taktyki Oli w tej kolejce nie działają.', 'Ola zagrała Mur i Kontrę: obie przepadają. Dwa Pressingi kasują się nawzajem.'],
+];
+function DemoTactics() {
+  const [open, setOpen] = useState<string | null>(null);
+  return (
+    <View style={{ gap: 6 }}>
+      {TACTICS.map(([code, name, cost, what, ex]) => (
+        <Pressable key={code} accessibilityRole="button" accessibilityLabel={name} accessibilityState={{ expanded: open === code }} onPress={() => { buzz.tap(); setOpen(open === code ? null : code); }}
+          style={[st.tac, open === code && { borderColor: C.accent }]}>
+          <View style={st.tIcon}><Icon name={TACTIC_ICON[code]} size={20} color="#7fdcff" /></View>
+          <View style={{ flex: 1 }}>
+            <Text style={st.mTeam}>{name} <Text style={{ color: C.accent }}>{cost}'</Text></Text>
+            <Text style={st.hint2}>{what}</Text>
+            {open === code && <Rise from={6}><Text style={[st.hint2, { color: C.fg, marginTop: 4 }]}>Przykład: {ex}</Text></Rise>}
+          </View>
+          <Icon name={open === code ? 'chevron-up' : 'chevron-down'} size={18} color={C.muted} />
+        </Pressable>))}
+      <Hint>Stuknij taktykę, żeby zobaczyć przykład.</Hint>
+    </View>
+  );
+}
+
+/** Sklep: wydaj monety z meczu z Olą. */
+const SHOP: [string, string, number, string][] = [
+  ['bronze', 'Piłkarz brązowy', TIER_PRICE.bronze, `ocena ${TIER_INFO.bronze[2]}`],
+  ['silver', 'Piłkarz srebrny', TIER_PRICE.silver, `ocena ${TIER_INFO.silver[2]}`],
+  ['gold', 'Piłkarz złoty', TIER_PRICE.gold, `ocena ${TIER_INFO.gold[2]}`],
+  ['tactic', 'Taktyka (dowolna)', TACTIC_PRICE, 'jednorazowa'],
+];
+function DemoShop() {
+  const start = START_COINS + coinsFor(demo.me, demo.opp);
+  const [bought, setBought] = useState<string[]>([]);
+  const [msg, setMsg] = useState('');
+  const left = start - bought.reduce((s, b) => s + SHOP.find((x) => x[0] === b)![2], 0);
+  return (
+    <View style={{ gap: 8 }}>
+      <View style={st.wallet}><Icon name="circle-multiple" size={20} color={C.accent} style={glow} /><Roll style={[st.led, { fontSize: 36, lineHeight: 38 }, glow]} value={left} />
+        <Text style={st.hint2}>{START_COINS} na start + {coinsFor(demo.me, demo.opp)} z meczu z Olą</Text></View>
+      <View style={st.grid}>{SHOP.map(([k, name, price, sub]) => (
+        <Pressable key={k} accessibilityRole="button" accessibilityLabel={`Kup: ${name}`} onPress={() => {
+          if (price > left) { setMsg(`Za mało monet: ${name.toLowerCase()} kosztuje ${price}.`); return; }
+          buzz.win(); setBought([...bought, k]); setMsg('');
+        }} style={[st.shopT, price > left && { opacity: 0.45 }]}>
+          <Text style={st.mTeam}>{name}</Text><Text style={st.hint2}>{sub}</Text>
+          <Text style={[st.pickL, { color: C.accent }]}>{price}</Text>
+        </Pressable>))}</View>
+      {bought.length > 0 && <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', justifyContent: 'center' }}>{bought.map((b, n) => (
+        <Flip key={n} style={{ width: 80 }}>
+          {b === 'tactic' ? <Card code="mur" name="Mur" kind="tactic" cost={10} />
+            : <Card code="demo" name={['Jarrod Bowen', 'Ollie Watkins', 'Cole Palmer'][['bronze', 'silver', 'gold'].indexOf(b)]} kind="player" position="FWD" rating={TIER_INFO[b as Tier][1]} price={TIER_PRICE[b as Tier]} goals={5} assists={3} />}
+        </Flip>))}</View>}
+      <Hint done={bought.length > 0}>{msg || (bought.length ? 'Kupione! Piłkarz zostaje w kolekcji na zawsze. Włóż go do talii w Sklepie. Kupiony przed końcem skreśleń może trafić do ręki jeszcze w tej kolejce, później gra od następnej.' : 'Stuknij, żeby kupić. Monety są tylko z meczów: nie da się ich kupić ani wypłacić.')}</Hint>
+    </View>
+  );
+}
+
 /** 7. Co zrobić teraz. */
 function DemoTodo() {
   const todo: [IconName, string, string][] = [
@@ -348,6 +466,12 @@ const STEPS: { eyebrow: string; icon: IconName; title: string; text: string[]; w
     text: ['Zakładasz ligę ze znajomymi. W każdej kolejce Premier League grasz mecz z jednym z nich, na przykład z Olą.',
       'Nikt tu nie kopie piłki. Gole strzelasz, przewidując wyniki prawdziwych meczów. Kto ma więcej goli, wygrywa i rośnie w tabeli.'],
     why: 'Nic nie obstawiasz i nie płacisz. To gra o tabelę i o to, kto lepiej zna się na piłce. Przejdźmy razem jedną kolejkę.', Demo: DemoGoal },
+  { eyebrow: 'Zanim zagrasz · karty', icon: 'cards-playing-outline', title: 'Twoje karty piłkarzy',
+    text: ['Drugie źródło goli to karty prawdziwych piłkarzy Premier League. Karta punktuje, gdy piłkarz coś zrobi w swoim prawdziwym meczu, nawet jeśli go nie typujesz.'],
+    why: `Na start dostajesz ${START_COINS} monet, losowego bramkarza i 4 taktyki. Resztę kart kupujesz w Sklepie.`, Demo: DemoPlayers },
+  { eyebrow: 'Zanim zagrasz · taktyki', icon: 'strategy', title: 'Taktyki',
+    text: [`Taktyki nie strzelają goli same. Wzmacniają Twoje typy albo psują plan rywalowi. Leżą w zapasie poza talią, kosztują po ${TACTIC_PRICE} monet, każdą zagrasz raz na kolejkę i po kolejce znika.`],
+    Demo: DemoTactics },
   { eyebrow: 'Krok 1 · do 24 h przed meczami', icon: 'close-circle-outline', title: 'Zabierz rywalowi 2 mecze',
     text: [`Kolejka ma ${MATCHES_PER_ROUND} meczów. Najpierw każde z Was skreśla drugiemu ${BANS_PER_PLAYER} z nich. Skreślonego meczu rywal nie może typować, a jego piłkarze z tego meczu nie punktują.`,
       'Do końca skreśleń możesz jeszcze kupić piłkarzy i wymienić karty w ręce. Potem ręka się zamyka, a nowy piłkarz zagra od następnej kolejki.'],
@@ -356,15 +480,17 @@ const STEPS: { eyebrow: string; icon: IconName; title: string; text: string[]; w
     text: [`Typ to Twoje przewidywanie wyniku. Z 8 meczów, które Ci zostały, wybierz ${PICKS_PER_PLAYER} i przy każdym stuknij 1, X albo 2. Trafiony typ = 1 gol, z płomieniem (kurs ${RISKY_ODDS.toFixed(2)}+) = 2 gole.`],
     why: 'Wyniku nie poznasz od razu. Typy sprawdzimy dopiero po prawdziwych meczach.', Demo: DemoPick },
   { eyebrow: 'Krok 3 · do pierwszego meczu', icon: 'cards-outline', title: 'Zagraj karty',
-    text: ['Masz talię kart z prawdziwymi piłkarzami. Gdy Twój napastnik strzeli gola w swoim prawdziwym meczu, Ty dostajesz +2. Nie musisz typować jego meczu.',
-      `Taktyki (np. Mur) psują plan rywalowi. Każda karta kosztuje minuty, a na kolejkę masz ${MINUTES_PER_WEEKEND}.`],
-    why: 'Karty to druga droga do goli i sposób, żeby zatrzymać rywala.', Demo: DemoCards },
+    text: [`Z ręki zagrywasz karty, ile zmieścisz w ${MINUTES_PER_WEEKEND} minutach. Haaland gra w City, a City nie jest Ci skreślone, więc jego karta może zapunktować. Mur postawisz na mecz, który typuje Ola.`],
+    why: 'Ola zagrywa swoje karty w tym samym czasie. Zobaczycie je dopiero z pierwszym meczem kolejki.', Demo: DemoCards },
   { eyebrow: 'Krok 4 · po meczach', icon: 'cloud-download-outline', title: 'Wyniki i rozliczenie',
     text: ['Z pierwszym meczem kolejki typy i karty się zamykają i odsłaniają obu stronom. Po meczach aplikacja pobiera prawdziwe wyniki i gole piłkarzy, sprawdza typy i karty Twoje i Oli, i liczy wynik.'],
     why: 'W trakcie meczów widzisz wyniki na żywo. Ostateczne rozliczenie przychodzi ok. 4 h po ostatnim meczu kolejki.', Demo: DemoSettle },
   { eyebrow: 'Po kolejce', icon: 'circle-multiple', title: 'Punkty i monety',
     text: [`Wygrana daje 3 punkty w tabeli ligi, remis 1. Za każdy mecz dostajesz też monety: ${COINS.win} za wygraną, ${COINS.draw} za remis, ${COINS.loss} za porażkę i ${COINS.perGoal} za każdego swojego gola.`],
     why: 'Monet nie da się kupić ani wypłacić. Zdobywasz je tylko grając.', Demo: DemoReward },
+  { eyebrow: 'Sklep', icon: 'storefront-outline', title: 'Wydaj monety',
+    text: ['W Sklepie kupujesz piłkarzy (brąz, srebro, złoto) i taktyki. Spróbuj z monetami z meczu z Olą:'],
+    why: 'Złota karta to ok. 2 kolejki oszczędzania. Lepsza talia daje większy wybór, ale typy dalej decydują o wyniku.', Demo: DemoShop },
   { eyebrow: 'Twoja pierwsza kolejka', icon: 'flag-checkered', title: 'Co teraz zrobić',
     text: ['Tak wygląda każda kolejka. Zacznij od ligi:'], Demo: DemoTodo },
 ];
@@ -419,6 +545,16 @@ const st = StyleSheet.create({
   secH: { color: C.muted, fontSize: 11, fontWeight: '800', letterSpacing: 1, marginTop: 4 },
   sum: { backgroundColor: C.surface, borderRadius: 10, borderWidth: 1, borderColor: C.accent, padding: 10, gap: 2 },
   sumT: { color: C.fg, fontSize: 14, fontWeight: '700' },
+  fun: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.surface, borderRadius: 10, borderWidth: 1, borderColor: C.line, paddingVertical: 6, paddingHorizontal: 10 },
+  funH: { color: C.accent, fontFamily: F.display, fontSize: 20, lineHeight: 22, width: 84 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  chip: { borderWidth: 1, borderColor: C.line, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12 },
+  chipOn: { backgroundColor: C.accent, borderColor: C.accent },
+  chipT: { color: C.fg, fontWeight: '700', fontSize: 13 },
+  tac: { flexDirection: 'row', gap: 10, alignItems: 'center', backgroundColor: C.surface, borderRadius: 10, borderWidth: 1, borderColor: C.line, padding: 8 },
+  tIcon: { width: 36, height: 36, borderRadius: 10, backgroundColor: '#1d4e9e', alignItems: 'center', justifyContent: 'center' },
+  wallet: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#050505', borderRadius: 12, borderWidth: 1, borderColor: C.line, paddingHorizontal: 12, paddingVertical: 2 },
+  shopT: { width: '48%', backgroundColor: C.surface2, borderRadius: 10, borderWidth: 1, borderColor: C.line, padding: 10, gap: 2 },
   spyBtn: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderStyle: 'dashed', borderColor: C.accent, borderRadius: 10, padding: 10 },
   spyT: { color: C.fg, fontSize: 13.5, fontWeight: '700', flex: 1 },
   spyBox: { gap: 8, backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.accent, padding: 10 },
