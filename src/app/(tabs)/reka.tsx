@@ -2,31 +2,26 @@ import { useCallback, useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { C, F } from '../../lib/theme';
-import { type Badge, Box, Btn, Card, CardSections, Chip, Eyebrow, H1, Icon, type IconName, Notice, P, POS_ICON, Screen, TACTIC_ICON, Title } from '../../components/ui';
+import { type Badge, Box, Btn, Card, CardSections, Chip, Eyebrow, H1, Icon, type IconName, Notice, P, POS_ICON, Screen, TACTIC_ICON, Title, coinsChanged } from '../../components/ui';
 import { Phase } from '../../components/Phase';
 import { errText, supabase } from '../../lib/supabase';
 import { type HandCard, useDuel } from '../../lib/useDuel';
-import { DECK_MIN_GK, DECK_SIZE, HAND_SIZE, MINUTES_PER_WEEKEND, SPY_COST, SWAP_MAX, PICKS_PER_PLAYER, TACTIC_PRICE } from '../../../supabase/functions/_shared/rules.ts';
+import { DECK_MIN_GK, DECK_SIZE, HAND_SIZE, MINUTES_PER_WEEKEND, SPY_COST, SWAP_MAX, PICKS_PER_PLAYER, TACTIC_PRICE, sellPrice } from '../../../supabase/functions/_shared/rules.ts';
 
 const STEPS: [string, IconName][] = [['Ręka', 'hand-back-right-outline'], ['Karty', 'cards-outline'], ['Mecze', 'soccer']];
 const isPlayer = (c: { kind: string }) => c.kind === 'player' || c.kind === 'gk';
 const kart = (n: number) => (n === 1 ? 'karta' : n > 1 && n < 5 ? 'karty' : 'kart');
 
-/** Cała kolekcja piłkarzy + zapisana talia (null = nie ułożona, wtedy talią są wszyscy). */
+/** Wszyscy piłkarze gracza = talia (bez kolekcji od 2.12). */
 function useCollection() {
   const [players, setPlayers] = useState<HandCard[]>([]);
-  const [saved, setSaved] = useState<string[] | null>(null);
   const load = useCallback(async () => {
-    const [{ data: cards }, { data: d }] = await Promise.all([
-      supabase.from('user_cards').select('id,code,cat:card_catalog(kind,name,cost,price,rating,goals,assists,clean_sheets,team_id,team_name,position,needs_match,description)').eq('spent', false),
-      supabase.from('decks').select('card_ids').maybeSingle(),
-    ]);
+    const { data: cards } = await supabase.from('user_cards').select('id,code,cat:card_catalog(kind,name,cost,price,rating,goals,assists,clean_sheets,team_id,team_name,position,needs_match,description)').eq('spent', false);
     const all = ((cards ?? []) as unknown as { id: string; code: string; cat: Omit<HandCard, 'id' | 'code'> }[]).map((u) => ({ ...u.cat, id: u.id, code: u.code }));
     setPlayers(all.filter(isPlayer).sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0)));
-    setSaved(d?.card_ids?.length ? d.card_ids : null);
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
-  return { players, saved, reload: load };
+  return { players, reload: load };
 }
 
 export default function Reka() {
@@ -42,7 +37,7 @@ export default function Reka() {
   const [swapSel, setSwapSel] = useState<string[] | null>(null); // tryb wymiany: wybrane karty do oddania
   const [msg, setMsg] = useState('');
   const [open, setOpen] = useState<string | null>(null); // karta pokazana w szczegółach
-  const [draft, setDraft] = useState<string[] | null>(null); // edytowana talia, null = bez zmian
+  const [sell, setSell] = useState<HandCard | null>(null); // piłkarz do sprzedania (czeka na potwierdzenie)
 
   // Zagrania z serwera tylko przy wejściu do pojedynku, żeby wymiana kart nie kasowała niezapisanych zagrań.
   useEffect(() => { if (view) setPlayed(Object.fromEntries(view.my_plays.map((p) => [p.card_id, p.match_id]))); }, [view?.duel.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -50,15 +45,12 @@ export default function Reka() {
   const hand = view?.hand ?? [];
   const handPlayers = hand.filter(isPlayer);
   const tactics = hand.filter((c) => !isPlayer(c));
-  const deckIds = draft ?? col.saved ?? col.players.map((c) => c.id);
-  const inDeck = col.players.filter((c) => deckIds.includes(c.id));
-  const outDeck = col.players.filter((c) => !deckIds.includes(c.id));
 
   // Przełącznik: co jest w ręce, a co w talii. Liczby od razu na przyciskach.
   const tabs = (
     <View style={st.tabs}>
       {([['reka', 'hand-back-right-outline', 'Ręka', `${handPlayers.length}/${HAND_SIZE}`, tactics.length ? `+ ${tactics.length} ${tactics.length === 1 ? 'taktyka' : tactics.length < 5 ? 'taktyki' : 'taktyk'}` : 'piłkarzy na kolejkę'],
-        ['talia', 'cards-playing-outline', 'Talia', `${inDeck.length}/${DECK_SIZE}`, `kolekcja: ${col.players.length}`]] as const).map(([k, icon, label, num, sub]) =>
+        ['talia', 'cards-playing-outline', 'Talia', `${col.players.length}/${DECK_SIZE}`, 'wszyscy Twoi piłkarze']] as const).map(([k, icon, label, num, sub]) =>
         <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: tab === k }} accessibilityLabel={`${label} ${num}`} onPress={() => setTab(k)} style={[st.tab, tab === k && st.tabOn]}>
           <View style={st.row}><Icon name={icon} size={16} color={tab === k ? C.accent : C.muted} /><Text style={[st.tabT, tab === k && { color: C.fg }]}>{label}</Text></View>
           <Text style={[st.tabN, tab !== k && { color: C.muted }]}>{num}</Text>
@@ -69,45 +61,32 @@ export default function Reka() {
 
   // ——— Talia ———
   if (tab === 'talia' || !view) {
-    const gks = inDeck.filter((c) => c.kind === 'gk').length;
-    const canEdit = col.players.length > DECK_SIZE;
-    const valid = inDeck.length === DECK_SIZE && gks >= DECK_MIN_GK;
-    const flip = (id: string) => { if (canEdit) setDraft(deckIds.includes(id) ? deckIds.filter((x) => x !== id) : [...deckIds, id]); };
-    const saveDeck = async () => {
-      const { error } = await supabase.rpc('set_deck', { p_cards: deckIds });
-      setMsg(error ? errText(error) : 'Talia zapisana. Zadziała przy wymianie i od następnej kolejki.');
-      if (!error) { setDraft(null); col.reload(); }
+    const gks = col.players.filter((c) => c.kind === 'gk').length;
+    const doSell = async () => {
+      if (!sell) return;
+      const { error } = await supabase.rpc('sell_card', { p_card: sell.id });
+      setMsg(error ? errText(error) : `Sprzedane: ${sell.name} za ${sellPrice(sell.price ?? 0)} monet.`);
+      setSell(null); col.reload(); reload(); coinsChanged();
     };
-    const why = inDeck.length > DECK_SIZE ? `Wyjmij ${inDeck.length - DECK_SIZE}: talia ma dokładnie ${DECK_SIZE} piłkarzy.`
-      : inDeck.length < DECK_SIZE ? `Dołóż ${DECK_SIZE - inDeck.length}: talia ma dokładnie ${DECK_SIZE} piłkarzy.`
-      : gks < DECK_MIN_GK ? `Potrzebny min. ${DECK_MIN_GK} bramkarz.` : '';
-    const footer = draft ? <>
-      <P muted style={why ? { color: C.loss } : undefined}>{why || `Talia ${DECK_SIZE}/${DECK_SIZE} · bramkarze ${gks}. Gotowa do zapisu.`}</P>
+    const footer = sell ? <>
+      <P>Sprzedać <Text style={{ fontWeight: '700' }}>{sell.name}</Text> za {sellPrice(sell.price ?? 0)} monet (połowa ceny)? Zwolnisz miejsce w talii.</P>
       <View style={st.row}>
-        <View style={{ flex: 1 }}><Btn ghost icon="undo" title="Cofnij" onPress={() => setDraft(null)} /></View>
-        <View style={{ flex: 2 }}><Btn icon="content-save-outline" title="Zapisz talię" disabled={!valid} onPress={saveDeck} /></View>
+        <View style={{ flex: 1 }}><Btn ghost icon="close" title="Nie" onPress={() => setSell(null)} /></View>
+        <View style={{ flex: 2 }}><Btn icon="cash" title={`Sprzedaj · ${sellPrice(sell.price ?? 0)}`} onPress={doSell} /></View>
       </View>
     </> : msg ? <P muted>{msg}</P> : undefined;
-    const card = (c: HandCard, inside: boolean) => <Card key={c.id} code={c.code} name={c.name} kind={c.kind} cost={c.cost} price={c.price} rating={c.rating} position={c.position}
-      goals={c.goals} assists={c.assists} clean_sheets={c.clean_sheets} effect={c.team_name ?? undefined} off={!inside}
-      badge={hand.some((h) => h.id === c.id) ? { text: '✋ w ręce', tone: 'ok' } : undefined} onPress={canEdit ? () => flip(c.id) : undefined} />;
     return (
       <Screen footer={footer}>
         <Eyebrow icon="cards-playing-outline">{roundNo ? `Kolejka ${roundNo}` : 'Twoje karty'}</Eyebrow>
         <H1>Talia</H1>
         {tabs}
         <Box>
-          <P muted>{canEdit
-            ? `Z talii co kolejkę dobierasz rękę ${HAND_SIZE} piłkarzy. Stuknij kartę, żeby przełożyć ją między talią a resztą kolekcji. ${col.saved ? 'Zmiana zadziała przy wymianie i od następnej kolejki.' : `Talia nie jest ułożona: na razie losujesz ze wszystkich ${col.players.length}.`}`
-            : `Masz ${col.players.length} piłkarzy, więc wszyscy są w talii. Gdy kupisz więcej niż ${DECK_SIZE}, tu wybierzesz ${DECK_SIZE}, z których losujesz rękę.`}</P>
+          <P muted>{`Talia to wszyscy Twoi piłkarze, najwyżej ${DECK_SIZE} (min. ${DECK_MIN_GK} bramkarz). Co kolejkę dobierasz z niej rękę ${HAND_SIZE}. Pełna talia? Stuknij piłkarza, żeby go sprzedać za połowę ceny.`}</P>
         </Box>
-        <Eyebrow icon="cards-playing-outline">W talii · {inDeck.length}/{DECK_SIZE} · bramkarze {gks} (min. {DECK_MIN_GK})</Eyebrow>
-        <CardSections items={inDeck} render={(c) => card(c, true)} />
-        {canEdit && <>
-          <Eyebrow icon="bookshelf">Tylko w kolekcji · {outDeck.length}</Eyebrow>
-          {outDeck.length ? <CardSections items={outDeck} render={(c) => card(c, false)} />
-            : <P muted>Wszyscy Twoi piłkarze są w talii.</P>}
-        </>}
+        <Eyebrow icon="cards-playing-outline">W talii · {col.players.length}/{DECK_SIZE} · bramkarze {gks}</Eyebrow>
+        <CardSections items={col.players} render={(c) => <Card key={c.id} code={c.code} name={c.name} kind={c.kind} cost={c.cost} price={c.price} rating={c.rating} position={c.position}
+          goals={c.goals} assists={c.assists} clean_sheets={c.clean_sheets} effect={c.team_name ?? undefined} on={sell?.id === c.id}
+          badge={hand.some((h) => h.id === c.id) ? { text: '✋ w ręce', tone: 'ok' } : undefined} onPress={() => { setMsg(''); setSell(sell?.id === c.id ? null : c); }} />} />
         <Btn ghost icon="storefront-outline" title="Kup piłkarzy w Sklepie" onPress={() => router.push('/sklep')} />
         {!view && <Notice>Brak meczu w tej kolejce: ręka pojawi się, gdy dostaniesz rywala.</Notice>}
       </Screen>
