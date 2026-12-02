@@ -1,18 +1,24 @@
-import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useId, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
 import { supabase } from '../lib/supabase';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle, type TextStyle, type ColorValue } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { FontAwesome6, MaterialCommunityIcons } from '@expo/vector-icons';
+import Svg, { Circle, ClipPath, Defs, Ellipse, G, LinearGradient as SvgGradient, Path, Pattern, RadialGradient, Rect, Stop, Text as SvgText, TextPath } from 'react-native-svg';
+import { kitFor, type Kit } from '../lib/kits';
 import { C, F, glow, tint } from '../lib/theme';
 import { Roll, buzz } from './fx';
 import { shortName } from '../../supabase/functions/_shared/sources.ts';
 
 export type IconName = keyof typeof MaterialCommunityIcons.glyphMap;
-/** Ikony z zestawu Material Community (darmowe, w @expo/vector-icons). */
-export const Icon = ({ name, size = 18, color = C.fg, style }: { name: IconName; size?: number; color?: ColorValue; style?: TextStyle }) =>
-  <MaterialCommunityIcons name={name} size={size} color={color as string} style={style} />;
+// Zestaw ikon aplikacji: Font Awesome 6 (pełne). Nazwy w kodzie zostają z Material Community, tu je tłumaczymy; brak w mapie = ikona MC.
+const FA: Partial<Record<IconName, string>> = { 'account-group-outline': 'users', 'account-outline': 'user', 'account-plus-outline': 'user-plus', 'account-remove-outline': 'user-minus', 'account-star-outline': 'user-tie', 'arrow-left': 'arrow-left', 'arrow-right': 'arrow-right', 'book-open-variant': 'book-open', 'calendar-blank-outline': 'calendar', 'calendar-clock': 'calendar-day', 'cards-outline': 'clone', 'cards-playing-outline': 'layer-group', 'cart-check': 'cart-arrow-down', 'cart-outline': 'cart-shopping', 'cash': 'money-bill-wave', 'cash-refund': 'money-bill-transfer', 'chart-bar': 'chart-column', 'check-bold': 'check', 'check-circle': 'circle-check', 'check-circle-outline': 'circle-check', 'check-decagram': 'circle-check', 'chevron-down': 'chevron-down', 'chevron-up': 'chevron-up', 'circle-multiple': 'coins', 'close': 'xmark', 'close-circle': 'circle-xmark', 'close-circle-outline': 'circle-xmark', 'close-thick': 'xmark', 'cloud-download-outline': 'cloud-arrow-down', 'cog-outline': 'gear', 'content-save-outline': 'floppy-disk', 'crown': 'crown', 'crown-outline': 'crown', 'delete-outline': 'trash-can', 'email-outline': 'envelope', 'eye-outline': 'eye', 'fire': 'fire', 'flag-checkered': 'flag-checkered', 'flash': 'bolt', 'format-list-bulleted': 'list-ul', 'hand-back-left': 'hand', 'hand-back-right-outline': 'hand', 'help': 'question', 'history': 'clock-rotate-left', 'home-variant': 'house', 'incognito': 'user-secret', 'key-variant': 'key', 'lightbulb-on-outline': 'lightbulb', 'lightning-bolt': 'bolt', 'link-variant': 'link', 'lock-outline': 'lock', 'login': 'right-to-bracket', 'logout': 'right-from-bracket', 'magnify': 'magnifying-glass', 'menu-down': 'caret-down', 'menu-up': 'caret-up', 'pencil-outline': 'pen', 'play': 'play', 'plus': 'plus', 'plus-circle-outline': 'circle-plus', 'refresh': 'rotate', 'run': 'person-running', 'run-fast': 'gauge-high', 'school-outline': 'graduation-cap', 'scoreboard-outline': 'table-list', 'share': 'share', 'share-variant-outline': 'share-nodes', 'shield-half-full': 'shield-halved', 'soccer': 'futbol', 'star-four-points': 'star', 'star-outline': 'star', 'storefront-outline': 'store', 'strategy': 'chess-board', 'swap-horizontal-bold': 'right-left', 'sword-cross': 'people-arrows', 'ticket-outline': 'ticket', 'timer-outline': 'stopwatch', 'trophy': 'trophy', 'trophy-outline': 'trophy', 'tshirt-crew': 'shirt', 'wall': 'shield-halved', 'whistle': 'ban' };
+/** Pełna czcionka Font Awesome (do useFonts w _layout). */
+export const iconFonts = { ...FontAwesome6.StyledIconSet('solid').font, ...MaterialCommunityIcons.font };
+export const Icon = ({ name, size = 18, color = C.fg, style }: { name: IconName; size?: number; color?: ColorValue; style?: TextStyle }) => FA[name]
+  ? <FontAwesome6 solid name={FA[name] as never} size={size * 0.86} color={color as string} style={style} />
+  : <MaterialCommunityIcons name={name} size={size} color={color as string} style={style} />;
 
 /** Moneta: krążek w kolorze akcentu. */
 export const Coin = ({ size = 16 }: { size?: number }) => <Icon name="circle-multiple" size={size} color={C.accent} style={glow} />;
@@ -102,14 +108,12 @@ export const Chip = ({ label, on, onPress, icon }: { label: string; on?: boolean
 
 // Kolor z ceny: cena w sklepie wynika z koloru (rules.ts: TIER_PRICE 15/40/80).
 const tier = (price?: number | null) => ((price ?? 0) >= 80 ? 'gold' : (price ?? 0) >= 40 ? 'silver' : 'bronze');
-// [jasny, ciemny, tusz] — ramka i pasek z nazwą: brąz/srebro/złoto wg ceny, reszta wg rodzaju karty
-const SKIN: Record<string, [string, string, string]> = {
-  bronze: ['#f4bd8d', '#8a4a22', '#2b1206'], silver: ['#ffffff', '#7d8794', '#141b24'], gold: ['#fff0a6', '#b8801a', '#2a1a00'],
-  tactic: ['#e8f5ff', '#5f86aa', '#0c1a2a'], reaction: ['#c9fff0', '#2f8f7a', '#062019'], special: ['#ffd0dc', '#a2304f', '#2a0710'],
+// [jasny, środek, ciemny metal] i kolor poświaty: brąz/srebro/złoto wg ceny, reszta wg rodzaju karty
+const SKIN: Record<string, [string, string, string, string]> = {
+  gold: ['#fff3b0', '#e0a92c', '#8c5d0c', '#e8b844'], silver: ['#ffffff', '#b9c3cf', '#5d6774', '#cfd8e3'], bronze: ['#ffd0a6', '#c27a43', '#6a3716', '#d88a52'],
+  tactic: ['#e6f6ff', '#7fc8ff', '#2d5f8a', '#7fc8ff'], reaction: ['#d6fff3', '#4fd6b3', '#1d6b58', '#4fd6b3'], special: ['#ffe0e8', '#ff7a9c', '#8a2040', '#ff7a9c'],
 };
-// Kolor koszulki (środek metalu) i tło karty bez piłkarza.
-const SHIRT: Record<string, string> = { bronze: '#c47c48', silver: '#cdd4dd', gold: '#e2b23c' };
-const FIELD: Record<string, string> = { tactic: '#10263b', reaction: '#0d2b25', special: '#2b0d17' };
+const STARS: Record<string, number> = { bronze: 1, silver: 2, gold: 3 };
 const POS: Record<string, string> = { GK: 'BR', DEF: 'OBR', MID: 'POM', FWD: 'NAP' };
 const KIND: Record<string, string> = { tactic: 'TAKTYKA', reaction: 'REAKCJA', special: 'SPECJALNA' };
 // Symbole taktyk: własne zestawienie ikon, bez logo i herbów.
@@ -118,37 +122,123 @@ export const POS_ICON: Record<string, IconName> = { FWD: 'soccer', MID: 'run', D
 const BADGE = { ok: '#1f9d55', warn: C.accent, bad: '#c62828', info: '#111' } as const;
 export type Badge = { text: string; tone: keyof typeof BADGE };
 
-/** Karta-koszulka: ocena to numer na koszulce w kolorze brązu/srebra/złota, tło to murawa. Bez zdjęć i herbów. */
-export const Card = ({ code, name, kind, cost, price, rating, position, goals, assists, clean_sheets, effect, badge, on, off, onPress, onLongPress }: {
-  code: string; name: string; kind: string; cost?: number; price?: number | null; rating?: number | null; position?: string | null;
+const INK = '#040b08';
+// Koszulka (widok z tyłu) rysowana kodem, styl „Klasyk”: kolor klubu, nazwisko po łuku, ocena jako numer. Układ 80x84, bez filtrów.
+const SHIRT_D = {
+  short: 'M30 6 Q40 11 50 6 L62 9 L78 26 L70 36 L63 31 L64 80 Q40 84 16 80 L17 31 L10 36 L2 26 L18 9 Z',
+  long: 'M30 6 Q40 11 50 6 L62 9 Q72 13 75.5 28 L80 56 L71 58 L65 36 L64 80 Q40 84 16 80 L15 36 L9 58 L0 56 L4.5 28 Q8 13 18 9 Z',
+};
+// fałdy: [ścieżka, kolor, grubości, krycie] – kilka nałożonych kresek zamiast rozmycia
+const FOLDS: [string, string, number[], number[]][] = [
+  ['M24 38 Q31 55 25 74', '#000', [5, 2.6, 1], [0.06, 0.08, 0.1]], ['M57 36 Q51 56 58 75', '#000', [5, 2.6, 1], [0.06, 0.08, 0.1]],
+  ['M38 64 Q45 70 50 81', '#000', [3.6, 1.6], [0.06, 0.1]], ['M30 36 Q35 52 31 68', '#fff', [4, 1.6], [0.06, 0.12]], ['M60 64 Q57 72 59 80', '#fff', [3, 1.2], [0.05, 0.1]],
+];
+const STITCH = { stroke: '#000', strokeOpacity: 0.35, strokeWidth: 0.45, strokeDasharray: '1.1 0.9', fill: 'none' } as const;
+function Shirt({ id, kit, gk, name, num, tierC }: { id: string; kit: Kit; gk: boolean; name: string; num: number; tierC: string }) {
+  const d = gk ? SHIRT_D.long : SHIRT_D.short, { shirt, trim, text } = kit;
+  const fs = Math.min(7.6, (47 / Math.max(name.length, 1) - 0.7) / 0.45); // dłuższe nazwisko = mniejsze litery, żeby zmieściło się na łuku
+  const label = (fill: string, stroke?: string) => <SvgText fontFamily={F.num} fontSize={fs} letterSpacing={0.7} textAnchor="middle" fill={fill} stroke={stroke} strokeWidth={stroke ? 1.4 : 0} strokeLinejoin="round">
+    <TextPath href={`#sa${id}`} startOffset="50%">{name.toUpperCase()}</TextPath></SvgText>;
+  const number = (fill: string, stroke?: string, w = 0) => <SvgText x="40" y="64" textAnchor="middle" fontFamily={F.num} fontSize="31" letterSpacing={-0.5} fill={fill} stroke={stroke} strokeWidth={w} strokeLinejoin="round">{num}</SvgText>;
+  return <>
+    <Defs>
+      <ClipPath id={`sc${id}`}><Path d={d} /></ClipPath>
+      <SvgGradient id={`sx${id}`} x1="0" y1="0" x2="1" y2="0"><Stop offset="0" stopColor="#000" stopOpacity={0.38} /><Stop offset="0.2" stopColor="#000" stopOpacity={0} /><Stop offset="0.8" stopColor="#000" stopOpacity={0} /><Stop offset="1" stopColor="#000" stopOpacity={0.42} /></SvgGradient>
+      <RadialGradient id={`sl${id}`} cx="0.42" cy="0.08" r="0.7"><Stop offset="0" stopColor="#fff" stopOpacity={0.4} /><Stop offset="1" stopColor="#fff" stopOpacity={0} /></RadialGradient>
+      <SvgGradient id={`sy${id}`} x1="0" y1="0" x2="0" y2="1"><Stop offset="0.6" stopColor="#000" stopOpacity={0} /><Stop offset="1" stopColor="#000" stopOpacity={0.3} /></SvgGradient>
+      <Path id={`sa${id}`} d="M17 31 Q40 24.5 63 31" />
+    </Defs>
+    <Path d="M40 6 V2.4 a3 3 0 1 1 3 -3" fill="none" stroke="#c9d3cf" strokeWidth={1.1} strokeLinecap="round" />
+    <Path d={d} fill={shirt} />
+    <G clipPath={`url(#sc${id})`}>
+      <Path d="M17 31 Q21.5 56 16 81 L21 81 Q25.5 56 21 30Z M63 31 Q58.5 56 64 81 L59 81 Q54.5 56 59 30Z" fill={trim} opacity={0.28} />
+      {gk ? <>
+        <Rect x="71" y="38" width="8" height="9" rx="3" transform="rotate(-12 75 42)" fill="#000" opacity={0.3} /><Rect x="1" y="38" width="8" height="9" rx="3" transform="rotate(12 5 42)" fill="#000" opacity={0.3} />
+        <Path d="M71 58 L80 56 L79.4 52.6 L70.6 54.6Z M9 58 L0 56 L0.6 52.6 L9.4 54.6Z" fill={trim} />
+      </> : <Path d="M78 26 L70 36 L67.6 34 L75.6 24Z M2 26 L10 36 L12.4 34 L4.4 24Z" fill={trim} />}
+      <Path d={gk ? 'M31 7.2 L18 10.2 Q9 14 5 28 M49 7.2 L62 10.2 Q71 14 75 28' : 'M31 7.2 L18 10.2 L3.2 26.2 M49 7.2 L62 10.2 L76.8 26.2'} fill="none" stroke={trim} strokeWidth={1.7} strokeLinejoin="round" />
+      {FOLDS.flatMap(([p, c, ws, ops], i) => ws.map((w, j) => <Path key={`${i}-${j}`} d={p} fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeOpacity={ops[j]} />))}
+      <Rect width="80" height="86" fill={`url(#sx${id})`} /><Rect width="80" height="86" fill={`url(#sl${id})`} /><Rect width="80" height="86" fill={`url(#sy${id})`} />
+      <Path d="M62 9 Q60 22 63 31" {...STITCH} /><Path d="M18 9 Q20 22 17 31" {...STITCH} /><Path d="M16.5 77.6 Q40 81.8 63.5 77.6" {...STITCH} />
+      {!gk && <><Path d="M76.3 24.6 L68.3 34.6" {...STITCH} /><Path d="M3.7 24.6 L11.7 34.6" {...STITCH} /></>}
+    </G>
+    <Path d={d} fill="none" stroke="#050806" strokeWidth={1.1} strokeLinejoin="round" />
+    <Path d="M28.4 4.6 Q40 10.8 51.6 4.6 L52.4 9 Q40 16 27.6 9Z" fill={trim} stroke="#050806" strokeWidth={0.6} />
+    <Path d="M28.2 7.2 Q40 13.6 51.8 7.2" fill="none" stroke={shirt} strokeWidth={0.45} />
+    <Rect x="37.6" y="11.6" width="4.8" height="3" rx="0.5" fill="#f2f2ea" opacity={0.9} />
+    <SvgText x="40" y="13.9" textAnchor="middle" fontFamily={F.num} fontSize="2.3" fill="#111">SB</SvgText>
+    {label(shirt, shirt)}{label(text)}
+    {number(tierC, tierC, 3)}{number(text)}
+  </>;
+}
+
+/** Tło karty piłkarza: stadion nocą (maszty, snopy, trybuny z kibicami, banda, murawa) i koszulka na wieszaku. Taktyki: sam snop światła. */
+function CardArt({ mm, kit, gk, name, rating }: { mm: string; kit?: Kit; gk: boolean; name: string; rating: number | null }) {
+  const id = useId().replace(/[^a-zA-Z0-9]/g, ''); // id gradientów są globalne na web
+  const lamps = (x: number) => <G key={x}>
+    <Rect x={x - 0.9} y="22" width="1.8" height="34" fill="#0e1d17" /><Rect x={x - 7} y="15" width="14" height="8" rx="1" fill="#16241e" />
+    {[0, 1, 2, 3].flatMap((i) => [0, 1].map((j) => <Circle key={`${i}${j}`} cx={x - 5.2 + i * 3.4} cy={17 + j * 3.6} r="1.2" fill="#fffbe6" />))}
+    <Ellipse cx={x} cy="19" rx="12" ry="7" fill="#fffbe6" opacity={0.16} />
+  </G>;
+  return (
+    <Svg style={StyleSheet.absoluteFill} viewBox="0 0 100 139" preserveAspectRatio="xMidYMid slice" pointerEvents="none">
+      <Defs>
+        <SvgGradient id={`k${id}`} x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor="#020806" /><Stop offset="0.55" stopColor="#071a12" /><Stop offset="1" stopColor="#0d3324" /></SvgGradient>
+        <SvgGradient id={`b${id}`} x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor="#fffbe6" stopOpacity={0.38} /><Stop offset="1" stopColor="#fffbe6" stopOpacity={0} /></SvgGradient>
+        <RadialGradient id={`f${id}`}><Stop offset="0" stopColor={mm} stopOpacity={0.55} /><Stop offset="1" stopColor={mm} stopOpacity={0} /></RadialGradient>
+        <Pattern id={`c${id}`} width="6" height="7.2" patternUnits="userSpaceOnUse">
+          <Circle cx="1" cy="1.5" r="0.75" fill={mm} /><Circle cx="4" cy="1.8" r="0.75" fill="#3f5a4f" /><Circle cx="2.5" cy="5.1" r="0.75" fill="#26392f" /><Circle cx="5.5" cy="5.4" r="0.75" fill="#3f5a4f" />
+        </Pattern>
+      </Defs>
+      <Rect width="100" height="139" fill={`url(#k${id})`} />
+      {rating != null && kit ? <>
+        <Path d="M0 50 H100 V82 H0Z" fill="#0b1712" /><Path d="M0 50 H100 V52 H0Z" fill="#132a20" /><Rect x="0" y="53" width="100" height="27" fill={`url(#c${id})`} opacity={0.85} />
+        {lamps(9)}{lamps(91)}
+        <Path d="M5 21 L13 21 L64 112 L40 112Z" fill={`url(#b${id})`} /><Path d="M95 21 L87 21 L36 112 L60 112Z" fill={`url(#b${id})`} />
+        <Rect x="0" y="80" width="100" height="4.5" fill="#050d09" />
+        <SvgText x="50" y="83.6" textAnchor="middle" fontFamily={F.num} fontSize="3.6" letterSpacing={2.4} fill={mm} opacity={0.85}>SCOREBATTLE · SCOREBATTLE · SCOREBATTLE</SvgText>
+        <Path d="M0 84.5 H100 V139 H0Z" fill="#0f3a29" /><Path d="M8 139 L28 92 H72 L92 139" fill="none" stroke="#fff" strokeOpacity={0.12} strokeWidth={0.6} />
+        <Ellipse cx="50" cy="86" rx="26" ry="3.5" fill={`url(#f${id})`} />
+        <G transform="translate(17.6 16.5) scale(0.81)"><Shirt id={id} kit={kit} gk={gk} name={name} num={rating} tierC={mm} /></G>
+        <Path d="M0 89 H100 V139 H0Z" fill="#030907" opacity={0.85} /><Path d="M0 89 H100" stroke={mm} strokeWidth={0.8} />
+      </> : <>
+        <Path d="M43 0 L57 0 L88 106 L12 106 Z" fill={`url(#b${id})`} />
+        <Ellipse cx="50" cy="104" rx="30" ry="4.5" fill={`url(#f${id})`} />
+      </>}
+    </Svg>
+  );
+}
+
+/** Karta piłkarza: stadion nocą i koszulka w barwach klubu z nazwiskiem i oceną. Rzadkość (brąz/srebro/złoto) = ramka, gwiazdki, obwódka numeru. Bez zdjęć i herbów. */
+export const Card = ({ code, name, kind, team, cost, price, rating, position, goals, assists, clean_sheets, effect, badge, on, off, onPress, onLongPress }: {
+  code: string; name: string; kind: string; team?: string | null; cost?: number; price?: number | null; rating?: number | null; position?: string | null;
   goals?: number | null; assists?: number | null; clean_sheets?: number | null;
   effect?: string; badge?: Badge; on?: boolean; off?: boolean; onPress?: () => void; onLongPress?: () => void;
 }) => {
   const r = position ? rating ?? 60 : null; // ocena z formy (sync-fixtures), nie z ceny
-  const skin = r != null ? tier(price) : kind;
-  const [a, b, ink] = SKIN[skin] ?? SKIN.tactic;
+  const t = r != null ? tier(price) : kind;
+  const skin = SKIN[t] ?? SKIN.tactic, mm = skin[3];
   const nm = r != null ? shortName(name) : name;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={name} accessibilityState={{ selected: on, disabled: off }} onPress={onPress && (() => { buzz.tap(); onPress(); })} onLongPress={onLongPress}
-      style={[s.card, on && s.cardOn, off && { opacity: 0.45 }]}>
-      <LinearGradient colors={[a, b]} start={{ x: 0, y: 0 }} end={{ x: 0.6, y: 1 }} style={StyleSheet.absoluteFill} />
-      <View style={[s.field, r == null && { backgroundColor: FIELD[kind] ?? FIELD.tactic }]}>
-        {r != null && <View style={s.stripes} pointerEvents="none">{[0, 1, 2, 3, 4, 5].map((i) => <View key={i} style={[s.stripe, i % 2 ? null : { backgroundColor: 'rgba(255,255,255,0.05)' }]} />)}</View>}
-        <LinearGradient colors={['rgba(255,255,255,0.2)', 'transparent']} end={{ x: 0.5, y: 0.45 }} style={StyleSheet.absoluteFill} pointerEvents="none" />
-        <View style={s.cardTop}>
-          <Text style={s.pos}>{r != null ? POS[position!] : KIND[kind] ?? ''}</Text>
-          {cost != null && <Text style={s.cost}>{cost}'</Text>}
-        </View>
-        <View style={s.art}>
-          {r != null
-            ? <View style={s.shirt}><Icon name="tshirt-crew" size={70} color={SHIRT[skin]} style={s.shirtIcon} /><Text style={[s.num, { color: ink }]}>{r}</Text></View>
-            : <Icon name={TACTIC_ICON[code] ?? 'star-four-points'} size={42} color={a} />}
-        </View>
-        <LinearGradient colors={[a, b]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.band, badge && { paddingBottom: 15 }]}>
-          <Text style={[s.cardName, { color: ink, fontSize: nm.length > 9 ? 14 : 17 }]} numberOfLines={1}>{nm}</Text>
-          {r != null && <Text style={[s.stats, { color: ink }]}>{position === 'GK' ? `${clean_sheets ?? 0} CK` : `${goals ?? 0} G · ${assists ?? 0} A`}</Text>}
-          {effect ? <Text style={[s.cardSub, { color: ink }]} numberOfLines={2}>{effect}</Text> : null}
-        </LinearGradient>
+      style={[s.card, { borderColor: r != null ? mm : mm + 'a6', borderWidth: r != null ? 2 : 1, boxShadow: `0 0 12px ${mm}38, 0 5px 12px rgba(0,0,0,0.5)` }, on && s.cardOn, off && { opacity: 0.45 }]}>
+      <CardArt mm={mm} kit={r != null ? kitFor(team, position === 'GK') : undefined} gk={position === 'GK'} name={nm} rating={r} />
+      <View style={[s.cardInner, { borderColor: mm + '38' }]} pointerEvents="none" />
+      <View style={s.cardTop}>
+        <View style={s.iconRow}><Icon name={r != null ? POS_ICON[position!] ?? 'soccer' : TACTIC_ICON[code] ?? 'star-four-points'} size={12} color={mm} />
+          <Text style={[s.pos, { color: mm }]}>{r != null ? POS[position!] : KIND[kind] ?? ''}</Text></View>
+        {STARS[t] ? <View style={s.stars}>{Array.from({ length: STARS[t] }, (_, i) => <Icon key={i} name="star-outline" size={9} color={mm} />)}</View> : null}
+        {cost != null ? <Text style={s.cost}>{cost}'</Text> : <View />}
+      </View>
+      {r == null && <View style={s.art}><Icon name={TACTIC_ICON[code] ?? 'star-four-points'} size={46} color={mm} style={{ textShadowColor: mm, textShadowRadius: 14 }} /></View>}
+      <View style={[s.cardBottom, badge && { paddingBottom: 18 }]}>
+        <Text style={[s.cardName, { fontSize: nm.length > 9 ? 14 : 17 }]} numberOfLines={1}>{nm}</Text>
+        {r != null && <View style={s.stats}>
+          {position === 'GK' ? <View style={s.stat}><Icon name="shield-half-full" size={11} color={mm} /><Text style={[s.statT, { color: mm }]}>{clean_sheets ?? 0} CK</Text></View>
+            : <><View style={s.stat}><Icon name="soccer" size={11} color={mm} /><Text style={[s.statT, { color: mm }]}>{goals ?? 0}</Text></View>
+              <View style={s.stat}><Icon name="share" size={11} color={mm} /><Text style={[s.statT, { color: mm }]}>{assists ?? 0}</Text></View></>}
+        </View>}
+        {effect ? <Text style={s.cardSub} numberOfLines={r != null ? 1 : 3}>{effect}</Text> : null}
       </View>
       {badge && <Text style={[s.badge, { backgroundColor: BADGE[badge.tone], color: badge.tone === 'warn' ? C.accentInk : '#fff' }]}>{badge.text}</Text>}
     </Pressable>
@@ -194,22 +284,20 @@ const s = StyleSheet.create({
   chip: { borderWidth: 1, borderColor: C.line, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 5 },
   chipOn: { backgroundColor: C.accent, borderColor: C.accent },
   chipText: { color: C.fg, fontWeight: '600', fontSize: 13 },
-  card: { width: '100%', aspectRatio: 0.72, padding: 3, borderRadius: 10, overflow: 'hidden', boxShadow: '0 4px 12px rgba(0,0,0,0.45)' },
-  cardOn: { borderWidth: 3, borderColor: C.accent, padding: 0, transform: [{ translateY: -4 }], boxShadow: `0 0 14px ${tint(0.7)}` },
-  field: { flex: 1, borderRadius: 7, overflow: 'hidden', backgroundColor: '#12402e' },
-  stripes: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, flexDirection: 'row' },
-  stripe: { flex: 1 },
-  cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 6, paddingTop: 6 },
-  pos: { color: '#fff', fontFamily: F.display, fontSize: 12, lineHeight: 15, letterSpacing: 0.5, backgroundColor: 'rgba(0,0,0,0.4)', paddingHorizontal: 4, borderRadius: 3, overflow: 'hidden' },
-  cost: { color: C.accent, fontFamily: F.display, fontSize: 15, lineHeight: 17 },
+  card: { width: '100%', aspectRatio: 0.72, borderRadius: 12, borderWidth: 1, overflow: 'hidden', backgroundColor: INK },
+  cardOn: { borderWidth: 3, borderColor: C.accent, transform: [{ translateY: -4 }], boxShadow: `0 0 14px ${tint(0.7)}` },
+  cardInner: { position: 'absolute', top: 3, left: 3, right: 3, bottom: 3, borderWidth: 1, borderRadius: 9 },
+  cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 7, paddingTop: 6 },
+  pos: { fontFamily: F.display, fontSize: 12, lineHeight: 14, letterSpacing: 0.6 },
+  stars: { flexDirection: 'row', gap: 1 },
+  cost: { color: C.accent, fontFamily: F.display, fontSize: 13, lineHeight: 15 },
   art: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  shirt: { alignItems: 'center', justifyContent: 'center' },
-  shirtIcon: { textShadowColor: 'rgba(0,0,0,0.45)', textShadowRadius: 6, textShadowOffset: { width: 0, height: 2 } },
-  num: { position: 'absolute', top: 22, fontFamily: F.display, fontSize: 26, lineHeight: 28 },
-  band: { paddingHorizontal: 4, paddingTop: 3, paddingBottom: 5, alignItems: 'center' },
-  cardName: { alignSelf: 'stretch', textAlign: 'center', fontFamily: F.heavy, lineHeight: 19, textTransform: 'uppercase' },
-  stats: { fontSize: 10, fontWeight: '800', letterSpacing: 0.3 },
-  cardSub: { fontSize: 9, lineHeight: 11, fontWeight: '600', textAlign: 'center', opacity: 0.85 },
+  cardBottom: { marginTop: 'auto', alignItems: 'center', paddingHorizontal: 4, paddingBottom: 7 },
+  cardName: { alignSelf: 'stretch', textAlign: 'center', color: '#fff', fontFamily: F.num, lineHeight: 19, textTransform: 'uppercase', textShadowColor: '#000', textShadowRadius: 6 },
+  stats: { flexDirection: 'row', gap: 8, marginTop: 1 },
+  stat: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  statT: { fontFamily: F.display, fontSize: 12, lineHeight: 14 },
+  cardSub: { color: C.muted, fontSize: 9, lineHeight: 11, fontWeight: '600', textAlign: 'center', marginTop: 1 },
   badge: { position: 'absolute', bottom: 3, alignSelf: 'center', fontSize: 9, fontWeight: '800', paddingHorizontal: 6, paddingVertical: 1, borderRadius: 999, overflow: 'hidden' },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   secs: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 14 },

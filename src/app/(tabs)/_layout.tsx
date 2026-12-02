@@ -4,8 +4,12 @@ import { Icon, type IconName } from '../../components/ui';
 import { C, tint } from '../../lib/theme';
 import { Tutorial } from '../../components/Tutorial';
 
+// Ikony zakładek w kółkach; aktywna ma obwódkę i poświatę w kolorze akcentu.
 const tab = (title: string, icon: IconName) => ({
-  title, tabBarIcon: ({ color, focused }: { color: ColorValue; focused: boolean }) => <Icon name={icon} size={24} color={color} style={focused ? { textShadowColor: tint(0.7), textShadowRadius: 8 } : undefined} />,
+  title, tabBarIcon: ({ color, focused }: { color: ColorValue; focused: boolean }) => (
+    <View style={{ width: 30, height: 30, borderRadius: 15, borderWidth: 1.5, borderColor: focused ? C.accent : C.line, alignItems: 'center', justifyContent: 'center', boxShadow: focused ? `0 0 10px ${tint(0.4)}` : undefined }}>
+      <Icon name={icon} size={16} color={color} />
+    </View>),
 });
 
 export default function TabsLayout() {
