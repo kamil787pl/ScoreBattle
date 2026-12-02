@@ -5,7 +5,7 @@ import { Box, Btn, Eyebrow, H1, Icon, type IconName, Notice, P, POS_ICON, Screen
 import { CountUp, Flip, GoalBanner, Overlay, Rise, Roll, Ticker } from '../../../components/fx';
 import { markSeen, wasSeen } from '../../../lib/seen';
 import { supabase } from '../../../lib/supabase';
-import { C, F } from '../../../lib/theme';
+import { C, F, tint } from '../../../lib/theme';
 import type { DuelView, Match } from '../../../lib/useDuel';
 import { type DuelRow, RESULT, loadNicks, mySide, resultOf } from '../../../lib/history';
 import { COINS, coinsFor, goalValue, outcomeOf, type LogEntry } from '../../../../supabase/functions/_shared/rules.ts';
@@ -248,7 +248,7 @@ const Tile = ({ name, icon, mine }: { name: string; icon: IconName; mine: boolea
 );
 
 const st = StyleSheet.create({
-  ovH: { color: C.accent, fontFamily: F.display, fontSize: 40, lineHeight: 42, textAlign: 'center', textTransform: 'uppercase', textShadowColor: 'rgba(255,176,0,0.7)', textShadowRadius: 12 },
+  ovH: { color: C.accent, fontFamily: F.display, fontSize: 40, lineHeight: 42, textAlign: 'center', textTransform: 'uppercase', textShadowColor: tint(0.7), textShadowRadius: 12 },
   ovSub: { color: C.muted, fontSize: 13, textAlign: 'center' },
   side: { color: C.loss, fontFamily: F.display, fontSize: 22, lineHeight: 24, textTransform: 'uppercase' },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

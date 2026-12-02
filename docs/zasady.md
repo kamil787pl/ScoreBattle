@@ -66,7 +66,7 @@ Od 1.12 gramy każdą kolejkę, także w środku tygodnia. Terminy liczą się o
 
 ## Wygląd i prawo
 
-- Szata "Tablica wyników": czarna tablica LED, bursztynowe świecące cyfry (#ffb000), font Teko.
+- Szata "Stadion nocą": ciemna murawa w pasy, światło reflektorów, limonkowy akcent (#d7f25a), font Barlow Condensed. Karta piłkarza to koszulka z oceną zamiast numeru, w kolorze brązu, srebra albo złota.
 - Karty: własny wzór, tylko imię, nazwisko, pozycja, drużyna tekstem i statystyki. Bez zdjęć piłkarzy, herbów, strojów i logo ligi; nie kopiujemy wyglądu kart FIFA/EA FC.
 - Kursy pokazujemy bez nazw i logo bukmacherów.
 

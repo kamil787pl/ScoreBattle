@@ -1,11 +1,11 @@
 import { type ColorValue, View } from 'react-native';
 import { Tabs } from 'expo-router/js-tabs';
 import { Icon, type IconName } from '../../components/ui';
-import { C } from '../../lib/theme';
+import { C, tint } from '../../lib/theme';
 import { Tutorial } from '../../components/Tutorial';
 
 const tab = (title: string, icon: IconName) => ({
-  title, tabBarIcon: ({ color, focused }: { color: ColorValue; focused: boolean }) => <Icon name={icon} size={24} color={color} style={focused ? { textShadowColor: 'rgba(255,176,0,0.7)', textShadowRadius: 8 } : undefined} />,
+  title, tabBarIcon: ({ color, focused }: { color: ColorValue; focused: boolean }) => <Icon name={icon} size={24} color={color} style={focused ? { textShadowColor: tint(0.7), textShadowRadius: 8 } : undefined} />,
 });
 
 export default function TabsLayout() {

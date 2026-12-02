@@ -129,8 +129,8 @@ export function Ticker({ text }: { text: string }) {
 }
 
 const fx = StyleSheet.create({
-  back: { borderTopLeftRadius: 16, borderBottomRightRadius: 16, borderTopRightRadius: 4, borderBottomLeftRadius: 4, backgroundColor: '#161006', borderWidth: 2, borderColor: '#7a5400', alignItems: 'center', justifyContent: 'center' },
-  backT: { color: '#7a5400', fontFamily: F.display, fontSize: 30 },
+  back: { borderRadius: 10, backgroundColor: C.surface2, borderWidth: 2, borderColor: C.line, alignItems: 'center', justifyContent: 'center' },
+  backT: { color: C.line, fontFamily: F.display, fontSize: 30 },
   dim: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.86)' },
   center: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', padding: 16 },
   sheet: { width: '100%', maxWidth: 440, gap: 14 },

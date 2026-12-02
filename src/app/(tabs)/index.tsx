@@ -4,7 +4,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { Box, Btn, Eyebrow, H1, Icon, type IconName, Notice, P, Score, Screen, Title } from '../../components/ui';
 import { fmt, useDuel } from '../../lib/useDuel';
 import { type DuelRow, RESULT, loadDuels, loadNicks, mySide, resultOf } from '../../lib/history';
-import { C, F } from '../../lib/theme';
+import { C, F, tint } from '../../lib/theme';
 import { COINS, PICKS_PER_PLAYER } from '../../../supabase/functions/_shared/rules.ts';
 
 /** "2 dni 6 h", "5 h 20 min", "12 min" */
@@ -66,7 +66,7 @@ export default function Start() {
               const done = nowAt < 0 || i < nowAt, on = i === nowAt;
               return (
                 <View key={label} style={st.tlStep}>
-                  <View style={[st.dot, done && { borderColor: C.win }, on && { backgroundColor: C.accent, borderColor: C.accent, boxShadow: '0 0 12px rgba(255,176,0,0.6)' }]}>
+                  <View style={[st.dot, done && { borderColor: C.win }, on && { backgroundColor: C.accent, borderColor: C.accent, boxShadow: `0 0 12px ${tint(0.6)}` }]}>
                     <Icon name={done ? 'check-bold' : icon} size={16} color={on ? C.accentInk : done ? C.win : C.muted} />
                   </View>
                   <Text style={[st.tlWhen, on && { color: C.fg }]}>{fmt(t).split(',')[0]}</Text>

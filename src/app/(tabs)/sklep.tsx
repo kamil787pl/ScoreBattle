@@ -4,7 +4,7 @@ import { useFocusEffect } from 'expo-router';
 import { Box, Btn, Card, CardSections, Chip, Coin, Eyebrow, H1, Icon, Notice, P, POS_ICON, Screen, Title, coinsChanged } from '../../components/ui';
 import { Flip, Overlay, buzz } from '../../components/fx';
 import { errText, supabase } from '../../lib/supabase';
-import { C, F } from '../../lib/theme';
+import { C, F, tint } from '../../lib/theme';
 import { DECK_SIZE, TACTIC_PRICE, TIER_PRICE, sellPrice } from '../../../supabase/functions/_shared/rules.ts';
 
 interface Item { code: string; kind: string; name: string; price: number; rating: number | null; goals: number | null; assists: number | null; clean_sheets: number | null; cost: number; team_name: string | null; position: string | null; description: string }
@@ -125,8 +125,8 @@ const st = StyleSheet.create({
   input: { flex: 1, paddingHorizontal: 4, paddingVertical: 9, color: C.fg, fontSize: 14 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  new: { color: C.accent, fontFamily: F.display, fontSize: 36, lineHeight: 38, textAlign: 'center', textTransform: 'uppercase', textShadowColor: 'rgba(255,176,0,0.7)', textShadowRadius: 12 },
+  new: { color: C.accent, fontFamily: F.display, fontSize: 36, lineHeight: 38, textAlign: 'center', textTransform: 'uppercase', textShadowColor: tint(0.7), textShadowRadius: 12 },
   reveal: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10 },
-  slot: { borderTopLeftRadius: 16, borderBottomRightRadius: 16, boxShadow: '0 0 26px rgba(255,176,0,0.45)' },
+  slot: { borderRadius: 10, boxShadow: `0 0 26px ${tint(0.45)}` },
   sum: { color: C.accent, fontFamily: F.display, fontSize: 24, lineHeight: 26 },
 });

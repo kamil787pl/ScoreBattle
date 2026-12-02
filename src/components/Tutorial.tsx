@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { supabase } from '../lib/supabase';
-import { C, F, glow } from '../lib/theme';
+import { C, F, glow, tint } from '../lib/theme';
 import { Btn, Card, Icon, type IconName, TACTIC_ICON } from './ui';
 import { CountUp, Flip, GoalBanner, Rise, Roll, buzz } from './fx';
 import { BANS_PER_PLAYER, COINS, DECK_SIZE, sellPrice, HAND_SIZE, TACTIC_PRICE, cardCost, coinsFor, goalValue, MATCHES_PER_ROUND, MINUTES_PER_WEEKEND, PICKS_PER_PLAYER, RISKY_ODDS, SPY_COST, TIER_PRICE } from '../../supabase/functions/_shared/rules.ts';
@@ -96,7 +96,7 @@ function DemoGoal() {
       <View style={st.table}>
         <Text style={st.tableH}>TWOJA LIGA · TABELA</Text>
         {rows.map(([n, p, me], k) => (
-          <Rise key={n} delay={150 + k * 120} from={10} style={[st.tRow, me && { backgroundColor: 'rgba(255,176,0,0.12)' }]}>
+          <Rise key={n} delay={150 + k * 120} from={10} style={[st.tRow, me && { backgroundColor: tint(0.12) }]}>
             <Text style={st.tPos}>{k + 1}.</Text><Text style={[st.tName, me && { color: C.accent }]}>{n}</Text><Text style={st.tPts}>{p} pkt</Text>
           </Rise>))}
       </View>
@@ -374,7 +374,7 @@ function DemoFlow() {
       </Rise>
       <View style={st.legendRow}>
         <View style={[st.dotL, { borderColor: C.accent }]} /><Text style={st.hint2}>talia</Text>
-        <View style={[st.dotL, { backgroundColor: 'rgba(255,176,0,0.45)', borderColor: C.accent }]} /><Text style={st.hint2}>ręka</Text>
+        <View style={[st.dotL, { backgroundColor: tint(0.45), borderColor: C.accent }]} /><Text style={st.hint2}>ręka</Text>
         <View style={[st.dotL, { backgroundColor: C.win, borderColor: C.win }]} /><Text style={st.hint2}>zagrane</Text>
       </View>
       {ph === FLOW.length - 1 && <Pressable onPress={() => { setAuto(true); setPh(0); }} accessibilityRole="button" style={{ alignSelf: 'center' }}><Text style={st.link}>Pokaż jeszcze raz</Text></Pressable>}
@@ -559,7 +559,7 @@ const st = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   title: { color: C.fg, fontFamily: F.display, fontSize: 34, lineHeight: 36, textTransform: 'uppercase', flex: 1 },
   text: { color: C.fg, fontSize: 16, lineHeight: 23 },
-  why: { flexDirection: 'row', gap: 8, backgroundColor: 'rgba(255,176,0,0.08)', borderLeftWidth: 3, borderLeftColor: C.accent, borderRadius: 8, padding: 10 },
+  why: { flexDirection: 'row', gap: 8, backgroundColor: tint(0.08), borderLeftWidth: 3, borderLeftColor: C.accent, borderRadius: 8, padding: 10 },
   whyT: { color: C.fg, fontSize: 14, lineHeight: 20, flex: 1 },
   hint: { color: C.muted, fontSize: 14, lineHeight: 19, textAlign: 'center' },
   hint2: { color: C.muted, fontSize: 13.5, lineHeight: 18 },
@@ -599,7 +599,7 @@ const st = StyleSheet.create({
   minis: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center' },
   mini: { width: 28, height: 38, borderRadius: 5, borderWidth: 1.5, borderColor: C.line, backgroundColor: C.surface2, alignItems: 'center', justifyContent: 'center' },
   miniDeck: { borderColor: C.accent },
-  miniHand: { borderColor: C.accent, backgroundColor: 'rgba(255,176,0,0.45)', transform: [{ translateY: -4 }] },
+  miniHand: { borderColor: C.accent, backgroundColor: tint(0.45), transform: [{ translateY: -4 }] },
   miniPlay: { borderColor: C.win, backgroundColor: C.win, transform: [{ translateY: -6 }] },
   miniSold: { borderColor: C.loss, backgroundColor: 'rgba(255,71,71,0.15)', opacity: 0.6 },
   miniNew: { borderColor: C.accent, backgroundColor: C.accent },
