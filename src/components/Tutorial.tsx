@@ -6,7 +6,7 @@ import { supabase } from '../lib/supabase';
 import { C, F, glow } from '../lib/theme';
 import { Btn, Card, Icon, type IconName } from './ui';
 import { CountUp, Flip, GoalBanner, Rise, Roll, buzz } from './fx';
-import { BANS_PER_PLAYER, COINS, coinsFor, goalValue, MATCHES_PER_ROUND, MINUTES_PER_WEEKEND, PICKS_PER_PLAYER, RISKY_ODDS, TIER_PRICE } from '../../supabase/functions/_shared/rules.ts';
+import { BANS_PER_PLAYER, COINS, coinsFor, goalValue, MATCHES_PER_ROUND, MINUTES_PER_WEEKEND, PICKS_PER_PLAYER, RISKY_ODDS, SPY_COST, TIER_PRICE } from '../../supabase/functions/_shared/rules.ts';
 
 // Otwieranie z dowolnego miejsca (profil, ekran zasad). Flaga na wypadek, gdy zakładki jeszcze nie są zamontowane.
 const openers = new Set<() => void>();
@@ -114,13 +114,33 @@ const outOf = ([h, a]: [number, number]) => (h > a ? 0 : h === a ? 1 : 2);
 const PAIRS: [string, boolean][] = [['City–Brighton', true], ['Arsenal–Chelsea', false], ['Liverpool–Everton', true], ['Villa–Newcastle', false], ['Fulham–Brentford', false],
   ['Spurs–West Ham', false], ['Forest–Wolves', false], ['Palace–Hull', false], ['Bournem.–Coventry', false], ['United–Ipswich', true]];
 const BANNED_FOR_ME = ['Liverpool–Everton', 'United–Ipswich'];
+// Najmocniejsze karty w ręce Oli (pokazuje je szpieg): [piłkarz, drużyna, mecz]
+const OLA_CARDS: [string, string, string][] = [['Mohamed Salah', 'Liverpool', 'Liverpool–Everton'], ['Bukayo Saka', 'Arsenal', 'Arsenal–Chelsea']];
 function DemoBans() {
   const [out, setOut] = useState<string[]>(demo.bans);
   useEffect(() => { demo.bans = out; }, [out]);
   const full = out.length === BANS_PER_PLAYER;
   const easy = out.filter((p) => PAIRS.find((x) => x[0] === p)?.[1]).length;
+  const [spy, setSpy] = useState(false);
   return (
     <View style={{ gap: 8 }}>
+      {!spy ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Wyślij szpiega" onPress={() => { buzz.hit(); setSpy(true); }} style={st.spyBtn}>
+          <Icon name="incognito" size={20} color={C.accent} />
+          <Text style={st.spyT}>Wyślij szpiega ({SPY_COST}'): podejrzyj 2 najmocniejsze karty Oli</Text>
+        </Pressable>
+      ) : (
+        <View style={st.spyBox}>
+          <Text style={st.revealH}>SZPIEG: W RĘCE OLI SĄ</Text>
+          <View style={{ flexDirection: 'row', gap: 8 }}>{OLA_CARDS.map(([n, team], k) => (
+            <Flip key={n} delay={150 + k * 300} style={{ flex: 1 }}>
+              <View style={[st.pair, { width: '100%', borderColor: C.accent }]}>
+                <View style={{ flex: 1 }}><Text style={st.pairT}>{n}</Text><Text style={st.hint2}>{team}</Text></View>
+              </View>
+            </Flip>))}</View>
+          <Text style={st.hint2}>Skreśl ich mecze, a te karty Oli nie zapunktują.</Text>
+        </View>
+      )}
       <View style={st.grid}>{PAIRS.slice(0, MATCHES_PER_ROUND).map(([p, fav]) => {
         const on = out.includes(p);
         return (
@@ -128,7 +148,7 @@ function DemoBans() {
             onPress={() => { buzz.tap(); setOut(on ? out.filter((x) => x !== p) : full ? out : [...out, p]); }}
             style={[st.pair, on && { borderColor: C.loss, backgroundColor: 'rgba(255,71,71,0.12)' }, full && !on && { opacity: 0.5 }]}>
             <Text style={[st.pairT, on && { color: C.loss, textDecorationLine: 'line-through' }]} numberOfLines={1}>{p}</Text>
-            {fav && <Text style={st.fav}>łatwy</Text>}
+            {spy && OLA_CARDS.some((c) => c[2] === p) ? <Icon name="incognito" size={13} color={C.accent} /> : fav && <Text style={st.fav}>łatwy</Text>}
           </Pressable>);
       })}</View>
       <Hint done={full}>{!full ? `Stuknij ${BANS_PER_PLAYER - out.length} ${out.length ? 'mecz' : 'mecze'}, które zabierasz Oli. Ola w tym samym czasie, też w ciemno, skreśla 2 mecze Tobie.`
@@ -247,6 +267,10 @@ function settleDemo(): Ev[] {
     if (hit && mur) { mur = false; ev.push({ sec: 'Typy Oli', what: res(m), eff: `Typ Oli „${L[p]}”: trafiony, ale Twój Mur kasuje tego gola`, me: 0, opp: g - 1 }); continue; }
     ev.push({ sec: 'Typy Oli', what: res(m), eff: hit ? `Typ Oli „${L[p]}”: trafiony, +${g} dla Oli` : `Typ Oli „${L[p]}”: pudło, 0`, me: 0, opp: g });
   }
+  // karta Oli: Salah strzela w meczu Liverpoolu, chyba że skreśliłeś jej ten mecz
+  ev.push(demo.bans.includes('Liverpool–Everton')
+    ? { sec: 'Karty Oli', what: 'Liverpool 2:0 Everton, Salah strzelił', eff: 'Karta Oli: Salah 0, bo skreśliłeś jej ten mecz', me: 0, opp: 0 }
+    : { sec: 'Karty Oli', what: 'Liverpool 2:0 Everton, Salah strzelił', eff: 'Karta Oli: Salah +2 dla Oli', me: 0, opp: 2 });
   return ev;
 }
 function DemoSettle() {
@@ -274,11 +298,11 @@ function DemoSettle() {
         {(n === 0 || shown[n - 1].sec !== e.sec) && <Text style={st.secH}>{e.sec.toUpperCase()}</Text>}
         <Rise from={12} style={st.ev}>
           <Text style={st.evWhat}>{e.what}</Text>
-          <Text style={[st.evEff, { color: e.eff.includes('pudło') ? C.muted : e.eff.includes('Oli') && !e.eff.includes('Mur') ? C.loss : C.win }]}>{e.eff}</Text>
+          <Text style={[st.evEff, { color: e.opp > 0 ? C.loss : e.me > 0 || /Mur|skreśliłeś/.test(e.eff) ? C.win : C.muted }]}>{e.eff}</Text>
         </Rise></View>))}
       {done && <View style={st.sum}>
         <Text style={st.sumT}>Ty: {ev.filter((e) => e.sec === 'Twoje typy').reduce((s, e) => s + e.me, 0)} z typów + {ev.filter((e) => e.sec === 'Twoje karty').reduce((s, e) => s + e.me, 0)} z kart = <Text style={{ color: C.accent }}>{me}</Text></Text>
-        <Text style={st.sumT}>Ola: {opp} z typów{demo.cards.includes('m') && ev.some((e) => e.eff.includes('Mur')) ? ' (po Murze)' : ''} = <Text style={{ color: C.accent }}>{opp}</Text></Text>
+        <Text style={st.sumT}>Ola: {ev.filter((e) => e.sec === 'Typy Oli').reduce((s, e) => s + e.opp, 0)} z typów{ev.some((e) => e.eff.includes('Mur')) ? ' (po Murze)' : ''} + {ev.filter((e) => e.sec === 'Karty Oli').reduce((s, e) => s + e.opp, 0)} z kart = <Text style={{ color: C.accent }}>{opp}</Text></Text>
       </View>}
       {done && <Rise from={8}><Text style={[st.win, { textAlign: 'center', color: me > opp ? C.win : me === opp ? C.draw : C.loss }]}>
         KONIEC: {me > opp ? 'WYGRYWASZ' : me === opp ? 'REMIS' : 'PRZEGRYWASZ'} {me}:{opp}</Text></Rise>}
@@ -325,7 +349,8 @@ const STEPS: { eyebrow: string; icon: IconName; title: string; text: string[]; w
       'Nikt tu nie kopie piłki. Gole strzelasz, przewidując wyniki prawdziwych meczów. Kto ma więcej goli, wygrywa i rośnie w tabeli.'],
     why: 'Nic nie obstawiasz i nie płacisz. To gra o tabelę i o to, kto lepiej zna się na piłce. Przejdźmy razem jedną kolejkę.', Demo: DemoGoal },
   { eyebrow: 'Krok 1 · do 24 h przed meczami', icon: 'close-circle-outline', title: 'Zabierz rywalowi 2 mecze',
-    text: [`Kolejka ma ${MATCHES_PER_ROUND} meczów. Najpierw każde z Was skreśla drugiemu ${BANS_PER_PLAYER} z nich. Skreślonego meczu rywal nie może typować.`],
+    text: [`Kolejka ma ${MATCHES_PER_ROUND} meczów. Najpierw każde z Was skreśla drugiemu ${BANS_PER_PLAYER} z nich. Skreślonego meczu rywal nie może typować, a jego piłkarze z tego meczu nie punktują.`,
+      'Do końca skreśleń możesz jeszcze kupić piłkarzy i wymienić karty w ręce. Potem ręka się zamyka, a nowy piłkarz zagra od następnej kolejki.'],
     why: 'Zabierasz Oli łatwe gole. Ona robi to samo Tobie. Skreślenia obu stron odkrywają się zaraz po terminie, przed typowaniem.', Demo: DemoBans },
   { eyebrow: 'Krok 2 · do pierwszego meczu', icon: 'ticket-outline', title: `Wytypuj ${PICKS_PER_PLAYER} mecze`,
     text: [`Typ to Twoje przewidywanie wyniku. Z 8 meczów, które Ci zostały, wybierz ${PICKS_PER_PLAYER} i przy każdym stuknij 1, X albo 2. Trafiony typ = 1 gol, z płomieniem (kurs ${RISKY_ODDS.toFixed(2)}+) = 2 gole.`],
@@ -394,6 +419,9 @@ const st = StyleSheet.create({
   secH: { color: C.muted, fontSize: 11, fontWeight: '800', letterSpacing: 1, marginTop: 4 },
   sum: { backgroundColor: C.surface, borderRadius: 10, borderWidth: 1, borderColor: C.accent, padding: 10, gap: 2 },
   sumT: { color: C.fg, fontSize: 14, fontWeight: '700' },
+  spyBtn: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderStyle: 'dashed', borderColor: C.accent, borderRadius: 10, padding: 10 },
+  spyT: { color: C.fg, fontSize: 13.5, fontWeight: '700', flex: 1 },
+  spyBox: { gap: 8, backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.accent, padding: 10 },
   reveal: { gap: 8, backgroundColor: C.surface, borderRadius: 12, borderWidth: 1, borderColor: C.loss, padding: 10 },
   revealH: { color: C.fg, fontSize: 12, fontWeight: '800', letterSpacing: 1 },
   ev: { backgroundColor: C.surface, borderRadius: 10, borderWidth: 1, borderColor: C.line, paddingVertical: 7, paddingHorizontal: 10 },
