@@ -172,8 +172,87 @@ function Shirt({ id, kit, gk, name, num, tierC }: { id: string; kit: Kit; gk: bo
   </>;
 }
 
-/** Tło karty piłkarza: stadion nocą (maszty, snopy, trybuny z kibicami, banda, murawa) i koszulka na wieszaku. Taktyki: sam snop światła. */
-function CardArt({ mm, kit, gk, name, rating }: { mm: string; kit?: Kit; gk: boolean; name: string; rating: number | null }) {
+// Ilustracje taktyk rysowane kodem: pokazują, co taktyka robi. Układ 80x70, kontur jak na koszulce.
+const OL = '#050806';
+const BallSvg = ({ x, y, r = 5 }: { x: number; y: number; r?: number }) => <G>
+  <Circle cx={x} cy={y} r={r} fill="#f4f7f5" stroke={OL} strokeWidth={1} />
+  <Path d={`M${x} ${y - r * 0.42} l${r * 0.4} ${r * 0.3} -${r * 0.16} ${r * 0.46} h-${r * 0.48} l-${r * 0.16} -${r * 0.46}z`} fill={OL} />
+</G>;
+const Arrow = ({ d, head, c, w = 3.2 }: { d: string; head: [number, number, number]; c: string; w?: number }) => { // head: x, y, kąt w stopniach
+  const [x, y, a] = head;
+  return <G>
+    <Path d={d} fill="none" stroke={OL} strokeWidth={w + 2} strokeLinecap="round" /><Path d={d} fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" />
+    <Path d="M0 -5 L7 0 L0 5Z" transform={`translate(${x} ${y}) rotate(${a})`} fill={c} stroke={OL} strokeWidth={1} strokeLinejoin="round" />
+  </G>;
+};
+const Speed = ({ x, y, c }: { x: number; y: number; c: string }) => <Path d={`M${x} ${y} h-9 M${x - 2} ${y + 4} h-11 M${x} ${y + 8} h-8`} stroke={c} strokeWidth={1.4} strokeLinecap="round" opacity={0.7} />;
+const Mini = ({ x, y, c, skin }: { x: number; y: number; c: string; skin: string }) => <G>
+  <Path d={`M${x - 3} ${y + 30} v12 M${x + 3} ${y + 30} v12`} stroke={OL} strokeWidth={4.6} strokeLinecap="round" />
+  <Path d={`M${x - 3} ${y + 30} v12 M${x + 3} ${y + 30} v12`} stroke="#e9eef0" strokeWidth={2.8} strokeLinecap="round" />
+  <Rect x={x - 7.5} y={y + 7} width="15" height="18" rx="5" fill={c} stroke={OL} strokeWidth={1} />
+  <Rect x={x - 6.5} y={y + 23} width="13" height="8" rx="2" fill="#16241e" stroke={OL} strokeWidth={1} />
+  <Path d={`M${x - 7} ${y + 16} Q${x} ${y + 21} ${x + 7} ${y + 16}`} fill="none" stroke={OL} strokeWidth={4.4} strokeLinecap="round" />
+  <Path d={`M${x - 7} ${y + 16} Q${x} ${y + 21} ${x + 7} ${y + 16}`} fill="none" stroke={skin} strokeWidth={2.6} strokeLinecap="round" />
+  <Circle cx={x} cy={y + 1.5} r="5.6" fill={skin} stroke={OL} strokeWidth={1} />
+  <Path d={`M${x - 5.4} ${y + 0.5} Q${x} ${y - 6.5} ${x + 5.4} ${y + 0.5} Q${x} ${y - 2} ${x - 5.4} ${y + 0.5}Z`} fill="#2b1d14" />
+</G>;
+const TACTIC_ART: Record<string, (c: string) => ReactNode> = {
+  pewniak: (c) => <G>
+    <G transform="rotate(-8 34 34)">
+      <Rect x="12" y="6" width="42" height="56" rx="3" fill="#f2f2ea" stroke={OL} strokeWidth={1.1} />
+      <Path d="M12 16 H54" stroke={OL} strokeWidth={0.6} strokeDasharray="1.4 1.2" />
+      <SvgText x="33" y="13.6" textAnchor="middle" fontFamily={F.num} fontSize="5" fill="#16241e" letterSpacing={0.6}>KUPON</SvgText>
+      {[0, 1, 2, 3].map((r) => <G key={r}>
+        <Rect x="16" y={21 + r * 9.5} width="18" height="2.4" rx="1" fill="#9aa6a0" />
+        {[0, 1, 2].map((k) => <Rect key={k} x={38 + k * 5.4} y={19.4 + r * 9.5} width="4.4" height="5" rx="0.8" fill={(r + k) % 3 === 1 ? c : 'none'} stroke="#16241e" strokeWidth={0.6} />)}
+      </G>)}
+    </G>
+    <G transform="rotate(14 56 48)">
+      <Circle cx="56" cy="48" r="15" fill={c} fillOpacity={0.18} stroke={c} strokeWidth={2.6} />
+      <Circle cx="56" cy="48" r="11.6" fill="none" stroke={c} strokeWidth={0.8} />
+      <Path d="M49 48 L54 53.5 L63.5 41.5" fill="none" stroke={OL} strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M49 48 L54 53.5 L63.5 41.5" fill="none" stroke={c} strokeWidth={3.6} strokeLinecap="round" strokeLinejoin="round" />
+    </G>
+  </G>,
+  kontra: (c) => <G>
+    <Path d="M46 2 L22 38 H37 L28 68 L62 24 H45 L55 2Z" fill={c} stroke={OL} strokeWidth={1.3} strokeLinejoin="round" />
+    <Path d="M46 6 L28 34 H34" fill="none" stroke="#fff" strokeOpacity={0.55} strokeWidth={1.2} strokeLinecap="round" />
+    <BallSvg x={14} y={58} r={6} /><Speed x={6} y={53} c={c} />
+    <Path d="M62 56 l8 -8 M64 63 l10 -10" stroke={c} strokeWidth={1.6} strokeLinecap="round" opacity={0.7} />
+  </G>,
+  mur: (c) => <G>
+    {[[9, '#e9b48f'], [26, '#8d5a3b'], [43, '#f6d2b5'], [60, '#c98b62']].map(([x, sk], i) => <Mini key={i} x={(x as number) + 6} y={14} c={c} skin={sk as string} />)}
+    <BallSvg x={71} y={7} r={4.6} /><Path d="M64 4 l-7 -2 M64 9 l-8 0" stroke="#fff" strokeWidth={1.2} strokeLinecap="round" opacity={0.6} />
+  </G>,
+  przechwyt: (c) => <G>
+    <Path d="M10 58 L68 14" stroke="#ff5a4f" strokeWidth={1.6} strokeDasharray="3 2.4" />
+    <Circle cx="10" cy="58" r="5" fill="#ff5a4f" stroke={OL} strokeWidth={1} /><Circle cx="68" cy="14" r="5" fill="#ff5a4f" stroke={OL} strokeWidth={1} />
+    <Circle cx="39" cy="36" r="11" fill={c} fillOpacity={0.2} stroke={c} strokeWidth={2} />
+    <BallSvg x={39} y={36} r={5.4} />
+    <Arrow d="M46 44 Q58 60 70 60" head={[70, 60, 0]} c={c} />
+  </G>,
+  faul: (c) => <G>
+    <Rect x="42" y="4" width="22" height="31" rx="2.5" fill="#e5322d" stroke={OL} strokeWidth={1.1} transform="rotate(22 53 20)" />
+    <Rect x="38" y="6" width="22" height="31" rx="2.5" fill="#f5c518" stroke={OL} strokeWidth={1.1} transform="rotate(6 49 22)" />
+    <Path d="M14 30 Q8 14 24 10 Q40 8 44 22" fill="none" stroke={c} strokeWidth={1.4} />
+    <Rect x="30" y="38" width="28" height="9" rx="3" fill="#cfd8e3" stroke={OL} strokeWidth={1.1} transform="rotate(-14 44 42)" />
+    <Circle cx="27" cy="50" r="14" fill="#cfd8e3" stroke={OL} strokeWidth={1.2} />
+    <Circle cx="27" cy="50" r="9" fill="#9aa6b2" stroke={OL} strokeWidth={0.8} /><Circle cx="23" cy="45" r="3.4" fill="#fff" opacity={0.6} />
+    <Path d="M60 50 q5 -3 10 0 M62 57 q5 -2 9 1" stroke="#fff" strokeWidth={1.3} fill="none" strokeLinecap="round" opacity={0.7} />
+  </G>,
+  pressing: (c) => <G>
+    <Circle cx="40" cy="38" r="17" fill="none" stroke="#ff5a4f" strokeWidth={1.2} strokeDasharray="2.6 2" />
+    <BallSvg x={40} y={38} r={6} />
+    <Arrow d="M4 46 L18 42" head={[18, 42, -16]} c={c} />
+    <Arrow d="M70 6 L56 20" head={[56, 20, 135]} c={c} />
+    <Arrow d="M74 62 L59 52" head={[59, 52, 214]} c={c} />
+    <Arrow d="M30 4 L35 16" head={[35, 16, 68]} c={c} />
+  </G>,
+};
+
+/** Tło karty: stadion nocą (maszty, snopy, trybuny z kibicami, banda, murawa), a na nim koszulka piłkarza albo ilustracja taktyki. Inne karty: sam snop światła. */
+function CardArt({ mm, kit, gk, name, rating, code }: { mm: string; kit?: Kit; gk: boolean; name: string; rating: number | null; code: string }) {
+  const art = rating != null && kit ? null : TACTIC_ART[code];
   const id = useId().replace(/[^a-zA-Z0-9]/g, ''); // id gradientów są globalne na web
   const lamps = (x: number) => <G key={x}>
     <Rect x={x - 0.9} y="22" width="1.8" height="34" fill="#0e1d17" /><Rect x={x - 7} y="15" width="14" height="8" rx="1" fill="#16241e" />
@@ -191,7 +270,7 @@ function CardArt({ mm, kit, gk, name, rating }: { mm: string; kit?: Kit; gk: boo
         </Pattern>
       </Defs>
       <Rect width="100" height="139" fill={`url(#k${id})`} />
-      {rating != null && kit ? <>
+      {(rating != null && kit) || art ? <>
         <Path d="M0 50 H100 V82 H0Z" fill="#0b1712" /><Path d="M0 50 H100 V52 H0Z" fill="#132a20" /><Rect x="0" y="53" width="100" height="27" fill={`url(#c${id})`} opacity={0.85} />
         {lamps(9)}{lamps(91)}
         <Path d="M5 21 L13 21 L64 112 L40 112Z" fill={`url(#b${id})`} /><Path d="M95 21 L87 21 L36 112 L60 112Z" fill={`url(#b${id})`} />
@@ -199,7 +278,7 @@ function CardArt({ mm, kit, gk, name, rating }: { mm: string; kit?: Kit; gk: boo
         <SvgText x="50" y="83.6" textAnchor="middle" fontFamily={F.num} fontSize="3.6" letterSpacing={2.4} fill={mm} opacity={0.85}>SCOREBATTLE · SCOREBATTLE · SCOREBATTLE</SvgText>
         <Path d="M0 84.5 H100 V139 H0Z" fill="#0f3a29" /><Path d="M8 139 L28 92 H72 L92 139" fill="none" stroke="#fff" strokeOpacity={0.12} strokeWidth={0.6} />
         <Ellipse cx="50" cy="86" rx="26" ry="3.5" fill={`url(#f${id})`} />
-        <G transform="translate(17.6 16.5) scale(0.81)"><Shirt id={id} kit={kit} gk={gk} name={name} num={rating} tierC={mm} /></G>
+        {art ? <G transform="translate(16 17) scale(0.85)">{art(mm)}</G> : <G transform="translate(17.6 16.5) scale(0.81)"><Shirt id={id} kit={kit!} gk={gk} name={name} num={rating!} tierC={mm} /></G>}
         <Path d="M0 89 H100 V139 H0Z" fill="#030907" opacity={0.85} /><Path d="M0 89 H100" stroke={mm} strokeWidth={0.8} />
       </> : <>
         <Path d="M43 0 L57 0 L88 106 L12 106 Z" fill={`url(#b${id})`} />
@@ -222,7 +301,7 @@ export const Card = ({ code, name, kind, team, cost, price, rating, position, go
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={name} accessibilityState={{ selected: on, disabled: off }} onPress={onPress && (() => { buzz.tap(); onPress(); })} onLongPress={onLongPress}
       style={[s.card, { borderColor: r != null ? mm : mm + 'a6', borderWidth: r != null ? 2 : 1, boxShadow: `0 0 12px ${mm}38, 0 5px 12px rgba(0,0,0,0.5)` }, on && s.cardOn, off && { opacity: 0.45 }]}>
-      <CardArt mm={mm} kit={r != null ? kitFor(team, position === 'GK') : undefined} gk={position === 'GK'} name={nm} rating={r} />
+      <CardArt mm={mm} kit={r != null ? kitFor(team, position === 'GK') : undefined} gk={position === 'GK'} name={nm} rating={r} code={code} />
       <View style={[s.cardInner, { borderColor: mm + '38' }]} pointerEvents="none" />
       <View style={s.cardTop}>
         <View style={s.iconRow}><Icon name={r != null ? POS_ICON[position!] ?? 'soccer' : TACTIC_ICON[code] ?? 'star-four-points'} size={12} color={mm} />
@@ -230,7 +309,7 @@ export const Card = ({ code, name, kind, team, cost, price, rating, position, go
         {STARS[t] ? <View style={s.stars}>{Array.from({ length: STARS[t] }, (_, i) => <Icon key={i} name="star-outline" size={9} color={mm} />)}</View> : null}
         {cost != null ? <Text style={s.cost}>{cost}'</Text> : <View />}
       </View>
-      {r == null && <View style={s.art}><Icon name={TACTIC_ICON[code] ?? 'star-four-points'} size={46} color={mm} style={{ textShadowColor: mm, textShadowRadius: 14 }} /></View>}
+      {r == null && !TACTIC_ART[code] && <View style={s.art}><Icon name={TACTIC_ICON[code] ?? 'star-four-points'} size={46} color={mm} style={{ textShadowColor: mm, textShadowRadius: 14 }} /></View>}
       <View style={[s.cardBottom, badge && { paddingBottom: 18 }]}>
         <Text style={[s.cardName, { fontSize: nm.length > 9 ? 14 : 17 }]} numberOfLines={1}>{nm}</Text>
         {r != null && <View style={s.stats}>
