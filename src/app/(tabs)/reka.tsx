@@ -22,6 +22,8 @@ export default function Reka() {
   const locked = Date.now() >= Date.parse(view.round.picks_deadline);
   // Karty dopiero po odkryciu skreśleń, razem z typami: wcześniej nie wiesz, czy mecz piłkarza nie jest Ci skreślony, a Pewniak potrzebuje typu.
   const early = Date.now() < Date.parse(view.round.bans_reveal);
+  // Ręka zamyka się ze skreśleniami: rywal nie wymieni piłkarzy z meczów, które mu skreślisz.
+  const handOpen = Date.now() < Date.parse(view.round.bans_deadline);
   const closed = locked || early;
   const spy = view.spy_seen ? SPY_COST : 0;
   const used = view.hand.filter((c) => c.id in played).reduce((s, c) => s + c.cost, 0) + spy;
@@ -107,12 +109,12 @@ export default function Reka() {
           return <Chip key={c.id} on icon={TACTIC_ICON[c.code] ?? POS_ICON[c.position ?? ''] ?? 'account'} label={`${c.name.split(' ').slice(-1)[0]} · ${c.cost}'${m ? ` · ${m.home}` : ''}`} onPress={() => setOpen(c.id)} />;
         })}</View> : null}
         <P muted>{locked ? `Termin minął ${fmt(view.round.picks_deadline)}: karty są zablokowane.`
-          : early ? `Karty zagrasz po odkryciu skreśleń (${fmt(view.round.bans_reveal)}), razem z typami. Na razie możesz obejrzeć rękę i wymienić karty.`
+          : early ? `Karty zagrasz po odkryciu skreśleń (${fmt(view.round.bans_reveal)}), razem z typami. ${handOpen ? 'Do końca skreśleń możesz jeszcze wymienić karty, potem ręka się zamyka.' : 'Ręka jest już zamknięta.'}`
           : view.my_picks.length < PICKS_PER_PLAYER ? 'Najpierw typy na Kuponie: Pewniak działa tylko na Twój typ, a typ na wygraną drużyny piłkarza daje combo +1.'
           : playedCards.length ? `${spy ? `${SPY_COST}' poszło na szpiega. ` : ''}Zapisz je przyciskiem na dole ekranu.` : 'Stuknij karty, które chcesz zagrać: licznik minut liczy się od razu. Przytrzymaj kartę, żeby zobaczyć szczegóły. Piłkarz punktuje w meczu swojej drużyny, a typ na jej wygraną daje combo +1. Taktyki są jednorazowe: po kolejce znikają, nowe kupisz w sklepie.'}</P>
       </Box>
       <View style={st.between}><Eyebrow icon="hand-back-right-outline">W ręce · {view.hand.filter(isPlayer).length} z {HAND_SIZE} piłkarzy</Eyebrow><Chip icon="cards-playing-outline" label="Talia" onPress={showDeck} /></View>
-      {!locked && view.hand.filter(isPlayer).length < HAND_SIZE && <P muted>Masz w talii za mało piłkarzy na pełną rękę. Dokup ich w Sklepie: do terminu kart nowi piłkarze dochodzą do ręki od razu.</P>}
+      {handOpen && view.hand.filter(isPlayer).length < HAND_SIZE && <P muted>Masz w talii za mało piłkarzy na pełną rękę. Dokup ich w Sklepie: do końca skreśleń nowi piłkarze dochodzą do ręki od razu.</P>}
       <CardSections items={view.hand} render={(c) => <Card key={c.id} code={c.code} name={c.name} kind={c.kind} cost={c.cost} price={c.price} rating={c.rating} position={c.position} goals={c.goals} assists={c.assists} clean_sheets={c.clean_sheets}
         effect={c.team_name ?? c.description} badge={badgeOf(c)} on={swapSel ? swapSel.includes(c.id) : c.id in played}
         off={swapSel ? !isPlayer(c) : !(c.id in played) && used + c.cost > MINUTES_PER_WEEKEND} onPress={() => tap(c.id)} onLongPress={() => setOpen(c.id)} />} />
@@ -137,7 +139,7 @@ export default function Reka() {
         <View style={st.scrim}>
           <View style={[st.sheet, { maxHeight: '85%' }]}>
             <View style={st.between}><P style={{ fontWeight: '700', fontSize: 18 }}>Twoja talia · {deck?.length ?? 0} kart</P><Chip icon="close" label="Zamknij" onPress={() => setDeck(null)} /></View>
-            <P muted>Co kolejkę losujesz {HAND_SIZE} piłkarzy. Wyszarzeni są teraz w talii, nie w ręce. Kupiony piłkarz dochodzi do niepełnej ręki od razu. Talię ułożysz w zakładce Sklep, taktyki grasz z zapasu.</P>
+            <P muted>Co kolejkę losujesz {HAND_SIZE} piłkarzy. Wyszarzeni są teraz w talii, nie w ręce. Do końca skreśleń kupiony piłkarz dochodzi do niepełnej ręki od razu, potem od następnej kolejki. Talię ułożysz w zakładce Sklep, taktyki grasz z zapasu.</P>
             <ScrollView>
               <CardSections items={deck ?? []} render={(c) => <Card key={c.id} code={c.code} name={c.name} kind={c.kind} cost={c.cost} price={c.price} rating={c.rating} position={c.position}
                 goals={c.goals} assists={c.assists} clean_sheets={c.clean_sheets} effect={c.team_name ?? c.description} off={!view.hand.some((h) => h.id === c.id)} />} />
@@ -145,7 +147,7 @@ export default function Reka() {
           </View>
         </View>
       </Modal>
-      {!locked && !view.swapped && view.hand.filter(isPlayer).length >= HAND_SIZE && (swapSel
+      {handOpen && !view.swapped && view.hand.filter(isPlayer).length >= HAND_SIZE && (swapSel
         ? <><Btn icon="swap-horizontal-bold" title={`Wymień ${swapSel.length} z ${SWAP_MAX}`} disabled={!swapSel.length} onPress={swap} /><Btn ghost icon="close" title="Anuluj wymianę" onPress={() => setSwapSel(null)} /></>
         : <Btn ghost icon="swap-horizontal-bold" title={`Wymień do ${SWAP_MAX} kart (raz na kolejkę)`} onPress={() => setSwapSel([])} />)}
       {view.opp_plays && <Box><Eyebrow icon="account-outline">Karty rywala</Eyebrow><P>{view.opp_plays.map((p) => p.name).join(', ') || 'bez kart'}</P></Box>}
