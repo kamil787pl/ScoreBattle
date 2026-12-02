@@ -76,7 +76,7 @@ export default function Zasady() {
       <Box>
         <Title icon="cards-outline">Karty</Title>
         <Line icon="bookshelf" what="Kolekcja: wszystkie Twoje karty, kupione zostają na zawsze" />
-        <Line icon="cards-outline" what={`Talia: ${DECK_SIZE} piłkarzy z kolekcji (min. 1 bramkarz), układasz ją w Sklepie`} />
+        <Line icon="cards-outline" what={`Talia: ${DECK_SIZE} piłkarzy z kolekcji (min. 1 bramkarz), układasz ją w zakładce Ręka → Talia`} />
         <Line icon="hand-back-right-outline" what={`Ręka: ${HAND_SIZE} piłkarzy losowanych z talii co kolejkę`} />
         <Line icon="timer-outline" what={`Zagrywasz z ręki, ile zmieścisz w ${MINUTES_PER_WEEKEND}' na kolejkę`} />
         <P muted>Kolor i ocena karty to forma piłkarza w sezonie na jego pozycji: złoto (ocena 82–92) to najlepsze 10%, srebro (72–81) następne 30%, reszta brąz (60–71). Na karcie są też gole (G) i asysty (A), a u bramkarza czyste konta (CK). Na start masz {COINS_START} monet, losowego brązowego bramkarza oraz Pewniaka, Kontrę, Mur i Przechwyt.</P>

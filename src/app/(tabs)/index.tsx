@@ -122,7 +122,7 @@ export default function Start() {
       <Box>
         <Title icon="cards-playing-outline">Rozbuduj talię</Title>
         <P muted>Monety dostajesz tylko za mecze H2H: wygrana {COINS.win}, remis {COINS.draw}, porażka {COINS.loss}, plus {COINS.perGoal} za każdego swojego gola.</P>
-        <Btn ghost icon="storefront-outline" title="Sklep i talia" onPress={() => router.push('/sklep')} />
+        <Btn ghost icon="storefront-outline" title="Sklep" onPress={() => router.push('/sklep')} />
       </Box>
       <Notice>Gole strzelasz trafionymi typami. Karty dokładają gole, podwajają typy albo kasują gole rywala. Monet nie da się kupić ani wypłacić.</Notice>
     </Screen>
