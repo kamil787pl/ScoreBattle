@@ -141,6 +141,21 @@ test('migracje, uprawnienia i przebieg kolejki', async () => {
   assert.ok(!hand2.some((c) => c.code === 'przechwyt')); // jedyna sztuka zajęta w kolejce 13
   await assert.rejects(as(B, `select public.play_cards($1, $2)`, [duel2, JSON.stringify([{ card_id: await cardB('przechwyt') }])]), /card/);
   await db.exec(`delete from public.duels where id = '${duel2}'; delete from public.rounds where number = 99;`);
+  // Statystyki profilu: tylko rozliczone pojedynki i tylko własne liczby
+  const stats = async (u) => (await as(u, 'select public.my_stats() s'))[0].s;
+  assert.equal((await stats(B)).picks, 0);
+  await db.exec(`update public.matches set home_goals = 2, away_goals = 0, status = 'FT' where id in (3, 6);
+    update public.matches set home_goals = 1, away_goals = 1, status = 'FT' where id = 8;
+    update public.matches set odds_home = 4.0 where id = 6;
+    update public.duels set home_score = 2, away_score = 1, settled_at = now() where id = '${duel}';`);
+  const sb = await stats(B);
+  assert.deepEqual([sb.picks, sb.hits, sb.risky, sb.risky_hits, sb.risky_round, sb.streak], [3, 2, 1, 1, 1, 2]);
+  assert.deepEqual(sb.outcomes, [3, 0, 0]);
+  assert.deepEqual([sb.plays, sb.tactics, sb.players_owned], [{ przechwyt: 1 }, 1, 3]);
+  assert.deepEqual([sb.earned, sb.spent], [0, 60]); // p:3 za 30 + 2 × Faul po 15
+  assert.equal((await stats(A)).picks, 0); // typy B nie liczą się A
+  await assert.rejects(db.query(`set role anon; select public.my_stats()`).finally(() => db.exec('reset role')));
+  await db.exec(`update public.duels set home_score = null, away_score = null, settled_at = null`); // test ligi niżej zaczyna od nierozliczonego cyklu
   const table = await as(A, `select * from public.league_table((select id from public.leagues))`);
   assert.equal(table.length, 2);
 });
