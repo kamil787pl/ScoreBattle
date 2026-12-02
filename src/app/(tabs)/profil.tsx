@@ -6,7 +6,7 @@ import { showTutorial } from '../../components/Tutorial';
 import { supabase } from '../../lib/supabase';
 import { C, F } from '../../lib/theme';
 import { type DuelRow, loadDuels, loadNicks, mySide, resultOf } from '../../lib/history';
-import { coinsFor } from '../../../supabase/functions/_shared/rules.ts';
+import { DECK_SIZE, coinsFor } from '../../../supabase/functions/_shared/rules.ts';
 
 interface Stats {
   since: string; picks: number; hits: number; risky: number; risky_hits: number; risky_round: number; streak: number;
@@ -73,7 +73,7 @@ export default function Profil() {
     ['Ryzykant', `2 trafione typy z kursem 3.50+ w jednej kolejce`, stats.risky_round >= 2],
     ['Czyste konto', 'Pojedynek bez straconego gola', rows.some((r) => r.opp === 0)],
     ['Seria', `3 wygrane z rzędu (najlepsza: ${bestRun})`, bestRun >= 3],
-    ['Kolekcjoner', `20 kart piłkarzy (masz ${stats.players_owned})`, stats.players_owned >= 20],
+    ['Pełna talia', `${DECK_SIZE} piłkarzy (masz ${stats.players_owned})`, stats.players_owned >= DECK_SIZE],
   ] : [];
   const o = stats?.outcomes ?? [0, 0, 0], top = o.indexOf(Math.max(...o));
   const since = stats ? new Date(stats.since) : null;

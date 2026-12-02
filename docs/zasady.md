@@ -27,7 +27,7 @@ Od 1.12 gramy każdą kolejkę, także w środku tygodnia. Terminy liczą się o
 
 ## Karty
 
-- Talia: 15 piłkarzy z kolekcji, co najmniej 1 bramkarz. Dopóki piłkarzy jest mniej, talią są wszyscy.
+- Talia: wszyscy Twoi piłkarze, najwyżej 15, co najmniej 1 bramkarz (bez osobnej kolekcji). Przy pełnej talii, żeby kupić nowego, najpierw sprzedajesz któregoś za połowę obecnej ceny w sklepie (brąz 7, srebro 20, złoto 40). Sprzedany wraca do sklepu, możesz go kiedyś odkupić. Piłkarza z ręki zamkniętej skreśleniami sprzedasz dopiero po rozliczeniu kolejki. Taktyk się nie sprzedaje.
 - Ręka: 8 piłkarzy losowanych z talii na kolejkę. Raz na kolejkę, do końca skreśleń, możesz wymienić do 2 z nich na losowych z talii. Potem ręka jest zamknięta. Jeśli w ręce jest mniej niż 8 piłkarzy (mała kolekcja), do końca skreśleń dochodzą do niej nowo kupieni piłkarze z talii.
 - Taktyki są poza talią: grasz je z zapasu, każdy rodzaj raz na kolejkę. Są jednorazowe: zagrana taktyka znika po rozliczeniu kolejki (1.12).
 - Budżet: 90 minut na kolejkę, tyle samo dla każdego. Minuty to tylko waluta (bez okien czasowych). Szpieg kosztuje 10 minut.
