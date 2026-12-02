@@ -1,0 +1,122 @@
+import { type ReactNode, useEffect, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { Box, Btn, Eyebrow, H1, Icon, type IconName, Notice, P, Screen, TACTIC_ICON, Title } from '../components/ui';
+import { showTutorial } from '../components/Tutorial';
+import { supabase } from '../lib/supabase';
+import { C, F } from '../lib/theme';
+import { BANS_BEFORE_KICKOFF_H, BANS_PER_PLAYER, COINS, DECK_SIZE, HAND_SIZE, MATCHES_PER_ROUND, MINUTES_PER_WEEKEND, PICKS_PER_PLAYER, RISKY_ODDS, SPY_COST, SWAP_MAX, TACTIC_PRICE, TIER_PRICE, cardCost } from '../../supabase/functions/_shared/rules.ts';
+
+/** Linia "ikona · co · ile". */
+const Line = ({ icon, color = C.accent, what, val }: { icon: IconName; color?: string; what: ReactNode; val?: ReactNode }) => (
+  <View style={st.line}>
+    <Icon name={icon} size={18} color={color} />
+    <Text style={st.what}>{what}</Text>
+    {val != null && <Text style={st.val}>{val}</Text>}
+  </View>
+);
+
+/** Jak grać: wszystkie zasady na jednym ekranie, od najważniejszych. Liczby z rules.ts, taktyki z katalogu kart. */
+export default function Zasady() {
+  const [tactics, setTactics] = useState<{ code: string; name: string; cost: number; description: string }[]>([]);
+  useEffect(() => {
+    supabase.from('card_catalog').select('code,name,cost,description').eq('kind', 'tactic').order('cost')
+      .then(({ data }: { data: typeof tactics | null }) => setTactics(data ?? []));
+  }, []);
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  const steps: [IconName, string, string, string][] = [
+    ['close-circle-outline', 'Skreślenia', `do ${BANS_BEFORE_KICKOFF_H} h przed 1. meczem`, `Skreślasz rywalowi ${BANS_PER_PLAYER} z ${MATCHES_PER_ROUND} meczów, on Tobie też. Skreślonego meczu nie typuje, a jego piłkarze z tego meczu nie zagrają. Skreślenia odkrywają się od razu po terminie.`],
+    ['ticket-outline', 'Typy', 'do pierwszego gwizdka', `Z 8 meczów, które Ci zostały, wybierasz ${PICKS_PER_PLAYER}: 1, X albo 2.`],
+    ['cards-outline', 'Karty', 'do pierwszego gwizdka', `Zagrywasz karty z ręki za ${MINUTES_PER_WEEKEND} minut. Raz możesz wymienić do ${SWAP_MAX} piłkarzy na losowych z talii.`],
+    ['whistle', 'Mecze', 'od pierwszego gwizdka', 'Karty obu graczy się odkrywają, gole wpadają na żywo. Wynik i monety są ok. 4 h po ostatnim meczu kolejki.'],
+  ];
+
+  return (
+    <Screen>
+      <Btn ghost icon="arrow-left" title="Wróć" onPress={back} />
+      <Eyebrow icon="book-open-variant">Zasady</Eyebrow>
+      <H1>Jak grać</H1>
+
+      <Box style={{ borderColor: C.accent }}>
+        <Eyebrow>W 30 sekund</Eyebrow>
+        <Line icon="sword-cross" what="Co kolejkę Premier League grasz mecz 1 na 1 z kimś z ligi znajomych." />
+        <Line icon="ticket-outline" what="Gole strzelasz trafionymi typami na prawdziwe mecze." />
+        <Line icon="cards-outline" what="Karty dokładają Ci gole albo odbierają je rywalowi." />
+        <Line icon="trophy-outline" what="Więcej goli = wygrana: 3 pkt w tabeli i monety na nowych piłkarzy." />
+        <Btn ghost icon="school-outline" title="Samouczek krok po kroku" onPress={() => { showTutorial(); router.navigate('/'); }} />
+      </Box>
+
+      <Box>
+        <Title icon="calendar-clock">Kolejka krok po kroku</Title>
+        {steps.map(([icon, name, when, text], k) => (
+          <View key={name} style={st.step}>
+            <View style={st.num}><Text style={st.numT}>{k + 1}</Text></View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                <Icon name={icon} size={16} color={C.accent} /><Text style={st.stepName}>{name}</Text><Text style={st.when}>{when}</Text>
+              </View>
+              <P muted>{text}</P>
+            </View>
+          </View>))}
+        <P muted>Kolejki mogą na siebie zachodzić: skreślenia następnej robisz, gdy poprzednia jeszcze trwa.</P>
+      </Box>
+
+      <Box>
+        <Title icon="soccer">Skąd gole</Title>
+        <Line icon="check-circle-outline" what="Trafiony typ" val="1 gol" />
+        <Line icon="fire" what={`Trafiony typ z płomieniem (kurs ${RISKY_ODDS.toFixed(2)}+)`} val="2 gole" />
+        <Line icon="soccer" color={C.fwd} what="Napastnik strzeli w meczu swojej drużyny" val="+2" />
+        <Line icon="run" color={C.mid} what="Pomocnik: za gola i za asystę" val="+1 / +1" />
+        <Line icon="shield-half-full" color={C.def} what="Obrońca: za czyste konto i za gola" val="+1 / +1" />
+        <Line icon="link-variant" color={C.mid} what="Combo: karta piłkarza coś dała, a Ty trafiłeś, że jego drużyna wygra" val="+1" />
+        <Line icon="hand-back-left" color={C.gk} what="Bramkarz: czyste konto jego drużyny kasuje rywalowi" val="−1" />
+        <P muted>Pudło nie odejmuje goli (chyba że rywal zagrał na ten mecz Kontrę: wtedy on dostaje +1). Karty piłkarzy liczą się w meczu ich drużyny, nawet gdy go nie typujesz. Wynik nie spada poniżej 0.</P>
+      </Box>
+
+      <Box>
+        <Title icon="cards-outline">Karty</Title>
+        <P muted>Talia to {DECK_SIZE} Twoich piłkarzy. Co kolejkę losujesz z niej {HAND_SIZE} na rękę. Każda karta kosztuje minuty, a na kolejkę masz {MINUTES_PER_WEEKEND}'.</P>
+        <Line icon="soccer" color={C.fwd} what="Napastnik: brąz / srebro / złoto" val={`${cardCost('bronze', 'FWD')}' / ${cardCost('silver', 'FWD')}' / ${cardCost('gold', 'FWD')}'`} />
+        <Line icon="run" color={C.mid} what="Pomocnik, obrońca: brąz / srebro i złoto" val={`${cardCost('bronze', 'MID')}' / ${cardCost('gold', 'MID')}'`} />
+        <Line icon="hand-back-left" color={C.gk} what="Bramkarz" val={`${cardCost('bronze', 'GK')}'`} />
+        <Eyebrow>Taktyki · jednorazowe, {TACTIC_PRICE} monet za sztukę</Eyebrow>
+        {tactics.map((t) => (
+          <View key={t.code} style={st.tactic}>
+            <View style={st.tIcon}><Icon name={TACTIC_ICON[t.code] ?? 'strategy'} size={20} color="#7fdcff" /></View>
+            <View style={{ flex: 1 }}><Text style={st.stepName}>{t.name} <Text style={st.when}>{t.cost}'</Text></Text><P muted>{t.description}</P></View>
+          </View>))}
+        <P muted>Każdą taktykę zagrasz raz na kolejkę, a po rozliczeniu znika. Szpieg ({SPY_COST}') pokaże 2 losowe karty z talii rywala.</P>
+      </Box>
+
+      <Box>
+        <Title icon="lightbulb-on-outline">Przykład</Title>
+        <P>Trafiasz 2 typy, jeden z płomieniem: <Text style={st.val}>3 gole</Text>. Twój napastnik strzela: <Text style={st.val}>+2</Text>. Razem 5.</P>
+        <P>Rywal trafia 3 zwykłe typy (3 gole), ale Twój Mur kasuje mu pierwszego: <Text style={st.val}>2</Text>.</P>
+        <P>Wynik <Text style={st.val}>5:2</Text>, wygrywasz.</P>
+      </Box>
+
+      <Box>
+        <Title icon="circle-multiple">Tabela, monety i sklep</Title>
+        <Line icon="trophy-outline" what="Wygrana / remis / porażka" val="3 / 1 / 0 pkt" />
+        <Line icon="circle-multiple" what="Monety za mecz" val={`${COINS.win} / ${COINS.draw} / ${COINS.loss}`} />
+        <Line icon="plus-circle-outline" what="Do tego za każdego swojego gola" val={`+${COINS.perGoal}`} />
+        <Line icon="storefront-outline" what="Piłkarz w sklepie: brąz / srebro / złoto" val={`${TIER_PRICE.bronze} / ${TIER_PRICE.silver} / ${TIER_PRICE.gold}`} />
+        <P muted>Liga to do 10 znajomych. W cyklu gra każdy z każdym raz, zwycięzca cyklu dostaje trofeum. Przy nieparzystej liczbie ktoś pauzuje.</P>
+      </Box>
+      <Notice>Monet nie da się kupić ani wypłacić. Kursy służą tylko do oznaczenia ryzykownych typów.</Notice>
+    </Screen>
+  );
+}
+
+const st = StyleSheet.create({
+  line: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  what: { color: C.fg, fontSize: 14, lineHeight: 20, flex: 1 },
+  val: { color: C.accent, fontFamily: F.display, fontSize: 20, lineHeight: 22 },
+  step: { flexDirection: 'row', gap: 10 },
+  num: { width: 28, height: 28, borderRadius: 14, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
+  numT: { color: C.accentInk, fontFamily: F.display, fontSize: 20, lineHeight: 24 },
+  stepName: { color: C.fg, fontWeight: '800', fontSize: 15 },
+  when: { color: C.accent, fontSize: 12, fontWeight: '700' },
+  tactic: { flexDirection: 'row', gap: 10, alignItems: 'center' },
+  tIcon: { width: 36, height: 36, borderRadius: 10, backgroundColor: '#1d4e9e', alignItems: 'center', justifyContent: 'center' },
+});

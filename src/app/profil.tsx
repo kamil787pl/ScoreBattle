@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Box, Btn, Eyebrow, H1, Notice, P, Screen } from '../components/ui';
+import { showTutorial } from '../components/Tutorial';
 import { supabase } from '../lib/supabase';
 import { C, F } from '../lib/theme';
 import { type DuelRow, loadDuels, loadNicks, mySide, resultOf } from '../lib/history';
@@ -93,6 +94,8 @@ export default function Profil() {
         <View style={st.line}><P>Zarobione w meczach</P><P style={{ fontWeight: '700' }}>{earned}</P></View>
       </Box>
       <Notice>Monet nie da się kupić ani wypłacić.</Notice>
+      <Btn ghost icon="book-open-variant" title="Jak grać: zasady" onPress={() => router.push('/zasady')} />
+      <Btn ghost icon="school-outline" title="Pokaż samouczek jeszcze raz" onPress={() => { showTutorial(); router.navigate('/'); }} />
       <Btn ghost icon="logout" title="Wyloguj" onPress={() => supabase.auth.signOut()} />
     </Screen>
   );
