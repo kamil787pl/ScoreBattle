@@ -9,6 +9,7 @@
     "supabase/functions/settle-round",
     "supabase/functions/_shared/server.ts",
     "node_modules",
-    "supabase/functions/_shared/*.test.ts"
+    "supabase/functions/_shared/*.test.ts",
+    "src/**/*.test.ts"
   ]
 }

@@ -51,6 +51,7 @@ Od 1.12 gramy każdą kolejkę, także w środku tygodnia. Terminy liczą się o
 - Pewniak tylko na własny typ. Kontra i Mur na mecz, który rywal może typować.
 - Kolor karty piłkarza wynika z formy w sezonie w obrębie pozycji: złoto = top 10%, srebro = następne 30%, reszta brąz. Na darmowych danych forma to gole i asysty, więc bramkarze są na razie brązowi.
 - Ocena na karcie (60–92) też wynika z formy: złoto 82–92, srebro 72–81, brąz 60–71; w obrębie koloru i pozycji najlepszy dostaje górę przedziału, najsłabszy dół. Bez goli i asyst: 60.
+- Odwrót karty piłkarza (kółko ze strzałką obraca kartę): gole i asysty w sezonie (bramkarz: czyste konta drużyny), forma drużyny z 5 ostatnich zakończonych meczów (W/R/P), najbliższy rywal, a w ScoreBattle: ile razy zagrałeś kartę i ile goli Ci dała (bramkarz: ile goli rywala skasował). Tylko podgląd, zasad nie zmienia.
 - Na karcie są statystyki sezonu: gole (G) i asysty (A), a u bramkarzy czyste konta (CK) jego drużyny.
 - Kolejność kart rywala przy liczeniu: Pressing, potem Faul, Przechwyt, Mur, bramkarz.
 - Start: 100 monet, po 1 sztuce Pewniaka, Kontry, Muru i Przechwytu oraz losowy brązowy bramkarz.

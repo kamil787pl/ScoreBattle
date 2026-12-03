@@ -7,7 +7,7 @@ import { errText, supabase } from '../../lib/supabase';
 import { C, F, tint } from '../../lib/theme';
 import { DECK_SIZE, TACTIC_PRICE, TIER_PRICE, sellPrice } from '../../../supabase/functions/_shared/rules.ts';
 
-interface Item { code: string; kind: string; name: string; price: number; rating: number | null; goals: number | null; assists: number | null; clean_sheets: number | null; cost: number; team_name: string | null; position: string | null; description: string }
+interface Item { code: string; kind: string; name: string; price: number; rating: number | null; goals: number | null; assists: number | null; clean_sheets: number | null; cost: number; team_id: number | null; team_name: string | null; position: string | null; description: string }
 const POSITIONS = [['FWD', 'Napastnicy'], ['MID', 'Pomocnicy'], ['DEF', 'Obrońcy'], ['GK', 'Bramkarze'], ['tactic', 'Taktyki']] as const;
 const TIERS = [['gold', 'Złote'], ['silver', 'Srebrne'], ['bronze', 'Brązowe']] as const;
 const PAGE = 12;
@@ -33,7 +33,7 @@ export default function Sklep() {
   const load = useCallback(async () => {
     const { data: u } = await supabase.auth.getUser();
     const [{ data: cat }, { data: mine }, { data: me }] = await Promise.all([
-      supabase.from('card_catalog').select('code,kind,name,price,rating,goals,assists,clean_sheets,cost,team_name,position,description').not('price', 'is', null).order('price', { ascending: false }).order('rating', { ascending: false, nullsFirst: false }),
+      supabase.from('card_catalog').select('code,kind,name,price,rating,goals,assists,clean_sheets,cost,team_id,team_name,position,description').not('price', 'is', null).order('price', { ascending: false }).order('rating', { ascending: false, nullsFirst: false }),
       supabase.from('user_cards').select('id,code,cat:card_catalog(kind,name)').eq('spent', false),
       supabase.from('profiles').select('coins').eq('id', u.user?.id ?? '').maybeSingle(),
     ]);
@@ -94,7 +94,7 @@ export default function Sklep() {
           <Chip key={k} label={`${label} · ${TIER_PRICE[k]}`} on={tier === k} onPress={() => filter(() => setTier(tier === k ? null : k))} />)}</View>
       </Box>}
       {items.length > 0 && <P muted>{shown.length === 0 ? 'Nic nie pasuje. Zmień filtr albo wpisz inne nazwisko.' : `Pokazuję ${Math.min(limit, shown.length)} z ${shown.length} · od najdroższych`}</P>}
-      <CardSections items={shown.slice(0, limit)} render={(c) => <Card key={c.code} code={c.code} name={c.name} kind={c.kind} team={c.team_name} cost={c.cost} price={c.price} rating={c.rating} position={c.position} goals={c.goals} assists={c.assists} clean_sheets={c.clean_sheets}
+      <CardSections items={shown.slice(0, limit)} render={(c) => <Card key={c.code} code={c.code} name={c.name} kind={c.kind} team={c.team_name} teamId={c.team_id} cost={c.cost} price={c.price} rating={c.rating} position={c.position} goals={c.goals} assists={c.assists} clean_sheets={c.clean_sheets}
         effect={c.team_name ?? c.description}
         badge={isTactic(c) ? { text: `${copies(c.code) ? `×${copies(c.code)} · ` : ''}${c.price} mon.`, tone: !picked(c) && left < c.price ? 'bad' : 'info' }
           : ownedCodes.has(c.code) ? { text: `✓ masz · sprzedasz za ${sellPrice(c.price)}`, tone: 'ok' } : { text: `${c.price} mon.`, tone: !picked(c) && (left < c.price || full) ? 'bad' : 'info' }}
@@ -111,7 +111,7 @@ export default function Sklep() {
         <Text style={st.new}>{bought.length === 1 ? 'Nowa karta' : `Nowe karty · ${bought.length}`}</Text>
         <View style={st.reveal}>{[...bought].sort((a, b) => a.price - b.price).map((c, i) => (
           <Flip key={c.code} delay={300 + i * 350} rare={!!c.position && c.price >= 80} style={[st.slot, { width: bought.length > 4 ? '30%' : bought.length > 1 ? '45%' : '55%' }]}>
-            <Card code={c.code} name={c.name} kind={c.kind} team={c.team_name} cost={c.cost} price={c.price} rating={c.rating} position={c.position} goals={c.goals} assists={c.assists} clean_sheets={c.clean_sheets} effect={c.team_name ?? c.description} />
+            <Card code={c.code} name={c.name} kind={c.kind} team={c.team_name} teamId={c.team_id} cost={c.cost} price={c.price} rating={c.rating} position={c.position} goals={c.goals} assists={c.assists} clean_sheets={c.clean_sheets} effect={c.team_name ?? c.description} />
           </Flip>))}</View>
         <Btn icon="check-bold" title="Gotowe" onPress={() => setBought([])} />
       </Overlay>}

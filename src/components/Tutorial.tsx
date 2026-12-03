@@ -409,8 +409,9 @@ function DemoPlayers() {
           <Text style={[st.chipT, tier === x && { color: C.accentInk }]}>{TIER_INFO[x][0]}</Text>
         </Pressable>))}</View>}
       <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-        <Flip key={pos + t} style={{ width: 96 }}>
-          <Card code="demo" name={ex} team={team} kind={pos === 'GK' ? 'gk' : 'player'} position={pos} rating={TIER_INFO[t][1]} price={TIER_PRICE[t]} goals={6} assists={4} clean_sheets={7} cost={cardCost(t, pos)} />
+        <Flip key={pos + t} style={{ width: 116 }}>
+          <Card code="demo" name={ex} team={team} kind={pos === 'GK' ? 'gk' : 'player'} position={pos} rating={TIER_INFO[t][1]} price={TIER_PRICE[t]} goals={6} assists={4} clean_sheets={7} cost={cardCost(t, pos)}
+            extra={{ form: ['w', 'w', 'd', 'l', 'w'], next: 'Arsenal', plays: 3, goals: pos === 'GK' ? 2 : 4 }} />
         </Flip>
         <View style={{ flex: 1, gap: 4 }}>
           <Text style={st.mTeam}>{name} · {team}</Text>
@@ -420,6 +421,7 @@ function DemoPlayers() {
         </View>
       </View>
       <Hint>Kolor ramki (brąz, srebro, złoto) i numer na koszulce to forma piłkarza w tym sezonie, a koszulka ma barwy jego klubu. Lepsza forma = częściej punktuje, ale drożej kosztuje.</Hint>
+      <Hint>Stuknij kółko ze strzałką na karcie, żeby ją obrócić. Na odwrocie: gole i asysty w sezonie (bramkarz: czyste konta drużyny), forma drużyny z 5 ostatnich meczów (W/R/P), najbliższy rywal i ile razy zagrałeś kartę oraz ile goli Ci dała.</Hint>
     </View>
   );
 }

@@ -34,7 +34,7 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "test": "node --test supabase/functions/_shared/rules.test.ts supabase/functions/_shared/sources.test.ts",
+    "test": "node --test supabase/functions/_shared/rules.test.ts supabase/functions/_shared/sources.test.ts src/lib/form.test.ts",
     "test:db": "node --test supabase/tests/db-smoke.test.mjs",
     "typecheck": "tsc --noEmit",
     "build:web": "expo export -p web",

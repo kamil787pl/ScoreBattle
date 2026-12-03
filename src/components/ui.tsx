@@ -1,14 +1,15 @@
 import { type ReactNode, useCallback, useEffect, useId, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
 import { supabase } from '../lib/supabase';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle, type TextStyle, type ColorValue } from 'react-native';
+import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle, type TextStyle, type ColorValue } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { FontAwesome6, MaterialCommunityIcons } from '@expo/vector-icons';
 import Svg, { Circle, ClipPath, Defs, Ellipse, G, LinearGradient as SvgGradient, Path, Pattern, RadialGradient, Rect, Stop, Text as SvgText, TextPath } from 'react-native-svg';
 import { kitFor, type Kit } from '../lib/kits';
 import { C, F, glow, tint } from '../lib/theme';
-import { Roll, Shine, buzz } from './fx';
+import { Roll, Shine, buzz, useTurn } from './fx';
+import { myCardStats, teamForm, type CardExtra } from '../lib/cardStats';
 import { shortName } from '../../supabase/functions/_shared/sources.ts';
 
 export type IconName = keyof typeof MaterialCommunityIcons.glyphMap;
@@ -291,18 +292,30 @@ function CardArt({ mm, kit, gk, name, rating, code }: { mm: string; kit?: Kit; g
 }
 
 /** Karta piłkarza: stadion nocą i koszulka w barwach klubu z nazwiskiem i oceną. Rzadkość (brąz/srebro/złoto) = ramka, gwiazdki, obwódka numeru. Bez zdjęć i herbów. */
-export const Card = ({ code, name, kind, team, cost, price, rating, position, goals, assists, clean_sheets, effect, badge, on, off, onPress, onLongPress }: {
-  code: string; name: string; kind: string; team?: string | null; cost?: number; price?: number | null; rating?: number | null; position?: string | null;
+export const Card = ({ code, name, kind, team, teamId, cost, price, rating, position, goals, assists, clean_sheets, effect, badge, on, off, onPress, onLongPress, extra }: {
+  code: string; name: string; kind: string; team?: string | null; teamId?: number | null; cost?: number; price?: number | null; rating?: number | null; position?: string | null;
   goals?: number | null; assists?: number | null; clean_sheets?: number | null;
   effect?: string; badge?: Badge; on?: boolean; off?: boolean; onPress?: () => void; onLongPress?: () => void;
+  extra?: CardExtra; // dane odwrotu podane z góry (samouczek), zamiast z bazy
 }) => {
   const r = position ? rating ?? 60 : null; // ocena z formy (sync-fixtures), nie z ceny
   const t = r != null ? tier(price) : kind;
   const skin = SKIN[t] ?? SKIN.tactic, mm = skin[3];
   const nm = r != null ? shortName(name) : name;
+  const { back, turn, style: turnStyle } = useTurn();
+  const frame = { borderColor: r != null ? mm : mm + 'a6', borderWidth: r != null ? 2 : 1, boxShadow: `0 0 12px ${mm}38, 0 5px 12px rgba(0,0,0,0.5)` };
+  if (back && r != null) return (
+    <Animated.View style={[s.turnWrap, turnStyle]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${name}: statystyki. Stuknij, żeby obrócić z powrotem`} onPress={turn}
+        style={({ pressed }) => [s.card, frame, pressed && s.pressed]}>
+        <CardStats name={nm} position={position!} team={team} teamId={teamId} code={code} rating={r} goals={goals} assists={assists} clean_sheets={clean_sheets} mm={mm} extra={extra} />
+      </Pressable>
+    </Animated.View>
+  );
   return (
+    <Animated.View style={[s.turnWrap, turnStyle]}>
     <Pressable accessibilityRole="button" accessibilityLabel={name} accessibilityState={{ selected: on, disabled: off }} onPress={onPress && (() => { buzz.tap(); onPress(); })} onLongPress={onLongPress}
-      style={({ pressed }) => [s.card, { borderColor: r != null ? mm : mm + 'a6', borderWidth: r != null ? 2 : 1, boxShadow: `0 0 12px ${mm}38, 0 5px 12px rgba(0,0,0,0.5)` }, on && s.cardOn, off && { opacity: 0.45 }, pressed && onPress && (on ? s.cardOnPressed : s.pressed)]}>
+      style={({ pressed }) => [s.card, frame, on && s.cardOn, off && { opacity: 0.45 }, pressed && onPress && (on ? s.cardOnPressed : s.pressed)]}>
       <CardArt mm={mm} kit={r != null ? kitFor(team, position === 'GK') : undefined} gk={position === 'GK'} name={nm} rating={r} code={code} />
       <View style={[s.cardInner, { borderColor: mm + '38' }]} pointerEvents="none" />
       <View style={s.cardTop}>
@@ -323,9 +336,56 @@ export const Card = ({ code, name, kind, team, cost, price, rating, position, go
       </View>
       {t === 'gold' && !off && <Shine delay={shineDelay(code)} every={6000} />}
       {badge && <Text style={[s.badge, { backgroundColor: BADGE[badge.tone], color: badge.tone === 'warn' ? C.accentInk : '#fff' }]}>{badge.text}</Text>}
+      {r != null && <Pressable accessibilityRole="button" accessibilityLabel={`Obróć kartę: statystyki ${name}`} hitSlop={8} onPress={turn} style={[s.turnBtn, { borderColor: mm }]}>
+        <Icon name="rotate-3d-variant" size={13} color={mm} /></Pressable>}
     </Pressable>
+    </Animated.View>
   );
 };
+
+const RES = { w: ['W', '#1f9d55'], d: ['R', '#6b7a72'], l: ['P', '#c62828'] } as const;
+const Row = ({ label, children }: { label: string; children: ReactNode }) => (
+  <View style={s.bRow}><Text style={s.bLabel}>{label}</Text><View style={s.bVal}>{children}</View></View>
+);
+/** Odwrót karty piłkarza: sezon w Premier League, forma drużyny, najbliższy rywal i co karta dała Ci w ScoreBattle. Tylko dane, które naprawdę mamy. */
+function CardStats({ name, position, team, teamId, code, rating, goals, assists, clean_sheets, mm, extra }: {
+  name: string; position: string; team?: string | null; teamId?: number | null; code: string; rating: number;
+  goals?: number | null; assists?: number | null; clean_sheets?: number | null; mm: string; extra?: CardExtra;
+}) {
+  const [x, setX] = useState<CardExtra | null>(extra ?? null);
+  useEffect(() => {
+    if (extra) return;
+    let live = true;
+    Promise.all([teamId ? teamForm(teamId) : Promise.resolve({ form: [], next: null }), myCardStats()])
+      .then(([f, m]) => { if (live) setX({ ...f, plays: m.plays[code] ?? 0, goals: m.goals.get(code) ?? 0 }); })
+      .catch(() => { if (live) setX({ form: [], next: null, plays: 0, goals: 0 }); });
+    return () => { live = false; };
+  }, [extra, teamId, code]);
+  const gk = position === 'GK';
+  const v = (n: number | null | undefined) => <Text style={[s.bNum, { color: mm }]}>{n ?? 0}</Text>;
+  return (
+    <View style={s.bBox}>
+      <LinearGradient colors={['#0d3324', '#071a12', '#030907']} style={StyleSheet.absoluteFill} />
+      <View style={[s.cardInner, { borderColor: mm + '38' }]} pointerEvents="none" />
+      <View style={s.bHead}>
+        <Icon name={POS_ICON[position] ?? 'soccer'} size={11} color={mm} />
+        <Text style={[s.bName, { fontSize: name.length > 9 ? 12 : 14 }]} numberOfLines={1}>{name}</Text>
+        <Text style={[s.bNum, { color: mm }]}>{rating}</Text>
+      </View>
+      {team ? <Text style={s.bTeam} numberOfLines={1}>{team}</Text> : null}
+      <View style={[s.bLine, { backgroundColor: mm + '55' }]} />
+      {gk ? <Row label="Czyste konta">{v(clean_sheets)}</Row>
+        : <><Row label="Gole">{v(goals)}</Row><Row label="Asysty">{v(assists)}</Row></>}
+      <Row label="Forma">{x == null ? <Text style={s.bDim}>…</Text> : x.form.length
+        ? <View style={s.bForm}>{x.form.map((f, i) => <Text key={i} style={[s.bRes, { backgroundColor: RES[f][1] }]}>{RES[f][0]}</Text>)}</View>
+        : <Text style={s.bDim}>brak</Text>}</Row>
+      <Row label="Rywal">{x?.next ? <Text style={s.bTxt} numberOfLines={1}>{x.next}</Text> : <Text style={s.bDim}>{x ? '—' : '…'}</Text>}</Row>
+      <View style={[s.bLine, { backgroundColor: mm + '55' }]} />
+      <Row label="Zagrana">{x ? <Text style={[s.bNum, { color: C.fg }]}>{x.plays}×</Text> : <Text style={s.bDim}>…</Text>}</Row>
+      <Row label={gk ? 'Skasował' : 'Twoje gole'}>{x ? <Text style={[s.bNum, { color: C.accent }]}>{x.goals}</Text> : <Text style={s.bDim}>…</Text>}</Row>
+    </View>
+  );
+}
 
 // Sekcje wg pozycji / rodzaju karty. Każda karta ma 1/3 szerokości, więc małe sekcje dzielą jeden rząd.
 const GROUPS: [string, string, string, IconName][] = [['FWD', 'Napastnicy', C.fwd, POS_ICON.FWD], ['MID', 'Pomocnicy', C.mid, POS_ICON.MID], ['DEF', 'Obrońcy', C.def, POS_ICON.DEF],
@@ -387,5 +447,20 @@ const s = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   secs: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 14 },
   secH: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 3 },
+  turnWrap: { width: '100%' },
+  turnBtn: { position: 'absolute', right: 5, top: '47%', width: 22, height: 22, borderRadius: 11, borderWidth: 1, backgroundColor: 'rgba(3,9,7,0.75)', alignItems: 'center', justifyContent: 'center' },
+  bBox: { flex: 1, paddingHorizontal: 8, paddingTop: 6, paddingBottom: 5, gap: 1 },
+  bHead: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 18 },
+  bName: { flex: 1, color: '#fff', fontFamily: F.num, lineHeight: 16, textTransform: 'uppercase' },
+  bTeam: { color: C.muted, fontSize: 9, lineHeight: 12, fontWeight: '600', flexShrink: 0 },
+  bLine: { height: 1, marginVertical: 1.5 },
+  bRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 4, minHeight: 14 },
+  bLabel: { color: C.muted, fontSize: 9, lineHeight: 11, fontWeight: '700', letterSpacing: 0.4, textTransform: 'uppercase' },
+  bVal: { flexShrink: 1, alignItems: 'flex-end' },
+  bNum: { fontFamily: F.display, fontSize: 13, lineHeight: 15 },
+  bTxt: { color: C.fg, fontSize: 10, lineHeight: 12, fontWeight: '700' },
+  bDim: { color: C.muted, fontSize: 10, lineHeight: 12 },
+  bForm: { flexDirection: 'row', gap: 1.5 },
+  bRes: { color: '#fff', fontSize: 8, lineHeight: 11, fontWeight: '800', width: 10, textAlign: 'center', borderRadius: 2, overflow: 'hidden' },
   notice: { color: C.muted, fontSize: 12, borderWidth: 1, borderStyle: 'dashed', borderColor: C.line, borderRadius: 10, padding: 10 },
 });

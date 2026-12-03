@@ -103,6 +103,18 @@ export function Flip({ children, delay = 0, rare, style }: { children: ReactNode
   );
 }
 
+/** Obrót karty w miejscu (awers ↔ odwrót ze statystykami): pół obrotu, zmiana strony, druga połowa. */
+export function useTurn() {
+  const v = useRef(new Animated.Value(0)).current;
+  const [back, setBack] = useState(false);
+  const turn = () => {
+    buzz.tap();
+    run(v, 1, 150, 0, Easing.in(Easing.cubic)).start(() => { setBack((b) => !b); run(v, 0, 190).start(); });
+  };
+  const style = { transform: [{ perspective: 800 }, { rotateY: v.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '90deg'] }) }] };
+  return { back, turn, style };
+}
+
 /** Wynik wbity jak pieczątka: spada z powiększenia i ląduje ze stukiem. */
 export function Stamp({ children, delay = 150, win }: { children: ReactNode; delay?: number; win?: boolean }) {
   const v = useRef(new Animated.Value(0)).current;
