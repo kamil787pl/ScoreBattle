@@ -109,8 +109,8 @@ export default function Sklep() {
       {msg ? <Notice>{msg}</Notice> : null}
       {bought.length > 0 && <Overlay onClose={() => setBought([])}>
         <Text style={st.new}>{bought.length === 1 ? 'Nowa karta' : `Nowe karty · ${bought.length}`}</Text>
-        <View style={st.reveal}>{bought.map((c, i) => (
-          <Flip key={c.code} delay={300 + i * 350} style={[st.slot, { width: bought.length > 4 ? '30%' : bought.length > 1 ? '45%' : '55%' }]}>
+        <View style={st.reveal}>{[...bought].sort((a, b) => a.price - b.price).map((c, i) => (
+          <Flip key={c.code} delay={300 + i * 350} rare={!!c.position && c.price >= 80} style={[st.slot, { width: bought.length > 4 ? '30%' : bought.length > 1 ? '45%' : '55%' }]}>
             <Card code={c.code} name={c.name} kind={c.kind} team={c.team_name} cost={c.cost} price={c.price} rating={c.rating} position={c.position} goals={c.goals} assists={c.assists} clean_sheets={c.clean_sheets} effect={c.team_name ?? c.description} />
           </Flip>))}</View>
         <Btn icon="check-bold" title="Gotowe" onPress={() => setBought([])} />

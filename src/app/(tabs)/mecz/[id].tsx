@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Box, Btn, Eyebrow, H1, Icon, type IconName, Notice, P, POS_ICON, Screen, TACTIC_ICON } from '../../../components/ui';
-import { CountUp, Flip, GoalBanner, Overlay, Rise, Roll, Ticker } from '../../../components/fx';
+import { CountUp, Flip, GoalBanner, Overlay, Rise, Roll, Stamp, Ticker } from '../../../components/fx';
 import { markSeen, wasSeen } from '../../../lib/seen';
 import { supabase } from '../../../lib/supabase';
 import { C, F, tint } from '../../../lib/theme';
@@ -156,7 +156,7 @@ export default function Mecz() {
           <Rise key={story} style={{ alignItems: 'center', gap: 6 }}>
             {story === 0 ? <>
               <Text style={st.ovSub}>Kolejka {view.round.number} · Ty vs {oppNick}</Text>
-              <Text style={[st.huge, { color: rc }]}>{s.me}:{s.opp}</Text>
+              <Stamp win={res === 'w'}><Text style={[st.huge, { color: rc }]}>{s.me}:{s.opp}</Text></Stamp>
               <Text style={[st.lbl, { color: rc }]}>{RESULT[res]} · {res === 'w' ? '+3' : res === 'd' ? '+1' : '0'} PKT</Text>
             </> : story === 1 ? <>
               <Text style={st.ovSub}>Monety za mecz</Text>

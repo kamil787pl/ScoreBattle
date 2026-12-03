@@ -8,7 +8,7 @@ import { FontAwesome6, MaterialCommunityIcons } from '@expo/vector-icons';
 import Svg, { Circle, ClipPath, Defs, Ellipse, G, LinearGradient as SvgGradient, Path, Pattern, RadialGradient, Rect, Stop, Text as SvgText, TextPath } from 'react-native-svg';
 import { kitFor, type Kit } from '../lib/kits';
 import { C, F, glow, tint } from '../lib/theme';
-import { Roll, buzz } from './fx';
+import { Roll, Shine, buzz } from './fx';
 import { shortName } from '../../supabase/functions/_shared/sources.ts';
 
 export type IconName = keyof typeof MaterialCommunityIcons.glyphMap;
@@ -88,7 +88,7 @@ export const Box = ({ children, style }: { children: ReactNode; style?: ViewStyl
 
 export const Btn = ({ title, onPress, disabled, ghost, icon }: { title: string; onPress: () => void; disabled?: boolean; ghost?: boolean; icon?: IconName }) => (
   <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={() => { buzz.hit(); onPress(); }} disabled={disabled}
-    style={({ pressed }) => [s.btn, ghost && s.btnGhost, (disabled || pressed) && { opacity: disabled ? 0.4 : 0.8 }]}>
+    style={({ pressed }) => [s.btn, ghost && s.btnGhost, disabled && { opacity: 0.4 }, pressed && s.pressed]}>
     {icon && <Icon name={icon} size={19} color={ghost ? C.accent : C.accentInk} />}
     <Text style={[s.btnText, ghost && { color: C.fg }]}>{title}</Text>
   </Pressable>
@@ -113,6 +113,8 @@ const SKIN: Record<string, [string, string, string, string]> = {
   gold: ['#fff3b0', '#e0a92c', '#8c5d0c', '#e8b844'], silver: ['#ffffff', '#b9c3cf', '#5d6774', '#cfd8e3'], bronze: ['#ffd0a6', '#c27a43', '#6a3716', '#d88a52'],
   tactic: ['#e6f6ff', '#7fc8ff', '#2d5f8a', '#7fc8ff'], reaction: ['#d6fff3', '#4fd6b3', '#1d6b58', '#4fd6b3'], special: ['#ffe0e8', '#ff7a9c', '#8a2040', '#ff7a9c'],
 };
+// Złote karty błyskają co kilka sekund; przesunięcie z kodu, żeby kilka złotych w rzędzie nie błyskało naraz.
+const shineDelay = (code: string) => 800 + ([...code].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 7) * 600;
 const STARS: Record<string, number> = { bronze: 1, silver: 2, gold: 3 };
 const POS: Record<string, string> = { GK: 'BR', DEF: 'OBR', MID: 'POM', FWD: 'NAP' };
 const KIND: Record<string, string> = { tactic: 'TAKTYKA', reaction: 'REAKCJA', special: 'SPECJALNA' };
@@ -300,7 +302,7 @@ export const Card = ({ code, name, kind, team, cost, price, rating, position, go
   const nm = r != null ? shortName(name) : name;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={name} accessibilityState={{ selected: on, disabled: off }} onPress={onPress && (() => { buzz.tap(); onPress(); })} onLongPress={onLongPress}
-      style={[s.card, { borderColor: r != null ? mm : mm + 'a6', borderWidth: r != null ? 2 : 1, boxShadow: `0 0 12px ${mm}38, 0 5px 12px rgba(0,0,0,0.5)` }, on && s.cardOn, off && { opacity: 0.45 }]}>
+      style={({ pressed }) => [s.card, { borderColor: r != null ? mm : mm + 'a6', borderWidth: r != null ? 2 : 1, boxShadow: `0 0 12px ${mm}38, 0 5px 12px rgba(0,0,0,0.5)` }, on && s.cardOn, off && { opacity: 0.45 }, pressed && onPress && (on ? s.cardOnPressed : s.pressed)]}>
       <CardArt mm={mm} kit={r != null ? kitFor(team, position === 'GK') : undefined} gk={position === 'GK'} name={nm} rating={r} code={code} />
       <View style={[s.cardInner, { borderColor: mm + '38' }]} pointerEvents="none" />
       <View style={s.cardTop}>
@@ -319,6 +321,7 @@ export const Card = ({ code, name, kind, team, cost, price, rating, position, go
         </View>}
         {effect ? <Text style={s.cardSub} numberOfLines={r != null ? 1 : 3}>{effect}</Text> : null}
       </View>
+      {t === 'gold' && !off && <Shine delay={shineDelay(code)} every={6000} />}
       {badge && <Text style={[s.badge, { backgroundColor: BADGE[badge.tone], color: badge.tone === 'warn' ? C.accentInk : '#fff' }]}>{badge.text}</Text>}
     </Pressable>
   );
@@ -365,6 +368,8 @@ const s = StyleSheet.create({
   chipOn: { backgroundColor: C.accent, borderColor: C.accent },
   chipText: { color: C.fg, fontWeight: '600', fontSize: 13 },
   card: { width: '100%', aspectRatio: 0.72, borderRadius: 12, borderWidth: 1, overflow: 'hidden', backgroundColor: INK },
+  pressed: { transform: [{ scale: 0.97 }] },
+  cardOnPressed: { transform: [{ translateY: -4 }, { scale: 0.97 }] },
   cardOn: { borderWidth: 3, borderColor: C.accent, transform: [{ translateY: -4 }], boxShadow: `0 0 14px ${tint(0.7)}` },
   cardInner: { position: 'absolute', top: 3, left: 3, right: 3, bottom: 3, borderWidth: 1, borderRadius: 9 },
   cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 7, paddingTop: 6 },

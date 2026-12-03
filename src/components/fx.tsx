@@ -1,7 +1,8 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Modal, Platform, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { C, F, glow } from '../lib/theme';
+import { LinearGradient } from 'expo-linear-gradient';
+import { C, F, glow, tint } from '../lib/theme';
 
 /** Wibracje: stuk przy wyborze, mocniej przy zagraniu, "sukces" przy nagrodzie, najmocniej przy golu. */
 export const buzz = {
@@ -48,25 +49,69 @@ export function CountUp({ to, style, prefix = '' }: { to: number; style?: StyleP
   return <Text style={style}>{prefix}{n}</Text>;
 }
 
-/** Karta odkrywana z rewersu (obrót wokół osi pionowej). Stuk w połowie obrotu. */
-export function Flip({ children, delay = 0, style }: { children: ReactNode; delay?: number; style?: StyleProp<ViewStyle> }) {
+/** Błysk światła przechodzący ukosem przez kartę (złote karty). `every` = co ile ms powtarzać; bez tego jeden przebieg po `delay`. */
+export function Shine({ delay = 0, every }: { delay?: number; every?: number }) {
+  const v = useRef(new Animated.Value(0)).current;
+  const [w, setW] = useState(0);
+  useEffect(() => {
+    if (!w || still) return;
+    const sweep = Animated.sequence([Animated.delay(delay), Animated.timing(v, { toValue: 1, duration: 900, easing: Easing.inOut(Easing.cubic), useNativeDriver: ND })]);
+    const a = every ? Animated.loop(Animated.sequence([sweep, Animated.timing(v, { toValue: 0, duration: 0, useNativeDriver: ND }), Animated.delay(every)])) : sweep;
+    a.start();
+    return () => a.stop();
+  }, [w, v, delay, every]);
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden', borderRadius: 12 }]} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+      {w > 0 && !still && <Animated.View style={[fx.shine, { width: w * 0.55, transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [-w * 1.2, w * 1.6] }) }, { rotate: '18deg' }] }]}>
+        <LinearGradient colors={['rgba(255,250,220,0)', 'rgba(255,250,220,0.6)', 'rgba(255,250,220,0)']} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={StyleSheet.absoluteFill} />
+      </Animated.View>}
+    </View>
+  );
+}
+
+/** Rewers karty: nocna murawa, linia środkowa, koło i znak SB. Ten sam dla każdej rzadkości, żeby nie zdradzał, co jest pod spodem. */
+export const CardBack = () => (
+  <View style={[StyleSheet.absoluteFill, fx.back]}>
+    <LinearGradient colors={['#0d3324', '#071a12', '#0d3324']} style={StyleSheet.absoluteFill} />
+    {[0, 1, 2, 3, 4, 5].map((i) => <View key={i} style={[fx.stripe, { top: `${i * 18 + 4}%` }]} />)}
+    <View style={fx.half} />
+    <View style={fx.circle}><Text style={fx.backT}>SB</Text></View>
+    <View style={fx.backIn} />
+  </View>
+);
+
+/** Karta odkrywana z rewersu: unosi się, obraca wokół osi pionowej i opada. Stuk w połowie obrotu.
+ *  `rare`: złota karta – błysk przy odsłonie, światło przechodzi po karcie i mocniejsza wibracja. */
+export function Flip({ children, delay = 0, rare, style }: { children: ReactNode; delay?: number; rare?: boolean; style?: StyleProp<ViewStyle> }) {
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    const t = setTimeout(buzz.hit, still ? 0 : delay + 330);
+    const t = setTimeout(rare ? buzz.win : buzz.hit, still ? 0 : delay + 330);
     run(v, 1, 660, delay, Easing.inOut(Easing.cubic)).start();
     return () => clearTimeout(t);
-  }, [delay, v]);
+  }, [delay, rare, v]);
   const rotateY = v.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['0deg', '90deg', '0deg'] });
+  const scale = v.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 1.08, 1] });
   const front = v.interpolate({ inputRange: [0, 0.5, 0.501, 1], outputRange: [0, 0, 1, 1] });
   const back = v.interpolate({ inputRange: [0, 0.5, 0.501, 1], outputRange: [1, 1, 0, 0] });
+  const flash = v.interpolate({ inputRange: [0, 0.5, 0.501, 1], outputRange: [0, 0, 0.7, 0] });
   return (
-    <Animated.View style={[style, { transform: [{ perspective: 800 }, { rotateY }] }]}>
+    <Animated.View style={[style, { transform: [{ perspective: 800 }, { rotateY }, { scale }] }]}>
       <Animated.View style={{ opacity: front }}>{children}</Animated.View>
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, fx.back, { opacity: back }]}>
-        <Text style={fx.backT}>SB</Text>
-      </Animated.View>
+      {rare && <><Shine delay={still ? 0 : delay + 700} /><Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, fx.flash, { opacity: flash }]} /></>}
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: back }]}><CardBack /></Animated.View>
     </Animated.View>
   );
+}
+
+/** Wynik wbity jak pieczątka: spada z powiększenia i ląduje ze stukiem. */
+export function Stamp({ children, delay = 150, win }: { children: ReactNode; delay?: number; win?: boolean }) {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const t = setTimeout(win ? buzz.win : buzz.hit, still ? 0 : delay + 260);
+    run(v, 1, 320, delay, Easing.bezier(0.23, 1, 0.32, 1)).start();
+    return () => clearTimeout(t);
+  }, [delay, win, v]);
+  return <Animated.View style={{ alignItems: 'center', opacity: v, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1.6, 1] }) }] }}>{children}</Animated.View>;
 }
 
 /** Element wjeżdżający od dołu (awans w tabeli, kafelki). */
@@ -129,8 +174,14 @@ export function Ticker({ text }: { text: string }) {
 }
 
 const fx = StyleSheet.create({
-  back: { borderRadius: 10, backgroundColor: C.surface2, borderWidth: 2, borderColor: C.line, alignItems: 'center', justifyContent: 'center' },
-  backT: { color: C.line, fontFamily: F.display, fontSize: 30 },
+  back: { borderRadius: 12, overflow: 'hidden', borderWidth: 2, borderColor: tint(0.55), alignItems: 'center', justifyContent: 'center', backgroundColor: C.bg },
+  backIn: { position: 'absolute', top: 5, left: 5, right: 5, bottom: 5, borderWidth: 1, borderColor: tint(0.25), borderRadius: 8 },
+  stripe: { position: 'absolute', left: 0, right: 0, height: '9%', backgroundColor: 'rgba(255,255,255,0.025)' },
+  half: { position: 'absolute', left: 0, right: 0, top: '50%', height: 1, backgroundColor: tint(0.3) },
+  circle: { width: '56%', aspectRatio: 1, borderRadius: 999, borderWidth: 1.5, borderColor: tint(0.45), alignItems: 'center', justifyContent: 'center', backgroundColor: C.bg },
+  backT: { color: C.accent, fontFamily: F.heavy, fontSize: 30, lineHeight: 34, letterSpacing: 1, ...glow },
+  shine: { position: 'absolute', top: '-30%', bottom: '-30%', left: 0 },
+  flash: { borderRadius: 12, backgroundColor: '#fff6d0' },
   dim: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.86)' },
   center: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', padding: 16 },
   sheet: { width: '100%', maxWidth: 440, gap: 14 },
