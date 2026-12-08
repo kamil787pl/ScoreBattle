@@ -1,21 +1,15 @@
-import { useCallback, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import { Box, Btn, Eyebrow, H1, Icon, type IconName, Notice, P, Score, Screen, Title } from '../../components/ui';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Box, Btn, Card, Coin, Eyebrow, H1, Icon, type IconName, P, Score, Screen, Title } from '../../components/ui';
+import { left } from '../../components/Phase';
 import { fmt, useDuel } from '../../lib/useDuel';
 import { type DuelRow, RESULT, loadDuels, loadNicks, mySide, resultOf } from '../../lib/history';
-import { C, F, tint } from '../../lib/theme';
-import { COINS, PICKS_PER_PLAYER } from '../../../supabase/functions/_shared/rules.ts';
+import { C, F, glow, tint } from '../../lib/theme';
+import { BANS_PER_PLAYER, COINS, PICKS_PER_PLAYER } from '../../../supabase/functions/_shared/rules.ts';
 
-// Odmiana: 2–4 karty (bez 12–14), poza tym kart.
-const kart = (n: number) => (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'karty' : 'kart');
-/** "2 dni 6 h", "5 h 20 min", "12 min" */
-const left = (ms: number) => {
-  const m = Math.max(0, Math.floor(ms / 60000)), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60);
-  return d ? `${d} ${d === 1 ? 'dzień' : 'dni'} ${h} h` : h ? `${h} h ${m % 60} min` : `${m} min`;
-};
-
-/** Ostatni rozliczony mecz gracza (kafelek "Poprzednia kolejka"). */
+/** Ostatni rozliczony mecz gracza (pasek "Poprzednia kolejka"). */
 function useLastDuel() {
   const [last, setLast] = useState<{ d: DuelRow; me: string; nick: string } | null>(null);
   useFocusEffect(useCallback(() => {
@@ -29,114 +23,165 @@ function useLastDuel() {
   return last;
 }
 
+/** Odliczanie odświeżane co 30 s. */
+function useNow() {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t); }, []);
+  return now;
+}
+
+const Avatar = ({ me }: { me?: boolean }) => (
+  <View style={[st.av, me ? st.avMe : st.avOpp]}><Icon name="account-outline" size={30} color={me ? C.accent : C.fg} /></View>
+);
+
 export default function Start() {
   const { view, matches, roundNo, oppNick, loading } = useDuel();
-  const now = Date.now();
+  const now = useNow();
+  const last = useLastDuel();
   const r = view?.round;
   const step = !r ? '' : now < Date.parse(r.bans_deadline) ? 'bans' : now < Date.parse(r.bans_reveal) ? 'wait' : now < Date.parse(r.picks_deadline) ? 'picks' : 'locked';
   const mine = view && view.duel.home_user !== view.opponent;
-  const last = useLastDuel();
-  const TL = r ? ([[r.bans_deadline, 'Skreślenia', 'Do końca skreśleń', 'close-circle-outline'],
-    [r.picks_deadline, 'Typy i karty', 'Do zamknięcia typów i kart', 'cards-outline'], [r.reveal_at, 'Start meczu', 'Do odkrycia kart', 'whistle']] as [string, string, string, IconName][]) : [];
-  const nowAt = TL.findIndex(([t]) => now < Date.parse(t));
-  // Podświetlony (pełny) przycisk = to, co masz zrobić teraz.
-  const todo = !view ? '' : step === 'bans' || (step === 'picks' && view.my_picks.length < PICKS_PER_PLAYER) ? 'kupon' : step === 'picks' ? 'reka' : '';
+  const kicked = r ? now >= Date.parse(r.reveal_at) : false;
+
+  // Jeden główny przycisk = to, co masz zrobić teraz.
+  const cta: { title: string; icon: IconName; go: () => void; hint: string } | null = !view || !r ? null
+    : step === 'bans' ? { title: `Skreśl mecze: ${view.my_bans.length}/${BANS_PER_PLAYER}`, icon: 'close-circle-outline', go: () => router.navigate('/kupon'), hint: `Zabierz rywalowi ${BANS_PER_PLAYER} mecze z kuponu.` }
+    : step === 'wait' ? { title: 'Kupon', icon: 'ticket-outline', go: () => router.navigate('/kupon'), hint: `Skreślenia odkryjemy ${fmt(r.bans_reveal)}.` }
+    : step === 'picks' && view.my_picks.length < PICKS_PER_PLAYER ? { title: `Typuj mecze: ${view.my_picks.length}/${PICKS_PER_PLAYER}`, icon: 'ticket-outline', go: () => router.navigate('/kupon'), hint: `Wybierz ${PICKS_PER_PLAYER} z 8 meczów, potem zagraj karty.` }
+    : step === 'picks' ? { title: 'Zagraj karty', icon: 'cards-outline', go: () => router.navigate('/reka'), hint: 'Typy gotowe. Masz 90 minut na karty.' }
+    : { title: kicked ? 'Mecz na żywo' : 'Zobacz mecz', icon: 'scoreboard-outline', go: () => router.push(`/mecz/${view.duel.id}`), hint: kicked ? 'Gole wpadają z prawdziwych meczów.' : `Karty odkryjecie ${fmt(r.reveal_at)}.` };
+
+  const deadline = !r ? null : step === 'bans' ? [r.bans_deadline, 'do końca skreśleń'] : step === 'wait' ? [r.bans_reveal, 'do odkrycia skreśleń'] : step === 'picks' ? [r.picks_deadline, 'do zamknięcia typów i kart'] : !kicked ? [r.reveal_at, 'do odkrycia kart'] : null;
+  const tasks: [string, IconName, boolean, boolean][] = !view ? [] : [
+    ['Skreślenia', 'close-circle-outline', step !== 'bans', step === 'bans'],
+    ['Typy', 'ticket-outline', step === 'locked' || (step === 'picks' && view.my_picks.length >= PICKS_PER_PLAYER), step === 'picks' && view.my_picks.length < PICKS_PER_PLAYER],
+    ['Karty', 'cards-outline', step === 'locked', step === 'picks' && view.my_picks.length >= PICKS_PER_PLAYER],
+  ];
+  const stars = (view?.hand ?? []).filter((c) => c.position).sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
 
   return (
     <Screen>
-      <Eyebrow icon="calendar-blank-outline">{roundNo ? `Kolejka ${roundNo}` : 'ScoreBattle'}</Eyebrow>
-      <H1>Twoja kolejka</H1>
       {loading ? <P muted>Ładuję…</P> : !view ? (
         <>
-        <Box>
-          <P>Nie masz meczu w tej kolejce. Pojedynki są w każdej kolejce Premier League (także w tygodniu) w lidze, która wystartowała. Załóż ligę albo dołącz kodem od znajomego.</P>
-          <Btn icon="trophy-outline" title="Przejdź do ligi" onPress={() => router.push('/liga')} />
-        </Box>
-        {matches.length ? (
-          <Box>
-            <Eyebrow>Mecze Premier League · kolejka {roundNo}</Eyebrow>
-            {matches.map((m) => (
-              <P key={m.id}>{m.home} {m.home_goals ?? ''}{m.home_goals != null ? ':' : '–'}{m.away_goals ?? ''} {m.away} <P muted>· {fmt(m.kickoff)}</P></P>
-            ))}
-          </Box>
-        ) : null}
+          <View style={st.hero}>
+            <LinearGradient colors={[tint(0.1), 'transparent']} style={StyleSheet.absoluteFill} />
+            <View style={st.line} /><View style={st.circle} />
+            <Text style={st.round}>{roundNo ? `Kolejka ${roundNo}` : 'ScoreBattle'}</Text>
+            <H1>Brak meczu</H1>
+            <P muted style={{ textAlign: 'center' }}>Pojedynki są w każdej kolejce Premier League w lidze, która wystartowała. Załóż ligę albo dołącz kodem od znajomego.</P>
+            <View style={{ alignSelf: 'stretch' }}><Btn icon="trophy-outline" title="Przejdź do ligi" onPress={() => router.push('/liga')} /></View>
+          </View>
+          {matches.length ? (
+            <Box>
+              <Eyebrow>Mecze Premier League · kolejka {roundNo}</Eyebrow>
+              {matches.map((m) => (
+                <P key={m.id}>{m.home} {m.home_goals ?? ''}{m.home_goals != null ? ':' : '–'}{m.away_goals ?? ''} {m.away} <P muted>· {fmt(m.kickoff)}</P></P>
+              ))}
+            </Box>
+          ) : null}
         </>
       ) : (
         <>
-          <Box>
-            <View style={st.tl}>{TL.map(([t, label, , icon], i) => {
-              const done = nowAt < 0 || i < nowAt, on = i === nowAt;
-              return (
-                <View key={label} style={st.tlStep}>
-                  <View style={[st.dot, done && { borderColor: C.win }, on && { backgroundColor: C.accent, borderColor: C.accent, boxShadow: `0 0 12px ${tint(0.6)}` }]}>
-                    <Icon name={done ? 'check-bold' : icon} size={16} color={on ? C.accentInk : done ? C.win : C.muted} />
-                  </View>
-                  <Text style={[st.tlWhen, on && { color: C.fg }]}>{fmt(t).split(',')[0]}</Text>
-                  <Text style={[st.tlWhat, on && { color: C.fg }]}>{label}</Text>
-                </View>);
-            })}</View>
-            <View style={st.cd}>
-              <Icon name="timer-outline" size={18} color={C.accent} /><Text style={{ color: C.fg, fontSize: 13, flex: 1 }}>{nowAt >= 0 ? TL[nowAt][2] : 'Mecz trwa do ostatniego meczu kolejki'}</Text>
-              {nowAt >= 0 && <Text style={st.cdNum}>{left(Date.parse(TL[nowAt][0]) - now)}</Text>}
-            </View>
-          </Box>
-          <Box>
-            <Eyebrow icon="sword-cross">Twój mecz w tej kolejce</Eyebrow>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <P style={{ fontWeight: '700' }}>Ty</P>
+          <View style={st.hero}>
+            <LinearGradient colors={[tint(0.12), 'transparent']} style={StyleSheet.absoluteFill} />
+            <View style={st.line} /><View style={st.circle} />
+            <Text style={st.round}>Kolejka {roundNo} · pojedynek</Text>
+            <View style={st.vs}>
+              <View style={st.side}><Avatar me /><Text style={st.nick}>Ty</Text></View>
               <Score me={mine ? view.duel.home_score : view.duel.away_score} opp={mine ? view.duel.away_score : view.duel.home_score} />
-              <P style={{ fontWeight: '700' }}>{oppNick}</P>
+              <View style={st.side}><Avatar /><Text style={st.nick} numberOfLines={1}>{oppNick}</Text></View>
             </View>
+            {deadline ? (
+              <View style={st.cd} accessibilityLabel={`Zostało ${left(deadline[0], now)} ${deadline[1]}`}>
+                <Text style={[st.led, glow]}>{left(deadline[0], now)}</Text>
+                <Text style={st.cdT}>{deadline[1]} · {fmt(deadline[0])}</Text>
+              </View>
+            ) : <Text style={st.live}>● NA ŻYWO do ostatniego meczu kolejki</Text>}
+          </View>
+
+          <Box style={{ borderColor: tint(0.45) }}>
+            <View style={st.tasks}>{tasks.map(([t, icon, done, on]) => (
+              <View key={t} style={[st.task, on && st.taskOn]}>
+                <Icon name={done ? 'check-bold' : icon} size={15} color={on ? C.accentInk : done ? C.win : C.muted} />
+                <Text style={[st.taskT, on && { color: C.accentInk }, done && { color: C.fg }]}>{t}</Text>
+              </View>))}
+            </View>
+            {cta && <>
+              <Btn icon={cta.icon} title={cta.title} onPress={cta.go} />
+              <P muted style={{ textAlign: 'center' }}>{cta.hint}</P>
+            </>}
           </Box>
-          <Box>
-            <Title icon="ticket-outline">1. Skreśl i typuj</Title>
-            <P muted>
-              {step === 'bans' ? `Skreśl rywalowi 2 mecze do ${fmt(r!.bans_deadline)}. ${view.my_bans.length}/2 gotowe.`
-                : step === 'wait' ? `Skreślenia odkryjemy ${fmt(r!.bans_reveal)}.`
-                : step === 'picks' ? `Wybierz ${PICKS_PER_PLAYER} z 8 meczów do ${fmt(r!.picks_deadline)}. ${view.my_picks.length}/${PICKS_PER_PLAYER} gotowe.`
-                : 'Typy zamknięte.'}
-            </P>
-            <Btn icon="ticket-outline" title={step === 'bans' ? 'Skreśl mecze' : step === 'picks' ? 'Typuj mecze' : 'Kupon'} onPress={() => router.navigate('/kupon')} ghost={todo !== 'kupon'} />
-            <Title icon="cards-outline">2. Zagraj karty</Title>
-            <P muted>{step === 'bans' || step === 'wait' ? `Po typach: od ${fmt(r!.bans_reveal)} do ${fmt(r!.picks_deadline)}. Masz 90 minut na karty.`
-              : step !== 'locked' ? `Masz ${view.hand.length} ${kart(view.hand.length)} w ręce i 90 minut. Karty odkryjecie ${fmt(r!.reveal_at)}.`
-              : now < Date.parse(r!.reveal_at) ? `Zagrane karty: ${view.my_plays.length}. Odkrycie ${fmt(r!.reveal_at)}.`
-              : `Karty odkryte. Zagrałeś ${view.my_plays.length}.`}</P>
-            <Btn icon="cards-outline" title={todo === 'reka' ? 'Zagraj karty' : 'Ręka'} onPress={() => router.navigate('/reka')} ghost={todo !== 'reka'} />
-            {step === 'locked' && <Btn icon="scoreboard-outline" title="Podsumowanie meczu" onPress={() => router.push(`/mecz/${view.duel.id}`)} />}
-          </Box>
+
+          {stars.length ? (
+            <View style={{ gap: 8 }}>
+              <View style={st.rowHead}>
+                <Title icon="cards-outline">Twoja ręka</Title>
+                <Pressable accessibilityRole="link" onPress={() => router.navigate('/reka')} hitSlop={8}><Text style={st.link}>Wszystkie ({view.hand.length}) ›</Text></Pressable>
+              </View>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingVertical: 6, paddingRight: 4 }}>
+                {stars.map((c) => (
+                  <View key={c.id} style={{ width: 108 }}>
+                    <Card code={c.code} name={c.name} kind={c.kind} team={c.team_name} teamId={c.team_id} cost={c.cost} price={c.price} rating={c.rating} position={c.position}
+                      goals={c.goals} assists={c.assists} clean_sheets={c.clean_sheets} effect={c.team_name ?? undefined} onPress={() => router.navigate('/reka')} />
+                  </View>))}
+              </ScrollView>
+            </View>
+          ) : null}
         </>
       )}
+
       {last && (() => {
-        const s = mySide(last.d, last.me), res = resultOf(s.me, s.opp);
+        const s = mySide(last.d, last.me), res = resultOf(s.me, s.opp), col = { w: C.win, d: C.draw, l: C.loss }[res];
         return (
-          <Box>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <Eyebrow icon="history">Poprzednia kolejka</Eyebrow>
-              <Text style={{ color: { w: C.win, d: C.draw, l: C.loss }[res], fontWeight: '800', fontSize: 12 }}>{RESULT[res]}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Poprzednia kolejka: ${RESULT[res]} ${s.me}:${s.opp} z ${last.nick}`} onPress={() => router.push(`/mecz/${last.d.id}`)}
+            style={({ pressed }) => [st.strip, pressed && { opacity: 0.8 }]}>
+            <View style={[st.res, { backgroundColor: col }]}><Text style={st.resT}>{RESULT[res][0]}</Text></View>
+            <View style={{ flex: 1 }}>
+              <Text style={st.stripK}>Poprzednia kolejka</Text>
+              <Text style={st.stripV}>Ty <Text style={{ color: col }}>{s.me}:{s.opp}</Text> {last.nick}</Text>
             </View>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <P style={{ fontWeight: '700' }}>Ty</P><Score me={s.me} opp={s.opp} /><P style={{ fontWeight: '700' }}>{last.nick}</P>
-            </View>
-            <Btn ghost icon="scoreboard-outline" title="Zobacz podsumowanie meczu" onPress={() => router.push(`/mecz/${last.d.id}`)} />
-          </Box>);
+            <Icon name="chevron-right" size={22} color={C.muted} />
+          </Pressable>);
       })()}
-      <Box>
-        <Title icon="cards-playing-outline">Rozbuduj talię</Title>
-        <P muted>Monety dostajesz tylko za mecze H2H: wygrana {COINS.win}, remis {COINS.draw}, porażka {COINS.loss}, plus {COINS.perGoal} za każdego swojego gola.</P>
-        <Btn ghost icon="storefront-outline" title="Sklep" onPress={() => router.push('/sklep')} />
-      </Box>
-      <Notice>Gole strzelasz trafionymi typami. Karty dokładają gole, podwajają typy albo kasują gole rywala. Monet nie da się kupić ani wypłacić.</Notice>
+
+      <Pressable accessibilityRole="button" accessibilityLabel="Sklep: rozbuduj talię" onPress={() => router.push('/sklep')} style={({ pressed }) => [st.strip, pressed && { opacity: 0.8 }]}>
+        <Icon name="storefront-outline" size={24} color={C.accent} />
+        <View style={{ flex: 1 }}>
+          <Text style={st.stripK}>Rozbuduj talię</Text>
+          <Text style={st.stripS}>Monety tylko z meczów: wygrana {COINS.win}, remis {COINS.draw}, porażka {COINS.loss}, +{COINS.perGoal} za gola</Text>
+        </View>
+        <Coin size={18} />
+        <Icon name="chevron-right" size={22} color={C.muted} />
+      </Pressable>
     </Screen>
   );
 }
 
 const st = StyleSheet.create({
-  tl: { flexDirection: 'row' },
-  tlStep: { flex: 1, alignItems: 'center', gap: 2 },
-  dot: { width: 32, height: 32, borderRadius: 16, borderWidth: 2, borderColor: C.line, backgroundColor: C.surface2, alignItems: 'center', justifyContent: 'center', marginBottom: 2 },
-  tlWhen: { color: C.muted, fontSize: 11.5, fontWeight: '700' },
-  tlWhat: { color: C.muted, fontSize: 11, textAlign: 'center' },
-  cd: { flexDirection: 'row', gap: 8, alignItems: 'center', backgroundColor: C.surface2, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 },
-  cdNum: { color: C.accent, fontFamily: F.display, fontSize: 22 },
+  hero: { borderRadius: 16, borderWidth: 1, borderColor: tint(0.35), backgroundColor: C.surface, overflow: 'hidden', paddingVertical: 18, paddingHorizontal: 14, gap: 12, alignItems: 'center', boxShadow: `0 0 24px ${tint(0.12)}, 0 10px 24px rgba(0,0,0,0.45)` },
+  line: { position: 'absolute', top: 0, bottom: 0, left: '50%', width: 1, backgroundColor: 'rgba(255,255,255,0.07)' },
+  circle: { position: 'absolute', top: 42, left: '50%', marginLeft: -70, width: 140, height: 140, borderRadius: 70, borderWidth: 1, borderColor: 'rgba(255,255,255,0.07)' },
+  round: { color: C.accent, fontFamily: F.display, fontSize: 14, letterSpacing: 2, textTransform: 'uppercase' },
+  vs: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', alignSelf: 'stretch' },
+  side: { width: 96, alignItems: 'center', gap: 6 },
+  av: { width: 64, height: 64, borderRadius: 32, borderWidth: 3, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface2 },
+  avMe: { borderColor: C.accent, boxShadow: `0 0 16px ${tint(0.45)}` },
+  avOpp: { borderColor: C.fg + '99' },
+  nick: { color: C.fg, fontFamily: F.display, fontSize: 20, textTransform: 'uppercase', letterSpacing: 0.5 },
+  cd: { alignItems: 'center', backgroundColor: 'rgba(4,11,8,0.6)', borderRadius: 12, borderWidth: 1, borderColor: C.line, paddingVertical: 8, paddingHorizontal: 18 },
+  led: { color: C.accent, fontFamily: F.num, fontSize: 34, lineHeight: 36 },
+  cdT: { color: C.muted, fontSize: 12, fontWeight: '600' },
+  live: { color: C.loss, fontFamily: F.display, fontSize: 15, letterSpacing: 1 },
+  tasks: { flexDirection: 'row', gap: 6 },
+  task: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, borderWidth: 1, borderColor: C.line, borderRadius: 999, paddingVertical: 5 },
+  taskOn: { backgroundColor: C.accent, borderColor: C.accent },
+  taskT: { color: C.muted, fontSize: 12, fontWeight: '700' },
+  rowHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  link: { color: C.accent, fontWeight: '700', fontSize: 13 },
+  strip: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 12 },
+  res: { width: 34, height: 34, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  resT: { color: C.accentInk, fontFamily: F.heavy, fontSize: 20 },
+  stripK: { color: C.muted, fontSize: 11, letterSpacing: 1.2, textTransform: 'uppercase', fontWeight: '600' },
+  stripV: { color: C.fg, fontFamily: F.display, fontSize: 20 },
+  stripS: { color: C.fg, fontSize: 12.5, lineHeight: 17 },
 });
