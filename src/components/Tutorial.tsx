@@ -257,7 +257,6 @@ function settleDemo(): Ev[] {
   });
   if (demo.cards.includes('n')) {
     ev.push({ sec: 'Twoje karty', what: 'Haaland strzelił gola dla City', eff: 'Twoja karta Haalanda: +2', me: 2, opp: 0 });
-    if (picks['City–Brighton'] === 0) ev.push({ sec: 'Twoje karty', what: 'Combo: typowałeś wygraną City', eff: 'Karta dała punkty i typ trafiony: +1', me: 1, opp: 0 });
   }
   // Ola typuje mecze, których jej nie skreśliłeś
   const ola: [string, number][] = ([['Arsenal–Chelsea', 1], ['Villa–Newcastle', 0], ['Spurs–West Ham', 0], ['Palace–Hull', 0], ['Fulham–Brentford', 0]] as [string, number][])
@@ -329,15 +328,15 @@ function DemoReward() {
   );
 }
 
-/** Talia → ręka → zagrane → wymiana: 15 kart na przykładzie, krok po kroku. */
+/** Talia → ręka → zagrane → sprzedaż: 15 kart na przykładzie, krok po kroku. */
 const FLOW_HAND = new Set([0, 2, 4, 5, 7, 9, 11, 13].slice(0, HAND_SIZE));
 const FLOW_PLAYED: Record<number, number> = { 2: 30, 5: 20, 9: 10 }; // karta → minuty
-const FLOW_SOLD = 14; // w kroku "Wymiana" ten piłkarz idzie do sprzedaży, a na jego miejsce wchodzi nowy
+const FLOW_SOLD = 14; // w kroku "Sprzedaż" ten piłkarz idzie do sprzedaży, a na jego miejsce wchodzi nowy
 const FLOW: [string, string, string][] = [
   ['Talia', `${DECK_SIZE} piłkarzy`, `Talia to wszyscy Twoi piłkarze, najwyżej ${DECK_SIZE}, w tym co najmniej 1 bramkarz. Nic nie układasz: każdy kupiony piłkarz od razu do niej trafia.`],
   ['Ręka', `${HAND_SIZE} z ${DECK_SIZE}`, `Przed każdą kolejką gra losuje Ci z talii ${HAND_SIZE} piłkarzy. Tylko nimi grasz w tej kolejce.`],
   ['Zagrane', `60' z ${MINUTES_PER_WEEKEND}'`, `Z ręki zagrywasz tylu piłkarzy, ilu zmieścisz w ${MINUTES_PER_WEEKEND} minutach. Tu: złoty napastnik 30', srebrny pomocnik 20', brązowy obrońca 10'.`],
-  ['Wymiana', `+${sellPrice(TIER_PRICE.bronze)} monet`, `Talia pełna, a chcesz nowego piłkarza? Najpierw sprzedajesz któregoś (w Sklepie albo w zakładce Ręka → Talia) za połowę ceny (brąz ${sellPrice(TIER_PRICE.bronze)}, srebro ${sellPrice(TIER_PRICE.silver)}, złoto ${sellPrice(TIER_PRICE.gold)} monet), potem kupujesz nowego.`],
+  ['Sprzedaż', `+${sellPrice(TIER_PRICE.bronze)} monet`, `Talia pełna, a chcesz nowego piłkarza? Najpierw sprzedajesz któregoś (w Sklepie albo w zakładce Ręka → Talia) za połowę ceny (brąz ${sellPrice(TIER_PRICE.bronze)}, srebro ${sellPrice(TIER_PRICE.silver)}, złoto ${sellPrice(TIER_PRICE.gold)} monet), potem kupujesz nowego.`],
 ];
 function DemoFlow() {
   const [ph, setPh] = useState(0);
@@ -417,7 +416,6 @@ function DemoPlayers() {
           <Text style={st.mTeam}>{name} · {team}</Text>
           <Text style={st.whyT}>{how}</Text>
           <Text style={st.hint2}>{TIER_INFO[t][0]}: ocena {TIER_INFO[t][2]}, w Sklepie {TIER_PRICE[t]} monet, zagranie {cardCost(t, pos)}'.</Text>
-          {pos !== 'GK' && <Text style={st.hint2}>Combo +1: karta coś dała, a Ty trafiłeś typ „wygra {team}”.</Text>}
         </View>
       </View>
       <Hint>Kolor ramki (brąz, srebro, złoto) i numer na koszulce to forma piłkarza w tym sezonie, a koszulka ma barwy jego klubu. Lepsza forma = częściej punktuje, ale drożej kosztuje.</Hint>
@@ -431,9 +429,7 @@ const TACTICS: [string, string, number, string, string][] = [
   ['pewniak', 'Pewniak', 30, 'Wybrany Twój typ liczy się podwójnie.', 'Trafiasz typ z Pewniakiem: 2 gole zamiast 1.'],
   ['kontra', 'Kontra', 10, 'Wskazujesz mecz. Jeśli typ Oli w nim nie wejdzie, masz +1.', 'Ola typuje wygraną Arsenalu, jest remis: Ty +1.'],
   ['mur', 'Mur', 10, 'Kasuje pierwszego gola Oli w wybranym meczu.', 'Ola trafia typ na Villę, ale Mur kasuje tego gola.'],
-  ['przechwyt', 'Przechwyt', 20, 'Pierwszy punkt z karty piłkarza Oli przechodzi na Ciebie.', 'Salah daje Oli +2, z Przechwytem: Ola +1, Ty +1.'],
   ['faul', 'Faul', 20, 'Najlepsza karta piłkarza Oli w tej kolejce daje 0.', 'Salah strzela, ale po Faulu Ola nic za niego nie dostaje.'],
-  ['pressing', 'Pressing', 30, 'Taktyki Oli w tej kolejce nie działają.', 'Ola zagrała Mur i Kontrę: obie przepadają. Dwa Pressingi kasują się nawzajem.'],
 ];
 function DemoTactics() {
   const [open, setOpen] = useState<string | null>(null);

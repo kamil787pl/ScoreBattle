@@ -6,7 +6,7 @@ import { type Badge, Box, Btn, Card, CardSections, Chip, Eyebrow, H1, Icon, type
 import { Phase } from '../../components/Phase';
 import { errText, supabase } from '../../lib/supabase';
 import { type HandCard, useDuel } from '../../lib/useDuel';
-import { DECK_MIN_GK, DECK_SIZE, HAND_SIZE, MINUTES_PER_WEEKEND, SPY_COST, SWAP_MAX, PICKS_PER_PLAYER, TACTIC_PRICE, sellPrice } from '../../../supabase/functions/_shared/rules.ts';
+import { DECK_MIN_GK, DECK_SIZE, HAND_SIZE, MINUTES_PER_WEEKEND, SPY_COST, PICKS_PER_PLAYER, TACTIC_PRICE, sellPrice } from '../../../supabase/functions/_shared/rules.ts';
 import { shortName } from '../../../supabase/functions/_shared/sources.ts';
 
 const STEPS: [string, IconName][] = [['Ręka', 'hand-back-right-outline'], ['Karty', 'cards-outline'], ['Mecze', 'soccer']];
@@ -35,7 +35,6 @@ export default function Reka() {
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30e3); return () => clearInterval(t); }, []);
   const [played, setPlayed] = useState<Record<string, number | null>>({}); // card_id -> match_id
   const [choosing, setChoosing] = useState<string | null>(null);
-  const [swapSel, setSwapSel] = useState<string[] | null>(null); // tryb wymiany: wybrane karty do oddania
   const [msg, setMsg] = useState('');
   const [open, setOpen] = useState<string | null>(null); // karta pokazana w szczegółach
   const [sell, setSell] = useState<HandCard | null>(null); // piłkarz do sprzedania (czeka na potwierdzenie)
@@ -107,8 +106,6 @@ export default function Reka() {
   const banned = view.banned_for_me ?? [];
 
   const tap = (id: string) => {
-    if (swapSel && !locked && isPlayer(hand.find((h) => h.id === id)!)) { setSwapSel(swapSel.includes(id) ? swapSel.filter((x) => x !== id) : swapSel.length < SWAP_MAX ? [...swapSel, id] : swapSel); return; }
-    if (swapSel) return;
     if (closed) { setOpen(id); return; }
     toggle(id); // stuknięcie zaznacza kartę do zagrania, przytrzymanie pokazuje szczegóły
   };
@@ -122,23 +119,17 @@ export default function Reka() {
     if (c.needs_match) { setChoosing(id); return; }
     setPlayed({ ...played, [id]: null }); setMsg('');
   };
-  const swap = async () => {
-    const { error } = await supabase.rpc('swap_cards', { p_duel: view.duel.id, p_out: swapSel });
-    setMsg(error ? errText(error) : 'Nowe karty dobrane z talii.');
-    if (!error) setPlayed(Object.fromEntries(Object.entries(played).filter(([id]) => !swapSel?.includes(id))));
-    setSwapSel(null); reload();
-  };
   const save = async () => {
     const { error } = await supabase.rpc('play_cards', { p_duel: view.duel.id, p_plays: Object.entries(played).map(([card_id, match_id]) => ({ card_id, match_id })) });
     setMsg(error ? errText(error) : 'Karty zapisane.'); reload();
   };
-  // Piłkarz liczy się w meczu swojej drużyny, chyba że mecz jest Ci skreślony; typ na wygraną jego drużyny daje combo
+  // Piłkarz liczy się w meczu swojej drużyny, chyba że mecz jest Ci skreślony
   const badgeOf = (c: HandCard): Badge | undefined => {
     if (!isPlayer(c)) return (c.copies ?? 1) > 1 ? { text: `×${c.copies}`, tone: 'info' } : undefined;
     const m = c.team_id == null ? null : matches.find((x) => x.home_team_id === c.team_id || x.away_team_id === c.team_id);
     if (!m) return c.team_id == null ? undefined : { text: 'nie gra', tone: 'bad' };
     if (banned.includes(m.id)) return { text: '✕ skreślony', tone: 'bad' };
-    return view.my_picks.some((p) => p.match_id === m.id) ? { text: '✓ gra · combo', tone: 'ok' } : { text: '✓ gra', tone: 'ok' };
+    return { text: '✓ gra', tone: 'ok' };
   };
   const detail = open ? hand.find((h) => h.id === open) : null;
   const playedCards = hand.filter((c) => c.id in played);
@@ -148,14 +139,14 @@ export default function Reka() {
     : card && ['kontra', 'mur'].includes(card.code) ? matches.filter((m) => !view.my_bans.includes(m.id))
     : matches.filter((m) => !banned.includes(m.id));
   const render = (c: HandCard) => <Card key={c.id} code={c.code} name={c.name} kind={c.kind} team={c.team_name} teamId={c.team_id} cost={c.cost} price={c.price} rating={c.rating} position={c.position} goals={c.goals} assists={c.assists} clean_sheets={c.clean_sheets}
-    effect={c.team_name ?? c.description} badge={badgeOf(c)} on={swapSel ? swapSel.includes(c.id) : c.id in played}
-    off={swapSel ? !isPlayer(c) : !(c.id in played) && (locked || (!closed && used + c.cost > MINUTES_PER_WEEKEND))} onPress={() => tap(c.id)} onLongPress={() => setOpen(c.id)} />;
+    effect={c.team_name ?? c.description} badge={badgeOf(c)} on={c.id in played}
+    off={!(c.id in played) && (locked || (!closed && used + c.cost > MINUTES_PER_WEEKEND))} onPress={() => tap(c.id)} onLongPress={() => setOpen(c.id)} />;
 
   const phase = handOpen
-    ? { step: 0, deadline: r.bans_deadline, title: 'Ręka otwarta', hint: `Do końca skreśleń możesz raz wymienić do ${SWAP_MAX} piłkarzy i dokupić brakujących. Potem ręka się zamyka, a karty zagrasz po odkryciu skreśleń.` }
+    ? { step: 0, deadline: r.bans_deadline, title: 'Ręka otwarta', hint: `Do końca skreśleń możesz kupić i sprzedać piłkarzy. Potem ręka się zamyka, a karty zagrasz po odkryciu skreśleń.` }
     : early ? { step: 1, deadline: r.bans_reveal, title: 'Ręka zamknięta', hint: 'Skład na tę kolejkę jest ustalony. Karty zagrasz po odkryciu skreśleń, razem z typami.' }
     : !locked ? { step: 1, deadline: r.picks_deadline, title: 'Zagraj karty', hint: view.my_picks.length < PICKS_PER_PLAYER
-      ? `Najpierw ${PICKS_PER_PLAYER} typy na Kuponie: Pewniak działa tylko na Twój typ, a typ na wygraną drużyny piłkarza daje combo +1.`
+      ? `Najpierw ${PICKS_PER_PLAYER} typy na Kuponie: Pewniak działa tylko na Twój typ.`
       : `Stuknij karty, które grasz. Masz ${MINUTES_PER_WEEKEND} minut. Przytrzymaj kartę, żeby zobaczyć szczegóły.` }
     : { step: 2, deadline: undefined, title: 'Karty zagrane', hint: 'Termin minął, karty są odkryte. Wynik po meczach.' };
 
@@ -173,7 +164,7 @@ export default function Reka() {
         <Chip key={m.id} label={`${m.home} – ${m.away}`} onPress={() => { setPlayed({ ...played, [card.id]: m.id }); setChoosing(null); }} />)}</View>
       <Btn ghost icon="close" title="Anuluj" onPress={() => setChoosing(null)} />
     </>}
-    {!closed && !swapSel && !card && <Btn icon="check-bold" title={n ? `Zagraj ${n} · ${used - spy}'` : 'Zatwierdź: bez kart'} onPress={save} />}
+    {!closed && !card && <Btn icon="check-bold" title={n ? `Zagraj ${n} · ${used - spy}'` : 'Zatwierdź: bez kart'} onPress={save} />}
   </>;
 
   return (
@@ -192,16 +183,8 @@ export default function Reka() {
 
       <View style={st.between}>
         <Title icon="hand-back-right-outline">Piłkarze w ręce · {handPlayers.length}/{HAND_SIZE}</Title>
-        {handOpen && !view.swapped && !swapSel && handPlayers.length >= HAND_SIZE && <Chip icon="swap-horizontal-bold" label={`Wymień do ${SWAP_MAX}`} onPress={() => setSwapSel([])} />}
         {!handOpen && <View style={st.row}><Icon name="lock-outline" size={15} color={C.muted} /><Text style={st.small}>zamknięta</Text></View>}
       </View>
-      {swapSel && <Box style={{ borderColor: C.accent }}>
-        <P>Stuknij do {SWAP_MAX} piłkarzy, których oddajesz. Dostaniesz tylu losowych z talii. Wymiana jest raz na kolejkę.</P>
-        <View style={st.row}>
-          <View style={{ flex: 1 }}><Btn ghost icon="close" title="Anuluj" onPress={() => setSwapSel(null)} /></View>
-          <View style={{ flex: 2 }}><Btn icon="swap-horizontal-bold" title={`Wymień ${swapSel.length}`} disabled={!swapSel.length} onPress={swap} /></View>
-        </View>
-      </Box>}
       {handOpen && handPlayers.length < HAND_SIZE && <Notice>W talii brakuje piłkarzy na pełną rękę. Dokup ich w Sklepie: do końca skreśleń dochodzą do ręki od razu.</Notice>}
       <CardSections items={handPlayers} render={render} />
 
@@ -217,7 +200,7 @@ export default function Reka() {
                 goals={detail.goals} assists={detail.assists} clean_sheets={detail.clean_sheets} effect={detail.team_name ?? undefined} badge={badgeOf(detail)} />
             </View>
             <P style={{ fontWeight: '700', fontSize: 18 }}>{detail.name}</P>
-            <P>{detail.description}{['FWD', 'MID', 'DEF'].includes(detail.position ?? '') ? ' Combo: +1, jeśli trafisz typ „wygra jego drużyna”.' : ''}</P>
+            <P>{detail.description}</P>
             {detail.id in played && played[detail.id] != null && <P muted>Zagrana na: {matches.find((m) => m.id === played[detail.id])?.home} – {matches.find((m) => m.id === played[detail.id])?.away}</P>}
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <View style={{ flex: 1 }}><Btn ghost icon="close" title="Zamknij" onPress={() => setOpen(null)} /></View>

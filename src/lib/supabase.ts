@@ -28,7 +28,6 @@ const MSG: Record<string, string> = {
   member: 'Ten gracz nie jest w lidze.',
   full: 'Liga jest pełna.',
   used: 'Szpieg już był w tej kolejce.',
-  swapped: 'Wymianę w tej kolejce już wykorzystałeś.',
   pool: 'W talii nie ma tylu kart do dobrania.',
   banned: 'Mecz tego piłkarza jest Ci skreślony, karta by przepadła.',
   deck: 'Talia musi mieć dokładnie 15 piłkarzy.',
