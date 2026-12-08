@@ -26,9 +26,9 @@ export default function Zasady() {
       .then(({ data }: { data: typeof tactics | null }) => setTactics(data ?? []));
   }, []);
   const steps: [IconName, string, string, string][] = [
-    ['close-circle-outline', 'Skreślenia', `do ${BANS_BEFORE_KICKOFF_H} h przed 1. meczem`, `Skreślasz rywalowi ${BANS_PER_PLAYER} z ${MATCHES_PER_ROUND} meczów, on Tobie też. Skreślonego meczu nie typuje, a jego piłkarze z tego meczu nie zagrają. Skreślenia odkrywają się od razu po terminie.`],
+    ['close-circle-outline', 'Skreślenia', `do ${BANS_BEFORE_KICKOFF_H} h przed 1. meczem`, `Skreślasz rywalowi ${BANS_PER_PLAYER} z ${MATCHES_PER_ROUND} meczów, on Tobie też. Skreślonego meczu nie typuje, a jego piłkarze z tego meczu nie zagrają. Wcześniej możesz wysłać szpiega (${SPY_COST}'): pokaże 2 najmocniejsze karty rywala z drużyną, więc wiesz, co skreślić. Z końcem skreśleń zamyka się Twoja ręka: zakupy, sprzedaż i wymiana działają tylko do tej chwili.`],
     ['ticket-outline', 'Typy', 'do pierwszego gwizdka', `Z 8 meczów, które Ci zostały, wybierasz ${PICKS_PER_PLAYER}: 1, X albo 2.`],
-    ['cards-outline', 'Karty', 'do pierwszego gwizdka', `Zagrywasz karty z ręki za ${MINUTES_PER_WEEKEND} minut. Do końca skreśleń możesz raz wymienić do ${SWAP_MAX} piłkarzy na losowych z talii, potem ręka się zamyka.`],
+    ['cards-outline', 'Karty', 'do pierwszego gwizdka', `Dopiero po typach zagrywasz karty z ręki za ${MINUTES_PER_WEEKEND} minut. Do końca skreśleń możesz raz wymienić do ${SWAP_MAX} piłkarzy na losowych z talii.`],
     ['whistle', 'Mecze', 'od pierwszego gwizdka', 'Karty obu graczy się odkrywają, gole wpadają na żywo. Wynik i monety są ok. 4 h po ostatnim meczu kolejki.'],
   ];
 
@@ -78,6 +78,7 @@ export default function Zasady() {
         <Line icon="cards-outline" what={`Talia: wszyscy Twoi piłkarze, najwyżej ${DECK_SIZE} (min. 1 bramkarz)`} />
         <Line icon="hand-back-right-outline" what={`Ręka: ${HAND_SIZE} piłkarzy losowanych z talii co kolejkę`} />
         <Line icon="timer-outline" what={`Zagrywasz z ręki, ile zmieścisz w ${MINUTES_PER_WEEKEND}' na kolejkę`} />
+        <P muted>Minuty to tylko budżet na karty, jak punkty do wydania. Nie mają nic wspólnego z minutą meczu: karta działa przez cały mecz.</P>
         <P muted>Koszulka na karcie ma barwy klubu piłkarza (bramkarz gra w zielonej), a numer na plecach to jego ocena. Kolor ramki i gwiazdki to forma w sezonie na jego pozycji: złoto (ocena 82–92) to najlepsze 10%, srebro (72–81) następne 30%, reszta brąz (60–71). Na karcie są też gole (G) i asysty (A), a u bramkarza czyste konta (CK). Kółko ze strzałką obraca kartę: na odwrocie forma drużyny z 5 ostatnich meczów, najbliższy rywal oraz ile razy zagrałeś kartę i ile goli Ci dała. Na start masz {COINS_START} monet, losowego brązowego bramkarza oraz Pewniaka, Kontrę, Mur i Przechwyt.</P>
         <Eyebrow>Koszt zagrania w minutach</Eyebrow>
         <Line icon="soccer" color={C.fwd} what="Napastnik: brąz / srebro / złoto" val={`${cardCost('bronze', 'FWD')}' / ${cardCost('silver', 'FWD')}' / ${cardCost('gold', 'FWD')}'`} />
@@ -97,6 +98,17 @@ export default function Zasady() {
         <P>Trafiasz 2 typy, jeden z płomieniem: <Text style={st.val}>3 gole</Text>. Twój napastnik strzela: <Text style={st.val}>+2</Text>. Razem 5.</P>
         <P>Rywal trafia 3 zwykłe typy (3 gole), ale Twój Mur kasuje mu pierwszego: <Text style={st.val}>2</Text>.</P>
         <P>Wynik <Text style={st.val}>5:2</Text>, wygrywasz.</P>
+      </Box>
+
+      <Box>
+        <Title icon="help-circle-outline">Częste pytania</Title>
+        {([
+          ['Czy muszę typować mecz, w którym gra mój piłkarz?', 'Nie. Karta piłkarza liczy się w meczu jego drużyny zawsze, chyba że rywal skreślił Ci ten mecz.'],
+          ['Co jeśli zapomnę o kolejce?', 'Bez typów i kart masz 0 goli, a rywal zwykle wygrywa. Po 2 takich kolejkach z rzędu pauzujesz, aż wrócisz.'],
+          ['Mecz przełożono. Co z moim typem i kartą?', 'Przepadają. Mecz przełożony się nie liczy.'],
+          ['Czemu nie mogę zagrać taktyki, którą mam?', 'Jest już zagrana w innej, jeszcze nierozliczonej kolejce (kolejki mogą na siebie zachodzić). Kup drugą sztukę w Sklepie.'],
+          ['Kiedy zobaczę karty rywala?', 'Z pierwszym gwizdkiem kolejki. Wcześniej widzisz tylko jego skreślenia (i to, co pokazał szpieg).'],
+        ] as const).map(([q, a]) => <View key={q} style={{ gap: 2 }}><Text style={st.stepName}>{q}</Text><P muted>{a}</P></View>)}
       </Box>
 
       <Box>
