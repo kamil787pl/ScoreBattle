@@ -1,7 +1,6 @@
-# ScoreBattle: aktualne zasady (1.12.2026: karty bez typowania, 3 typy, nowe nagrody)
+# ScoreBattle: aktualne zasady (stan na 8.12.2026)
 
-Źródło prawdy: klikalny prototyp (`docs/prototyp.html`, online: https://claude.ai/artifact/1XbddduhpCr5TWTK8LNHeN).
-Starszy design doc (`docs/design-doc-v1.1.md`) opisuje skład i strzelców, które zastąpiły karty. Karty specjalne są na razie wycofane: `docs/karty-specjalne.md`. Prototyp może jeszcze pokazywać starsze karty.
+Źródło prawdy: aplikacja i `supabase/functions/_shared/rules.ts`. Klikalny prototyp (`docs/prototyp.html`) jest nieaktualny (stare karty i kolejność). Ten plik opisuje to, co działa na produkcji.
 
 ## W skrócie
 
