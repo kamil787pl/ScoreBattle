@@ -1,5 +1,5 @@
 -- 8.12.2026: skład zamiast talii i ręki + kontrakty.
--- 1. Bez losowania: ręka = wszyscy Twoi piłkarze (najwyżej 11, co najmniej 1 bramkarz). Kogo wystawisz, decyduje budżet 90 minut.
+-- 1. Bez losowania: ręka = wszyscy Twoi piłkarze (od 0 do 11). Kogo wystawisz, decyduje budżet 90 minut.
 --    Skład zamyka się z końcem skreśleń jak dotąd: kupiony później gra od następnej kolejki.
 --    Skład może mieć od 0 do 11 piłkarzy (bez wymogu bramkarza): można grać samymi typami i taktykami.
 -- 2. Kontrakt: piłkarz ma 8 występów (także bramkarz ze startu). Występ = karta zagrana w rozliczonej kolejce, której mecz się odbył. Po ostatnim karta znika (spent).
