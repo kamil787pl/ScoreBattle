@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Box, Btn, Eyebrow, H1, Icon, type IconName, Notice, P, Screen, TACTIC_ICON, Title } from '../../components/ui';
 import { showTutorial } from '../../components/Tutorial';
+import { AnimMinutes, AnimPick, AnimRound, AnimStrike, AnimTactics } from '../../components/RuleAnims';
 import { supabase } from '../../lib/supabase';
 import { C, F } from '../../lib/theme';
 import { BANS_BEFORE_KICKOFF_H, BANS_PER_PLAYER, COINS, DECK_SIZE, HAND_SIZE, MATCHES_PER_ROUND, MINUTES_PER_WEEKEND, PICKS_PER_PLAYER, RISKY_ODDS, SPY_COST, TACTIC_PRICE, TIER_PRICE, cardCost, sellPrice } from '../../../supabase/functions/_shared/rules.ts';
@@ -48,6 +49,7 @@ export default function Zasady() {
 
       <Box>
         <Title icon="calendar-clock">Kolejka krok po kroku</Title>
+        <AnimRound />
         {steps.map(([icon, name, when, text], k) => (
           <View key={name} style={st.step}>
             <View style={st.num}><Text style={st.numT}>{k + 1}</Text></View>
@@ -58,11 +60,13 @@ export default function Zasady() {
               <P muted>{text}</P>
             </View>
           </View>))}
+        <AnimStrike />
         <P muted>Kolejki mogą na siebie zachodzić: skreślenia następnej robisz, gdy poprzednia jeszcze trwa.</P>
       </Box>
 
       <Box>
         <Title icon="soccer">Skąd gole</Title>
+        <AnimPick />
         <Line icon="check-circle-outline" what="Trafiony typ" val="1 gol" />
         <Line icon="fire" what={`Trafiony typ z płomieniem (kurs ${RISKY_ODDS.toFixed(2)}+)`} val="2 gole" />
         <Line icon="soccer" color={C.fwd} what="Napastnik strzeli w meczu swojej drużyny" val="+2" />
@@ -78,12 +82,14 @@ export default function Zasady() {
         <Line icon="hand-back-right-outline" what={`Ręka: ${HAND_SIZE} piłkarzy losowanych z talii co kolejkę`} />
         <Line icon="timer-outline" what={`Zagrywasz z ręki, ile zmieścisz w ${MINUTES_PER_WEEKEND}' na kolejkę`} />
         <P muted>Minuty to tylko budżet na karty, jak punkty do wydania. Nie mają nic wspólnego z minutą meczu: karta działa przez cały mecz.</P>
+        <AnimMinutes />
         <P muted>Koszulka na karcie ma barwy klubu piłkarza (bramkarz gra w zielonej), a numer na plecach to jego ocena. Kolor ramki i gwiazdki to forma w sezonie na jego pozycji: złoto (ocena 82–92) to najlepsze 10%, srebro (72–81) następne 30%, reszta brąz (60–71). Na karcie są też gole (G) i asysty (A), a u bramkarza czyste konta (CK). Kółko ze strzałką obraca kartę: na odwrocie forma drużyny z 5 ostatnich meczów, najbliższy rywal oraz ile razy zagrałeś kartę i ile goli Ci dała. Na start masz {COINS_START} monet, losowego brązowego bramkarza oraz Pewniaka, Kontrę, Mur i Faul.</P>
         <Eyebrow>Koszt zagrania w minutach</Eyebrow>
         <Line icon="soccer" color={C.fwd} what="Napastnik: brąz / srebro / złoto" val={`${cardCost('bronze', 'FWD')}' / ${cardCost('silver', 'FWD')}' / ${cardCost('gold', 'FWD')}'`} />
         <Line icon="run" color={C.mid} what="Pomocnik, obrońca: brąz / srebro i złoto" val={`${cardCost('bronze', 'MID')}' / ${cardCost('gold', 'MID')}'`} />
         <Line icon="hand-back-left" color={C.gk} what="Bramkarz" val={`${cardCost('bronze', 'GK')}'`} />
         <Eyebrow>Taktyki · jednorazowe, {TACTIC_PRICE} monet za sztukę</Eyebrow>
+        <AnimTactics />
         {tactics.map((t) => (
           <View key={t.code} style={st.tactic}>
             <View style={st.tIcon}><Icon name={TACTIC_ICON[t.code] ?? 'strategy'} size={20} color="#7fdcff" /></View>

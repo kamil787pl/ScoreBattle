@@ -13,11 +13,11 @@ export const buzz = {
 };
 
 // Ustawienie systemowe "ogranicz ruch": animacje kończą się od razu.
-let still = false;
+export let still = false;
 AccessibilityInfo.isReduceMotionEnabled?.().then((v) => { still = v; }).catch(() => {});
 AccessibilityInfo.addEventListener?.('reduceMotionChanged', (v) => { still = v; });
 const ND = Platform.OS !== 'web';
-const run = (v: Animated.Value, toValue: number, duration: number, delay = 0, easing = Easing.out(Easing.cubic)) =>
+export const run = (v: Animated.Value, toValue: number, duration: number, delay = 0, easing = Easing.out(Easing.cubic)) =>
   Animated.timing(v, { toValue, duration: still ? 0 : duration, delay: still ? 0 : delay, easing, useNativeDriver: ND });
 
 /** Liczba jak na tablicy wyników: przy zmianie nowa wartość wjeżdża od dołu. */
