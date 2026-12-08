@@ -108,7 +108,7 @@ export default function Zasady() {
         <Line icon="strategy" what="Taktyka w Sklepie, za sztukę" val={`${TACTIC_PRICE}`} />
         <Line icon="cash-refund" what="Sprzedaż piłkarza: połowa obecnej ceny" val={`${sellPrice(TIER_PRICE.bronze)} / ${sellPrice(TIER_PRICE.silver)} / ${sellPrice(TIER_PRICE.gold)}`} />
         <P muted>Przy pełnej talii ({DECK_SIZE}) najpierw sprzedaj piłkarza, potem kup nowego. Kupiony przed końcem skreśleń może jeszcze dojść do niepełnej ręki, później gra od następnej kolejki. Piłkarza z ręki zamkniętej skreśleniami sprzedasz po rozliczeniu kolejki.</P>
-        <P muted>Liga to do 10 znajomych. W cyklu gra każdy z każdym raz, zwycięzca cyklu dostaje trofeum. Przy nieparzystej liczbie ktoś pauzuje.</P>
+        <P muted>Liga to do 10 znajomych. Tabela liczy punkty z całego sezonu. W cyklu gra każdy z każdym raz, zwycięzca cyklu dostaje trofeum. Przy nieparzystej liczbie ktoś pauzuje.</P>
       </Box>
       <Notice>Monet nie da się kupić ani wypłacić. Kursy służą tylko do oznaczenia ryzykownych typów.</Notice>
     </Screen>

@@ -94,7 +94,7 @@ function DemoGoal() {
   return (
     <View style={{ gap: 10 }}>
       <View style={st.table}>
-        <Text style={st.tableH}>TWOJA LIGA · TABELA</Text>
+        <Text style={st.tableH}>TWOJA LIGA · TABELA SEZONU</Text>
         {rows.map(([n, p, me], k) => (
           <Rise key={n} delay={150 + k * 120} from={10} style={[st.tRow, me && { backgroundColor: tint(0.12) }]}>
             <Text style={st.tPos}>{k + 1}.</Text><Text style={[st.tName, me && { color: C.accent }]}>{n}</Text><Text style={st.tPts}>{p} pkt</Text>
