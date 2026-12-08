@@ -78,9 +78,9 @@ export default function Zasady() {
 
       <Box>
         <Title icon="cards-outline">Karty</Title>
-        <Line icon="account-group-outline" what={`Skład: wszyscy Twoi piłkarze, najwyżej ${DECK_SIZE} (min. 1 bramkarz). Grają w każdej kolejce`} />
+        <Line icon="account-group-outline" what={`Skład: wszyscy Twoi piłkarze, od 0 do ${DECK_SIZE}. Grają w każdej kolejce`} />
         <Line icon="timer-outline" what={`Wystawiasz ze składu, ile zmieścisz w ${MINUTES_PER_WEEKEND}' na kolejkę`} />
-        <Line icon="file-sign" what={`Kontrakt: ${CONTRACT_GAMES} meczów, liczy się tylko zagrana karta. Potem karta znika (bramkarz startowy bez limitu)`} />
+        <Line icon="file-sign" what={`Kontrakt: ${CONTRACT_GAMES} meczów, liczy się tylko zagrana karta. Potem karta znika`} />
         <P muted>Minuty to tylko budżet na karty, jak punkty do wydania. Nie mają nic wspólnego z minutą meczu: karta działa przez cały mecz.</P>
         <AnimMinutes />
         <P muted>Koszulka na karcie ma barwy klubu piłkarza (bramkarz gra w zielonej), a numer na plecach to jego ocena. Kolor ramki i gwiazdki to forma w sezonie na jego pozycji: złoto (ocena 82–92) to najlepsze 10%, srebro (72–81) następne 30%, reszta brąz (60–71). Na karcie są też gole (G) i asysty (A), a u bramkarza czyste konta (CK). Kółko ze strzałką obraca kartę: na odwrocie forma drużyny z 5 ostatnich meczów, najbliższy rywal oraz ile razy zagrałeś kartę i ile goli Ci dała. Na start masz {COINS_START} monet, losowego brązowego bramkarza oraz Pewniaka, Kontrę, Mur i Faul.</P>
@@ -112,7 +112,7 @@ export default function Zasady() {
           ['Co jeśli zapomnę o kolejce?', 'Bez typów i kart masz 0 goli, a rywal zwykle wygrywa. Po 2 takich kolejkach z rzędu pauzujesz, aż wrócisz.'],
           ['Mecz przełożono. Co z moim typem i kartą?', 'Przepadają. Mecz przełożony się nie liczy.'],
           ['Czemu nie mogę zagrać taktyki, którą mam?', 'Jest już zagrana w innej, jeszcze nierozliczonej kolejce (kolejki mogą na siebie zachodzić). Kup drugą sztukę w Sklepie.'],
-          ['Po co kontrakt?', `Każdy kupiony piłkarz gra ${CONTRACT_GAMES} meczów, a liczą się tylko kolejki, w których go zagrasz. Gwiazdę możesz więc oszczędzać na trudną kolejkę. Po ostatnim meczu karta znika, a bramkarz startowy zostaje na zawsze, więc nikt nie zostanie bez składu.`],
+          ['Po co kontrakt?', `Każdy kupiony piłkarz gra ${CONTRACT_GAMES} meczów, a liczą się tylko kolejki, w których go zagrasz. Gwiazdę możesz więc oszczędzać na trudną kolejkę. Po ostatnim meczu karta znika. Bez piłkarzy też zagrasz: typami i taktykami.`],
           ['Kiedy zobaczę karty rywala?', 'Z pierwszym gwizdkiem kolejki. Wcześniej widzisz tylko jego skreślenia (i to, co pokazał szpieg).'],
         ] as const).map(([q, a]) => <View key={q} style={{ gap: 2 }}><Text style={st.stepName}>{q}</Text><P muted>{a}</P></View>)}
       </Box>
@@ -125,7 +125,7 @@ export default function Zasady() {
         <Line icon="storefront-outline" what="Piłkarz w Sklepie: brąz / srebro / złoto" val={`${TIER_PRICE.bronze} / ${TIER_PRICE.silver} / ${TIER_PRICE.gold}`} />
         <Line icon="strategy" what="Taktyka w Sklepie, za sztukę" val={`${TACTIC_PRICE}`} />
         <Line icon="cash-refund" what="Sprzedaż piłkarza: połowa obecnej ceny" val={`${sellPrice(TIER_PRICE.bronze)} / ${sellPrice(TIER_PRICE.silver)} / ${sellPrice(TIER_PRICE.gold)}`} />
-        <P muted>Przy pełnym składzie ({DECK_SIZE}) najpierw sprzedaj piłkarza, potem kup nowego. Kupiony przed końcem skreśleń gra już w tej kolejce, później od następnej. Piłkarza ze składu zamkniętego skreśleniami sprzedasz po rozliczeniu kolejki. Bramkarza startowego nie sprzedasz.</P>
+        <P muted>Przy pełnym składzie ({DECK_SIZE}) najpierw sprzedaj piłkarza, potem kup nowego. Kupiony przed końcem skreśleń gra już w tej kolejce, później od następnej. Piłkarza ze składu zamkniętego skreśleniami sprzedasz po rozliczeniu kolejki.</P>
         <P muted>Liga to do 10 znajomych. Tabela liczy punkty z całego sezonu. W cyklu gra każdy z każdym raz, zwycięzca cyklu dostaje trofeum. Przy nieparzystej liczbie ktoś pauzuje.</P>
       </Box>
       <Notice>Monet nie da się kupić ani wypłacić. Kursy służą tylko do oznaczenia ryzykownych typów.</Notice>

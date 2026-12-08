@@ -6,7 +6,7 @@ import { type Badge, Box, Btn, Card, CardSections, Chip, Eyebrow, H1, Icon, type
 import { Phase } from '../../components/Phase';
 import { errText, supabase } from '../../lib/supabase';
 import { type HandCard, useDuel } from '../../lib/useDuel';
-import { CONTRACT_GAMES, DECK_MIN_GK, DECK_SIZE, MINUTES_PER_WEEKEND, SPY_COST, PICKS_PER_PLAYER, TACTIC_PRICE, contractText } from '../../../supabase/functions/_shared/rules.ts';
+import { CONTRACT_GAMES, DECK_SIZE, MINUTES_PER_WEEKEND, SPY_COST, PICKS_PER_PLAYER, TACTIC_PRICE, contractText } from '../../../supabase/functions/_shared/rules.ts';
 import { shortName } from '../../../supabase/functions/_shared/sources.ts';
 
 const STEPS: [string, IconName][] = [['Skład', 'account-group-outline'], ['Karty', 'cards-outline'], ['Mecze', 'soccer']];
@@ -48,7 +48,7 @@ export default function Reka() {
       <Screen>
         <Eyebrow icon="cards-playing-outline">{roundNo ? `Kolejka ${roundNo}` : 'Twoje karty'}</Eyebrow>
         <H1>Skład · {col.players.length}/{DECK_SIZE}</H1>
-        <P muted>{`Wszyscy Twoi piłkarze grają w każdej kolejce (najwyżej ${DECK_SIZE}, min. ${DECK_MIN_GK} bramkarz). Każdy ma kontrakt na ${CONTRACT_GAMES} meczów.`}</P>
+        <P muted>{`Wszyscy Twoi piłkarze grają w każdej kolejce (od 0 do ${DECK_SIZE}). Każdy ma kontrakt na ${CONTRACT_GAMES} meczów.`}</P>
         <CardSections items={col.players} render={(c) => <Card key={c.id} code={c.code} name={c.name} kind={c.kind} team={c.team_name} teamId={c.team_id} cost={c.cost} price={c.price} rating={c.rating} position={c.position}
           goals={c.goals} assists={c.assists} clean_sheets={c.clean_sheets} effect={c.team_name ?? undefined} uses={c.uses_left} />} />
         <Btn ghost icon="storefront-outline" title="Kup albo sprzedaj w Sklepie" onPress={() => router.push('/sklep')} />
@@ -165,7 +165,7 @@ export default function Reka() {
                 goals={detail.goals} assists={detail.assists} clean_sheets={detail.clean_sheets} effect={detail.team_name ?? undefined} badge={badgeOf(detail)} uses={isPlayer(detail) ? detail.uses_left : undefined} />
             </View>
             <P style={{ fontWeight: '700', fontSize: 18 }}>{detail.name}</P>
-            {isPlayer(detail) && <P muted>{`Kontrakt: ${contractText(detail.uses_left)}${detail.uses_left == null ? ' (bramkarz startowy)' : ''}.`}</P>}
+            {isPlayer(detail) && detail.uses_left != null && <P muted>{`Kontrakt: ${contractText(detail.uses_left)}.`}</P>}
             <P>{detail.description}</P>
             {detail.id in played && played[detail.id] != null && <P muted>Zagrana na: {matches.find((m) => m.id === played[detail.id])?.home} – {matches.find((m) => m.id === played[detail.id])?.away}</P>}
             <View style={{ flexDirection: 'row', gap: 8 }}>

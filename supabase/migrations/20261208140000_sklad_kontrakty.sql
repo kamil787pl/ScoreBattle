@@ -1,17 +1,30 @@
 -- 8.12.2026: skład zamiast talii i ręki + kontrakty.
 -- 1. Bez losowania: ręka = wszyscy Twoi piłkarze (najwyżej 11, co najmniej 1 bramkarz). Kogo wystawisz, decyduje budżet 90 minut.
 --    Skład zamyka się z końcem skreśleń jak dotąd: kupiony później gra od następnej kolejki.
--- 2. Kontrakt: piłkarz ma 5 występów. Występ = karta zagrana w rozliczonej kolejce, której mecz się odbył. Po ostatnim karta znika (spent).
---    Bramkarz startowy (uses_left null) gra bez limitu i nie da się go sprzedać, żeby nikt nie został bez składu.
+--    Skład może mieć od 0 do 11 piłkarzy (bez wymogu bramkarza): można grać samymi typami i taktykami.
+-- 2. Kontrakt: piłkarz ma 8 występów (także bramkarz ze startu). Występ = karta zagrana w rozliczonej kolejce, której mecz się odbył. Po ostatnim karta znika (spent).
+-- 3. Taktyki tanieją z 15 do 10 monet (symulacja: zasady-kontrola/2026-12-08-warianty.md).
 -- Nikt na produkcji nie ma więcej niż 11 piłkarzy (8.12: najwięcej 4), więc bez zwrotów za nadmiar.
 
 alter table public.user_cards add column if not exists uses_left smallint check (uses_left >= 0);
 
--- Obecni piłkarze dostają świeży kontrakt; najstarszy bramkarz każdego gracza zostaje startowym (bez limitu).
-update public.user_cards u set uses_left = 5 from public.card_catalog cc
-  where cc.code = u.code and cc.kind in ('player', 'gk') and not u.spent and u.uses_left is null
-    and u.id not in (select distinct on (v.user_id) v.id from public.user_cards v join public.card_catalog k on k.code = v.code
-                     where k.kind = 'gk' and not v.spent order by v.user_id, v.acquired_at, v.id);
+-- Obecni piłkarze (także bramkarze) dostają pełny kontrakt.
+update public.user_cards u set uses_left = 8 from public.card_catalog cc
+  where cc.code = u.code and cc.kind in ('player', 'gk') and not u.spent and u.uses_left is null;
+
+update public.card_catalog set price = 10 where kind = 'tactic' and price is not null;
+
+-- Start: bramkarz z normalnym kontraktem.
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  insert into public.profiles(id, nick) values (new.id, left(case when char_length(split_part(new.email, '@', 1)) >= 2 then split_part(new.email, '@', 1) else 'gracz' end, 24)); -- nick musi mieć 2-24 znaki
+  insert into public.user_cards(user_id, code)
+    select new.id, c from unnest(array['pewniak','kontra','mur','faul']) c;
+  insert into public.user_cards(user_id, code, uses_left)
+    select new.id, code, 8 from public.card_catalog where kind = 'gk' and tier = 'bronze' and price is not null order by random() limit 1;
+  return new;
+end $$;
 
 create or replace function public.buy_card(p_code text) returns integer
 language plpgsql security definer set search_path = '' as $$
@@ -27,21 +40,19 @@ begin
   end if;
   update public.profiles set coins = coins - pr where id = uid and coins >= pr returning coins into left_coins;
   if left_coins is null then raise exception 'coins'; end if;
-  insert into public.user_cards(user_id, code, uses_left) values (uid, p_code, case when k <> 'tactic' then 5 end);
+  insert into public.user_cards(user_id, code, uses_left) values (uid, p_code, case when k <> 'tactic' then 8 end);
   insert into public.coin_events(user_id, delta, reason) values (uid, -pr, 'buy:' || p_code);
   return left_coins;
 end $$;
 
 create or replace function public.sell_card(p_card uuid) returns integer
 language plpgsql security definer set search_path = '' as $$
-declare uid uuid := auth.uid(); cat public.card_catalog; uses smallint; got int; left_coins int;
+declare uid uuid := auth.uid(); cat public.card_catalog; got int; left_coins int;
 begin
   if uid is null then raise exception 'auth'; end if;
   select cc.* into cat from public.user_cards u join public.card_catalog cc on cc.code = u.code
     where u.id = p_card and u.user_id = uid and not u.spent and cc.kind in ('player', 'gk');
   if cat.code is null then raise exception 'card'; end if;
-  select uses_left into uses from public.user_cards where id = p_card;
-  if uses is null then raise exception 'starter'; end if; -- bramkarz startowy zostaje na zawsze
   if exists(select 1 from public.hands h join public.duels d on d.id = h.duel_id join public.rounds r on r.id = d.round_id
             where h.user_id = uid and p_card = any(h.card_ids) and d.settled_at is null and now() >= r.bans_deadline) then raise exception 'locked'; end if;
   got := coalesce(cat.price, 0) / 2;
@@ -52,7 +63,7 @@ begin
   return left_coins;
 end $$;
 
--- Ręka = cały skład (bez losowania). Po końcu skreśleń zamrożona.
+-- Ręka = cały skład (bez losowania, także pusty). Po końcu skreśleń zamrożona.
 create or replace function public.draw_hand(p_duel uuid) returns uuid[]
 language plpgsql security definer set search_path = '' as $$
 declare c record; h uuid[];

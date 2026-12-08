@@ -113,11 +113,10 @@ test('sprzedaż za połowę ceny: zakup i sprzedaż zawsze kosztują (nie da si�
   for (const p of Object.values(TIER_PRICE)) assert.ok(sellPrice(p) < p);
 });
 
-test('8.12: skład 11 piłkarzy, kontrakt 5 występów', () => {
+test('8.12: skład 11 piłkarzy, kontrakt 8 występów', () => {
   assert.equal(DECK_SIZE, 11);
-  assert.equal(CONTRACT_GAMES, 5);
-  assert.equal(contractText(5), 'zostało 5 meczów');
+  assert.equal(CONTRACT_GAMES, 8);
+  assert.equal(contractText(8), 'zostało 8 meczów');
   assert.equal(contractText(3), 'zostały 3 mecze');
   assert.equal(contractText(1), 'został 1 mecz');
-  assert.equal(contractText(null), 'bez limitu');
 });

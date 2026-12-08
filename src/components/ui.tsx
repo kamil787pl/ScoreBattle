@@ -298,7 +298,7 @@ export const Card = ({ code, name, kind, team, teamId, cost, price, rating, posi
   goals?: number | null; assists?: number | null; clean_sheets?: number | null;
   effect?: string; badge?: Badge; on?: boolean; off?: boolean; onPress?: () => void; onLongPress?: () => void;
   extra?: CardExtra; // dane odwrotu podane z góry (samouczek), zamiast z bazy
-  uses?: number | null; // kontrakt: ile meczów zostało (null = bramkarz startowy bez limitu, undefined = nie pokazuj)
+  uses?: number | null; // kontrakt: ile meczów zostało (null/undefined = nie pokazuj)
 }) => {
   const r = position ? rating ?? 60 : null; // ocena z formy (sync-fixtures), nie z ceny
   const t = r != null ? tier(price) : kind;
@@ -338,8 +338,8 @@ export const Card = ({ code, name, kind, team, teamId, cost, price, rating, posi
       </View>
       {t === 'gold' && !off && <Shine delay={shineDelay(code)} every={6000} />}
       {badge && <Text style={[s.badge, { backgroundColor: BADGE[badge.tone], color: badge.tone === 'warn' ? C.accentInk : '#fff' }]}>{badge.text}</Text>}
-      {r != null && uses !== undefined && <View style={[s.uses, { borderColor: uses === 1 ? C.loss : mm }]} accessibilityLabel={`Kontrakt: ${contractText(uses)}`}>
-        <Icon name="file-sign" size={11} color={uses === 1 ? C.loss : mm} /><Text style={[s.usesT, uses === 1 && { color: C.loss }]}>{uses == null ? '∞' : uses}</Text></View>}
+      {r != null && uses != null && <View style={[s.uses, { borderColor: uses === 1 ? C.loss : mm }]} accessibilityLabel={`Kontrakt: ${contractText(uses)}`}>
+        <Icon name="file-sign" size={11} color={uses === 1 ? C.loss : mm} /><Text style={[s.usesT, uses === 1 && { color: C.loss }]}>{uses}</Text></View>}
       {r != null && <Pressable accessibilityRole="button" accessibilityLabel={`Obróć kartę: statystyki ${name}`} hitSlop={8} onPress={turn} style={[s.turnBtn, { borderColor: mm }]}>
         <Icon name="rotate-3d-variant" size={13} color={mm} /></Pressable>}
     </Pressable>

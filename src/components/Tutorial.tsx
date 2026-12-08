@@ -333,9 +333,9 @@ const FLOW_PLAYED: Record<number, number> = { 2: 30, 5: 20, 9: 10 }; // karta �
 const FLOW_LAST = 9; // ten piłkarz grał ostatni mecz kontraktu: po kolejce znika
 const FLOW_SOLD = 10; // w kroku "Sprzedaż" ten piłkarz idzie do sprzedaży, a na jego miejsce wchodzi nowy
 const FLOW: [string, string, string][] = [
-  ['Skład', `${DECK_SIZE} piłkarzy`, `Skład to wszyscy Twoi piłkarze, najwyżej ${DECK_SIZE}, w tym co najmniej 1 bramkarz. Nic nie losujesz i nic nie układasz: w każdej kolejce masz do dyspozycji cały skład.`],
+  ['Skład', `${DECK_SIZE} piłkarzy`, `Skład to wszyscy Twoi piłkarze, od 0 do ${DECK_SIZE}. Nic nie losujesz i nic nie układasz: w każdej kolejce masz do dyspozycji cały skład.`],
   ['Zagrane', `60' z ${MINUTES_PER_WEEKEND}'`, `Wystawiasz tylu piłkarzy, ilu zmieścisz w ${MINUTES_PER_WEEKEND} minutach. Tu: złoty napastnik 30', srebrny pomocnik 20', brązowy obrońca 10'.`],
-  ['Kontrakt', `${CONTRACT_GAMES} meczów`, `Każdy kupiony piłkarz ma kontrakt na ${CONTRACT_GAMES} meczów. Mecz odejmuje się tylko wtedy, gdy zagrasz kartę. Po ostatnim meczu karta znika, więc gwiazdę możesz oszczędzać na trudną kolejkę. Bramkarz startowy (BR) gra bez limitu.`],
+  ['Kontrakt', `${CONTRACT_GAMES} meczów`, `Każdy kupiony piłkarz ma kontrakt na ${CONTRACT_GAMES} meczów. Mecz odejmuje się tylko wtedy, gdy zagrasz kartę. Po ostatnim meczu karta znika, więc gwiazdę możesz oszczędzać na trudną kolejkę.`],
   ['Sprzedaż', `+${sellPrice(TIER_PRICE.bronze)} monet`, `Skład pełny, a chcesz nowego piłkarza? Najpierw sprzedajesz któregoś w Sklepie za połowę ceny (brąz ${sellPrice(TIER_PRICE.bronze)}, srebro ${sellPrice(TIER_PRICE.silver)}, złoto ${sellPrice(TIER_PRICE.gold)} monet), potem kupujesz nowego.`],
 ];
 function DemoFlow() {
@@ -352,7 +352,7 @@ function DemoFlow() {
     if (ph >= 1 && FLOW_PLAYED[k]) return [st.mini, st.miniPlay];
     return [st.mini, st.miniDeck];
   };
-  const left = (k: number) => (k === 0 ? '∞' : k === FLOW_LAST ? '0' : FLOW_PLAYED[k] ? '4' : '5'); // przed kolejką: 5, a ostatni miał 1
+  const left = (k: number) => String(k === FLOW_LAST ? 0 : FLOW_PLAYED[k] ? CONTRACT_GAMES - 1 : CONTRACT_GAMES); // ostatni miał 1 mecz
   return (
     <View style={{ gap: 10 }}>
       <View style={st.chips}>{FLOW.map(([n], k) => (

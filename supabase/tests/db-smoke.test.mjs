@@ -42,8 +42,8 @@ test('migracje, uprawnienia i przebieg kolejki', async () => {
       select 'p:' || g, 'player', 'Piłkarz ' || g, 15, 30, g, 10, 'FWD' from generate_series(1, 14) g;
     update public.card_catalog set rating = 92, goals = 3, assists = 1 where code like 'p:%';
     insert into public.card_catalog(code, kind, name, cost, price, player_id, team_id, position) values ('g:1', 'gk', 'Bramkarz', 15, 30, 100, 10, 'GK');
-    insert into public.user_cards(user_id, code) select '${A}', code from public.card_catalog where code = 'g:1';
-    insert into public.user_cards(user_id, code, uses_left) select '${A}', code, 5 from public.card_catalog where code like 'p:%' and player_id <= 10;
+    insert into public.user_cards(user_id, code, uses_left) select '${A}', code, 8 from public.card_catalog where code = 'g:1';
+    insert into public.user_cards(user_id, code, uses_left) select '${A}', code, 8 from public.card_catalog where code like 'p:%' and player_id <= 10;
     insert into public.user_cards(user_id, code) values ('${B}', 'p:1'), ('${B}', 'p:2');`);
   const mine = (await as(A, `select array_agg(id) ids from public.user_cards where code like 'p:%' or code like 'g:%'`))[0].ids;
   assert.equal(mine.length, 11);
@@ -51,14 +51,13 @@ test('migracje, uprawnienia i przebieg kolejki', async () => {
   await db.exec(`insert into public.card_catalog(code, kind, name, cost, price, player_id, team_id, position, rating, goals, assists) values ('p:15', 'player', 'Piłkarz 15', 15, 30, 15, 10, 'FWD', 92, 3, 1)`);
   await assert.rejects(as(A, `select public.buy_card('p:15')`), /deck_full/);
   const idOf = async (code) => (await as(A, `select id from public.user_cards where code = $1 and not spent`, [code]))[0].id;
-  await assert.rejects(as(A, `select public.sell_card($1)`, [await idOf('g:1')]), /starter/); // bramkarz startowy zostaje na zawsze
   await assert.rejects(as(B, `select public.sell_card($1)`, [await idOf('p:10')]), /card/); // cudzej karty nie sprzedasz
   await assert.rejects(as(A, `select public.sell_card($1)`, [await idOf('mur')]), /card/); // taktyki się nie sprzedaje
   assert.equal((await as(A, `select public.sell_card($1) c`, [await idOf('p:10')]))[0].c, 115);
   assert.equal((await as(A, `select public.buy_card('p:15') c`))[0].c, 85);
   await assert.rejects(as(A, `select public.buy_card('p:10')`), /deck_full/);
   assert.equal((await as(A, `select public.my_stats() s`))[0].s.players_owned, 11);
-  assert.equal((await as(A, `select uses_left from public.user_cards where code = 'p:15'`))[0].uses_left, 5); // kupiony: kontrakt na 5 meczów
+  assert.equal((await as(A, `select uses_left from public.user_cards where code = 'p:15'`))[0].uses_left, 8); // kupiony: kontrakt na 8 meczów
   await db.exec(`update public.profiles set coins = 100 where id = '${A}'`);
   assert.equal((await as(A, 'select coins from public.profiles where id = auth.uid()'))[0].coins, 100);
   // Bezpośredni zapis zablokowany
@@ -120,17 +119,17 @@ test('migracje, uprawnienia i przebieg kolejki', async () => {
   }
   assert.deepEqual(cards.filter((c) => c.kind === 'tactic').map((c) => [c.code, c.copies]).sort(), [['faul', 1], ['kontra', 1], ['mur', 1], ['pewniak', 1]]); // taktyki z zapasu w ręce
   assert.equal(cards.filter((c) => c.kind !== 'tactic').length, 11);
-  assert.equal(cards.find((c) => c.code === 'p:15').uses_left, 5);
+  assert.equal(cards.find((c) => c.code === 'p:15').uses_left, 8);
 
   // Taktyki kupuje się wiele razy, piłkarza raz
-  assert.equal((await as(A, `select public.buy_card('faul') c`))[0].c, 85);
-  assert.equal((await as(A, `select public.buy_card('pewniak') c`))[0].c, 70);
+  assert.equal((await as(A, `select public.buy_card('faul') c`))[0].c, 90); // taktyki po 10
+  assert.equal((await as(A, `select public.buy_card('pewniak') c`))[0].c, 80);
   await assert.rejects(as(A, `select public.buy_card('p:1')`), /owned/);
   // Kilka kart naraz: wszystko albo nic
   await assert.rejects(as(A, `select public.buy_cards(array['mur', 'p:1'])`), /owned/);
-  await assert.rejects(as(A, `select public.buy_cards(array['mur', 'mur', 'mur', 'mur', 'mur'])`), /coins/); // 75 monet > 70
-  assert.equal((await as(A, `select coins from public.profiles where id = '${A}'`))[0].coins, 70); // nic nie zeszło
-  assert.equal((await as(A, `select public.buy_cards(array['mur', 'kontra']) c`))[0].c, 40);
+  await assert.rejects(as(A, `select public.buy_cards(array['mur', 'mur', 'mur', 'mur', 'mur', 'mur', 'mur', 'mur', 'mur'])`), /coins/); // 90 monet > 80
+  assert.equal((await as(A, `select coins from public.profiles where id = '${A}'`))[0].coins, 80); // nic nie zeszło
+  assert.equal((await as(A, `select public.buy_cards(array['mur', 'kontra']) c`))[0].c, 60);
   assert.equal((await as(A, `select public.my_duel($1) v`, [duel]))[0].v.hand.find((c) => c.code === 'pewniak').copies, 2);
 
   const cardB = async (code) => (await as(B, `select id from public.user_cards where code = $1 order by acquired_at`, [code]))[0].id;
@@ -173,15 +172,15 @@ test('migracje, uprawnienia i przebieg kolejki', async () => {
   await assert.rejects(as(B, `select public.play_cards($1, $2)`, [duel2, JSON.stringify([{ card_id: p3 }])]), /contract/);
   await db.exec(`update public.user_cards set uses_left = 2 where id = '${p3}'`);
   await as(B, `select public.play_cards($1, $2)`, [duel2, JSON.stringify([{ card_id: p3 }])]);
-  // Rozliczenie odejmuje występ (tylko serwer), po ostatnim karta znika; bramkarz startowy bez limitu
+  // Rozliczenie odejmuje występ (tylko serwer), po ostatnim karta znika
   await assert.rejects(as(B, `select public.use_contracts(array[$1]::uuid[])`, [p3]));
   const gkA = (await db.query(`select id from public.user_cards where user_id = '${A}' and code = 'g:1'`)).rows[0].id;
   await db.query(`select public.use_contracts(array[$1, $2]::uuid[])`, [p3, gkA]);
   assert.deepEqual((await db.query(`select uses_left, spent from public.user_cards where id = $1`, [p3])).rows[0], { uses_left: 1, spent: false });
   await db.query(`select public.use_contracts(array[$1]::uuid[])`, [p3]);
   assert.deepEqual((await db.query(`select uses_left, spent from public.user_cards where id = $1`, [p3])).rows[0], { uses_left: 0, spent: true });
-  assert.deepEqual((await db.query(`select uses_left, spent from public.user_cards where id = $1`, [gkA])).rows[0], { uses_left: null, spent: false });
-  await db.exec(`update public.user_cards set uses_left = 5, spent = false where id = '${p3}'; delete from public.plays where card_id = '${p3}'`);
+  assert.deepEqual((await db.query(`select uses_left, spent from public.user_cards where id = $1`, [gkA])).rows[0], { uses_left: 7, spent: false });
+  await db.exec(`update public.user_cards set uses_left = 8, spent = false where id = '${p3}'; delete from public.plays where card_id = '${p3}'`);
   await db.exec(`delete from public.duels where id = '${duel2}'; delete from public.rounds where number = 99;`);
   // Statystyki profilu: tylko rozliczone pojedynki i tylko własne liczby
   const stats = async (u) => (await as(u, 'select public.my_stats() s'))[0].s;
@@ -194,7 +193,7 @@ test('migracje, uprawnienia i przebieg kolejki', async () => {
   assert.deepEqual([sb.picks, sb.hits, sb.risky, sb.risky_hits, sb.risky_round, sb.streak], [3, 2, 1, 1, 1, 2]);
   assert.deepEqual(sb.outcomes, [3, 0, 0]);
   assert.deepEqual([sb.plays, sb.tactics, sb.players_owned], [{ faul: 1 }, 1, 3]);
-  assert.deepEqual([sb.earned, sb.spent], [0, 60]); // p:3 za 30 + 2 × Faul po 15
+  assert.deepEqual([sb.earned, sb.spent], [0, 50]); // p:3 za 30 + 2 × Faul po 10
   assert.equal((await stats(A)).picks, 0); // typy B nie liczą się A
   await assert.rejects(db.query(`set role anon; select public.my_stats()`).finally(() => db.exec('reset role')));
   await db.exec(`update public.duels set home_score = null, away_score = null, settled_at = null`); // test ligi niżej zaczyna od nierozliczonego cyklu
@@ -288,7 +287,7 @@ test('8.12: Przechwyt i Pressing wycofane ze zwrotem 15 monet za sztukę', async
   await assert.rejects(as(U, `select public.buy_card('pressing')`));
 });
 
-test('8.12: skład i kontrakty: obecni piłkarze dostają 5 meczów, najstarszy bramkarz zostaje startowym', async () => {
+test('8.12: skład i kontrakty: wszyscy piłkarze (także bramkarz ze startu) dostają 8 meczów, taktyki po 10', async () => {
   const U = '00000000-0000-0000-0000-0000000000f2';
   await db.exec(`insert into auth.users values ('${U}', 'f2@x.pl');
     insert into public.card_catalog(code, kind, name, cost, price, player_id, team_id, position) values ('g:2', 'gk', 'Bramkarz 2', 10, 15, 102, 10, 'GK') on conflict do nothing;
@@ -296,5 +295,6 @@ test('8.12: skład i kontrakty: obecni piłkarze dostają 5 meczów, najstarszy 
   const f = readdirSync(dir).find((x) => x.endsWith('_sklad_kontrakty.sql'));
   await db.exec(readFileSync(new URL(f, dir), 'utf8')); // migracja jest powtarzalna
   const rows = (await db.query(`select code, uses_left from public.user_cards where user_id = '${U}' and code like '%:%' order by code`)).rows;
-  assert.deepEqual(rows, [{ code: 'g:1', uses_left: null }, { code: 'g:2', uses_left: 5 }, { code: 'p:5', uses_left: 5 }]);
+  assert.deepEqual(rows, [{ code: 'g:1', uses_left: 8 }, { code: 'g:2', uses_left: 8 }, { code: 'p:5', uses_left: 8 }]);
+  assert.deepEqual((await db.query(`select distinct price from public.card_catalog where kind = 'tactic' and price is not null`)).rows, [{ price: 10 }]);
 });
