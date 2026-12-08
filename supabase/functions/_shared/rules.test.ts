@@ -1,7 +1,7 @@
 // Uruchom: npm test  (node --test, bez dodatkowych zależności)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SPY_COST, SPY_REVEALS, TIER_PRICE, sellPrice, settleDuel, coinsFor, roundRobin, goalValue, playerPoints, type MatchFacts, type Side, type PlayedCard } from './rules.ts';
+import { CONTRACT_GAMES, DECK_SIZE, contractText, SPY_COST, SPY_REVEALS, TIER_PRICE, sellPrice, settleDuel, coinsFor, roundRobin, goalValue, playerPoints, type MatchFacts, type Side, type PlayedCard } from './rules.ts';
 
 const m = (id: number, hg: number, ag: number, extra: Partial<MatchFacts> = {}): MatchFacts => ({
   id, homeTeamId: id * 10, awayTeamId: id * 10 + 1, homeGoals: hg, awayGoals: ag, goals: [], bookedPlayerIds: [], ...extra,
@@ -111,4 +111,13 @@ test('Szpieg: 10 minut z puli kart, 2 karty z ręki rywala (koszt w SQL play_car
 test('sprzedaż za połowę ceny: zakup i sprzedaż zawsze kosztują (nie da się kręcić monet)', () => {
   assert.deepEqual([sellPrice(TIER_PRICE.bronze), sellPrice(TIER_PRICE.silver), sellPrice(TIER_PRICE.gold)], [7, 20, 40]);
   for (const p of Object.values(TIER_PRICE)) assert.ok(sellPrice(p) < p);
+});
+
+test('8.12: skład 11 piłkarzy, kontrakt 5 występów', () => {
+  assert.equal(DECK_SIZE, 11);
+  assert.equal(CONTRACT_GAMES, 5);
+  assert.equal(contractText(5), 'zostało 5 meczów');
+  assert.equal(contractText(3), 'zostały 3 mecze');
+  assert.equal(contractText(1), 'został 1 mecz');
+  assert.equal(contractText(null), 'bez limitu');
 });

@@ -6,7 +6,7 @@ import { showTutorial } from '../../components/Tutorial';
 import { AnimMinutes, AnimPick, AnimRound, AnimStrike, AnimTactics } from '../../components/RuleAnims';
 import { supabase } from '../../lib/supabase';
 import { C, F } from '../../lib/theme';
-import { BANS_BEFORE_KICKOFF_H, BANS_PER_PLAYER, COINS, DECK_SIZE, HAND_SIZE, MATCHES_PER_ROUND, MINUTES_PER_WEEKEND, PICKS_PER_PLAYER, RISKY_ODDS, SPY_COST, TACTIC_PRICE, TIER_PRICE, cardCost, sellPrice } from '../../../supabase/functions/_shared/rules.ts';
+import { BANS_BEFORE_KICKOFF_H, BANS_PER_PLAYER, COINS, CONTRACT_GAMES, DECK_SIZE, MATCHES_PER_ROUND, MINUTES_PER_WEEKEND, PICKS_PER_PLAYER, RISKY_ODDS, SPY_COST, TACTIC_PRICE, TIER_PRICE, cardCost, sellPrice } from '../../../supabase/functions/_shared/rules.ts';
 
 const COINS_START = 100; // profiles.coins default 100 w migracji init
 
@@ -27,9 +27,9 @@ export default function Zasady() {
       .then(({ data }: { data: typeof tactics | null }) => setTactics(data ?? []));
   }, []);
   const steps: [IconName, string, string, string][] = [
-    ['close-circle-outline', 'Skreślenia', `do ${BANS_BEFORE_KICKOFF_H} h przed 1. meczem`, `Skreślasz rywalowi ${BANS_PER_PLAYER} z ${MATCHES_PER_ROUND} meczów, on Tobie też. Skreślonego meczu nie typuje, a jego piłkarze z tego meczu nie zagrają. Wcześniej możesz wysłać szpiega (${SPY_COST}'): pokaże 2 najmocniejsze karty rywala z drużyną, więc wiesz, co skreślić. Z końcem skreśleń zamyka się Twoja ręka: zakupy i sprzedaż działają tylko do tej chwili.`],
+    ['close-circle-outline', 'Skreślenia', `do ${BANS_BEFORE_KICKOFF_H} h przed 1. meczem`, `Skreślasz rywalowi ${BANS_PER_PLAYER} z ${MATCHES_PER_ROUND} meczów, on Tobie też. Skreślonego meczu nie typuje, a jego piłkarze z tego meczu nie zagrają. Wcześniej możesz wysłać szpiega (${SPY_COST}'): pokaże 2 najmocniejsze karty rywala z drużyną, więc wiesz, co skreślić. Z końcem skreśleń zamyka się Twój skład: zakupy i sprzedaż na tę kolejkę działają tylko do tej chwili.`],
     ['ticket-outline', 'Typy', 'do pierwszego gwizdka', `Z 8 meczów, które Ci zostały, wybierasz ${PICKS_PER_PLAYER}: 1, X albo 2.`],
-    ['cards-outline', 'Karty', 'do pierwszego gwizdka', `Dopiero po typach zagrywasz karty z ręki za ${MINUTES_PER_WEEKEND} minut.`],
+    ['cards-outline', 'Karty', 'do pierwszego gwizdka', `Dopiero po typach zagrywasz karty ze składu za ${MINUTES_PER_WEEKEND} minut.`],
     ['whistle', 'Mecze', 'od pierwszego gwizdka', 'Karty obu graczy się odkrywają, gole wpadają na żywo. Wynik i monety są ok. 4 h po ostatnim meczu kolejki.'],
   ];
 
@@ -78,9 +78,9 @@ export default function Zasady() {
 
       <Box>
         <Title icon="cards-outline">Karty</Title>
-        <Line icon="cards-outline" what={`Talia: wszyscy Twoi piłkarze, najwyżej ${DECK_SIZE} (min. 1 bramkarz)`} />
-        <Line icon="hand-back-right-outline" what={`Ręka: ${HAND_SIZE} piłkarzy losowanych z talii co kolejkę`} />
-        <Line icon="timer-outline" what={`Zagrywasz z ręki, ile zmieścisz w ${MINUTES_PER_WEEKEND}' na kolejkę`} />
+        <Line icon="account-group-outline" what={`Skład: wszyscy Twoi piłkarze, najwyżej ${DECK_SIZE} (min. 1 bramkarz). Grają w każdej kolejce`} />
+        <Line icon="timer-outline" what={`Wystawiasz ze składu, ile zmieścisz w ${MINUTES_PER_WEEKEND}' na kolejkę`} />
+        <Line icon="file-sign" what={`Kontrakt: ${CONTRACT_GAMES} meczów, liczy się tylko zagrana karta. Potem karta znika (bramkarz startowy bez limitu)`} />
         <P muted>Minuty to tylko budżet na karty, jak punkty do wydania. Nie mają nic wspólnego z minutą meczu: karta działa przez cały mecz.</P>
         <AnimMinutes />
         <P muted>Koszulka na karcie ma barwy klubu piłkarza (bramkarz gra w zielonej), a numer na plecach to jego ocena. Kolor ramki i gwiazdki to forma w sezonie na jego pozycji: złoto (ocena 82–92) to najlepsze 10%, srebro (72–81) następne 30%, reszta brąz (60–71). Na karcie są też gole (G) i asysty (A), a u bramkarza czyste konta (CK). Kółko ze strzałką obraca kartę: na odwrocie forma drużyny z 5 ostatnich meczów, najbliższy rywal oraz ile razy zagrałeś kartę i ile goli Ci dała. Na start masz {COINS_START} monet, losowego brązowego bramkarza oraz Pewniaka, Kontrę, Mur i Faul.</P>
@@ -95,7 +95,7 @@ export default function Zasady() {
             <View style={st.tIcon}><Icon name={TACTIC_ICON[t.code] ?? 'strategy'} size={20} color="#7fdcff" /></View>
             <View style={{ flex: 1 }}><Text style={st.stepName}>{t.name} <Text style={st.when}>{t.cost}'</Text></Text><P muted>{t.description}</P></View>
           </View>))}
-        <P muted>Każda taktyka jest jednorazowa: zagrasz ją raz, a po rozliczeniu znika. Szpieg ({SPY_COST}') przed skreśleniami pokaże 2 najmocniejsze karty z ręki rywala i ich drużyny: skreśl ich mecze, a te karty nie zapunktują.</P>
+        <P muted>Każda taktyka jest jednorazowa: zagrasz ją raz, a po rozliczeniu znika. Szpieg ({SPY_COST}') przed skreśleniami pokaże 2 najmocniejsze karty ze składu rywala i ich drużyny: skreśl ich mecze, a te karty nie zapunktują.</P>
       </Box>
 
       <Box>
@@ -112,6 +112,7 @@ export default function Zasady() {
           ['Co jeśli zapomnę o kolejce?', 'Bez typów i kart masz 0 goli, a rywal zwykle wygrywa. Po 2 takich kolejkach z rzędu pauzujesz, aż wrócisz.'],
           ['Mecz przełożono. Co z moim typem i kartą?', 'Przepadają. Mecz przełożony się nie liczy.'],
           ['Czemu nie mogę zagrać taktyki, którą mam?', 'Jest już zagrana w innej, jeszcze nierozliczonej kolejce (kolejki mogą na siebie zachodzić). Kup drugą sztukę w Sklepie.'],
+          ['Po co kontrakt?', `Każdy kupiony piłkarz gra ${CONTRACT_GAMES} meczów, a liczą się tylko kolejki, w których go zagrasz. Gwiazdę możesz więc oszczędzać na trudną kolejkę. Po ostatnim meczu karta znika, a bramkarz startowy zostaje na zawsze, więc nikt nie zostanie bez składu.`],
           ['Kiedy zobaczę karty rywala?', 'Z pierwszym gwizdkiem kolejki. Wcześniej widzisz tylko jego skreślenia (i to, co pokazał szpieg).'],
         ] as const).map(([q, a]) => <View key={q} style={{ gap: 2 }}><Text style={st.stepName}>{q}</Text><P muted>{a}</P></View>)}
       </Box>
@@ -124,7 +125,7 @@ export default function Zasady() {
         <Line icon="storefront-outline" what="Piłkarz w Sklepie: brąz / srebro / złoto" val={`${TIER_PRICE.bronze} / ${TIER_PRICE.silver} / ${TIER_PRICE.gold}`} />
         <Line icon="strategy" what="Taktyka w Sklepie, za sztukę" val={`${TACTIC_PRICE}`} />
         <Line icon="cash-refund" what="Sprzedaż piłkarza: połowa obecnej ceny" val={`${sellPrice(TIER_PRICE.bronze)} / ${sellPrice(TIER_PRICE.silver)} / ${sellPrice(TIER_PRICE.gold)}`} />
-        <P muted>Przy pełnej talii ({DECK_SIZE}) najpierw sprzedaj piłkarza, potem kup nowego. Kupiony przed końcem skreśleń może jeszcze dojść do niepełnej ręki, później gra od następnej kolejki. Piłkarza z ręki zamkniętej skreśleniami sprzedasz po rozliczeniu kolejki.</P>
+        <P muted>Przy pełnym składzie ({DECK_SIZE}) najpierw sprzedaj piłkarza, potem kup nowego. Kupiony przed końcem skreśleń gra już w tej kolejce, później od następnej. Piłkarza ze składu zamkniętego skreśleniami sprzedasz po rozliczeniu kolejki. Bramkarza startowego nie sprzedasz.</P>
         <P muted>Liga to do 10 znajomych. Tabela liczy punkty z całego sezonu. W cyklu gra każdy z każdym raz, zwycięzca cyklu dostaje trofeum. Przy nieparzystej liczbie ktoś pauzuje.</P>
       </Box>
       <Notice>Monet nie da się kupić ani wypłacić. Kursy służą tylko do oznaczenia ryzykownych typów.</Notice>

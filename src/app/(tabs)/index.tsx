@@ -115,14 +115,14 @@ export default function Start() {
           {stars.length ? (
             <View style={{ gap: 8 }}>
               <View style={st.rowHead}>
-                <Title icon="cards-outline">Twoja ręka</Title>
-                <Pressable accessibilityRole="link" onPress={() => router.navigate('/reka')} hitSlop={8}><Text style={st.link}>Wszystkie ({view.hand.length}) ›</Text></Pressable>
+                <Title icon="cards-outline">Twój skład</Title>
+                <Pressable accessibilityRole="link" onPress={() => router.navigate('/reka')} hitSlop={8}><Text style={st.link}>Wszyscy ({stars.length}) ›</Text></Pressable>
               </View>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingVertical: 6, paddingRight: 4 }}>
                 {stars.map((c) => (
                   <View key={c.id} style={{ width: 108 }}>
                     <Card code={c.code} name={c.name} kind={c.kind} team={c.team_name} teamId={c.team_id} cost={c.cost} price={c.price} rating={c.rating} position={c.position}
-                      goals={c.goals} assists={c.assists} clean_sheets={c.clean_sheets} effect={c.team_name ?? undefined} onPress={() => router.navigate('/reka')} />
+                      goals={c.goals} assists={c.assists} clean_sheets={c.clean_sheets} effect={c.team_name ?? undefined} uses={c.uses_left} onPress={() => router.navigate('/reka')} />
                   </View>))}
               </ScrollView>
             </View>
@@ -144,10 +144,10 @@ export default function Start() {
           </Pressable>);
       })()}
 
-      <Pressable accessibilityRole="button" accessibilityLabel="Sklep: rozbuduj talię" onPress={() => router.push('/sklep')} style={({ pressed }) => [st.strip, pressed && { opacity: 0.8 }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Sklep: wzmocnij skład" onPress={() => router.push('/sklep')} style={({ pressed }) => [st.strip, pressed && { opacity: 0.8 }]}>
         <Icon name="storefront-outline" size={24} color={C.accent} />
         <View style={{ flex: 1 }}>
-          <Text style={st.stripK}>Rozbuduj talię</Text>
+          <Text style={st.stripK}>Wzmocnij skład</Text>
           <Text style={st.stripS}>Monety tylko z meczów: wygrana {COINS.win}, remis {COINS.draw}, porażka {COINS.loss}, +{COINS.perGoal} za gola</Text>
         </View>
         <Coin size={18} />

@@ -7,7 +7,7 @@ export interface Match {
   odds_home: number | null; odds_draw: number | null; odds_away: number | null;
   home_goals: number | null; away_goals: number | null; status: string;
 }
-export interface HandCard { id: string; code: string; kind: string; name: string; cost: number; price: number | null; rating: number | null; goals: number | null; assists: number | null; clean_sheets: number | null; team_id: number | null; team_name: string | null; position: string | null; needs_match: boolean; description: string; copies?: number | null }
+export interface HandCard { id: string; code: string; kind: string; name: string; cost: number; price: number | null; rating: number | null; goals: number | null; assists: number | null; clean_sheets: number | null; team_id: number | null; team_name: string | null; position: string | null; needs_match: boolean; description: string; copies?: number | null; uses_left?: number | null }
 export interface DuelView {
   duel: { id: string; home_user: string; away_user: string; home_score: number | null; away_score: number | null; settled_at: string | null };
   round: { id: number; number: number; bans_deadline: string; bans_reveal: string; picks_deadline: string; reveal_at: string };
@@ -45,7 +45,7 @@ export function useDuel() {
     const { data: ms } = await supabase.from('matches').select('*').eq('round_id', round.id).order('kickoff');
     setMatches(ms ?? []);
     if (!duel) { setView(null); setLoading(false); return; }
-    await supabase.rpc('draw_hand', { p_duel: duel.id }); // ręka losuje się raz, potem zwraca tę samą
+    await supabase.rpc('draw_hand', { p_duel: duel.id }); // skład na kolejkę: cały, zamyka się z końcem skreśleń
     const { data, error: e } = await supabase.rpc('my_duel', { p_duel: duel.id });
     if (e) setError(e.message);
     setView(data as DuelView);

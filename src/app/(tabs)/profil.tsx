@@ -73,7 +73,7 @@ export default function Profil() {
     ['Ryzykant', `2 trafione typy z kursem 3.50+ w jednej kolejce`, stats.risky_round >= 2],
     ['Czyste konto', 'Pojedynek bez straconego gola', rows.some((r) => r.opp === 0)],
     ['Seria', `3 wygrane z rzędu (najlepsza: ${bestRun})`, bestRun >= 3],
-    ['Pełna talia', `${DECK_SIZE} piłkarzy (masz ${stats.players_owned})`, stats.players_owned >= DECK_SIZE],
+    ['Pełny skład', `${DECK_SIZE} piłkarzy (masz ${stats.players_owned})`, stats.players_owned >= DECK_SIZE],
   ] : [];
   const o = stats?.outcomes ?? [0, 0, 0], top = o.indexOf(Math.max(...o));
   const since = stats ? new Date(stats.since) : null;

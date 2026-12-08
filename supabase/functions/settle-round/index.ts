@@ -22,10 +22,11 @@ Deno.serve(async (req) => {
     }));
     const odds = new Map(ms.map((m) => [m.id, [m.odds_home, m.odds_draw, m.odds_away].map(Number)]));
     const byTeam = (teamId: number) => ms.find((m) => m.home_team_id === teamId || m.away_team_id === teamId)?.id;
+    const playedIds = new Set(played.map((m) => m.id));
 
     const { data: duels } = await db.from('duels').select('*').eq('round_id', roundId).is('settled_at', null);
     for (const d of duels ?? []) {
-      const side = async (uid: string): Promise<{ side: Side; specials: string[] }> => {
+      const side = async (uid: string): Promise<{ side: Side; specials: string[]; appeared: string[] }> => {
         // Mecze skreślone temu graczowi przez rywala: jego piłkarze i bramkarz tam nie grają (także zagrani przed odkryciem skreśleń).
         const { data: bans } = await db.from('bans').select('match_id').eq('duel_id', d.id).neq('user_id', uid);
         const struck = new Set((bans ?? []).map((b) => b.match_id));
@@ -41,6 +42,8 @@ Deno.serve(async (req) => {
         return {
           side: { picks: (picks ?? []).map((p) => ({ matchId: p.match_id, outcome: p.outcome as Outcome, odds: odds.get(p.match_id)?.[p.outcome] ?? 0 })), cards },
           specials: (plays ?? []).filter((p: any) => !['player', 'gk'].includes(p.card.cat.kind)).map((p: any) => p.card.id), // taktyki są jednorazowe
+          // Kontrakt: występ = piłkarz zagrany, mecz jego drużyny się odbył i nie był mu skreślony.
+          appeared: (plays ?? []).filter((p: any) => ['player', 'gk'].includes(p.card.cat.kind) && playedIds.has(byTeam(p.card.cat.team_id)) && !struck.has(byTeam(p.card.cat.team_id))).map((p: any) => p.card.id),
         };
       };
       const h = await side(d.home_user), a = await side(d.away_user);
@@ -56,6 +59,8 @@ Deno.serve(async (req) => {
       }
       const spent = [...h.specials, ...a.specials];
       if (spent.length) await db.from('user_cards').update({ spent: true }).in('id', spent);
+      const appeared = [...h.appeared, ...a.appeared];
+      if (appeared.length) { const { error: ce } = await db.rpc('use_contracts', { p_cards: appeared }); if (ce) throw ce; }
       out.push({ duel: d.id, score: `${r.a}:${r.b}` });
     }
     await db.from('rounds').update({ settled_at: new Date().toISOString() }).eq('id', roundId);

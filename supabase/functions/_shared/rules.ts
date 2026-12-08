@@ -5,12 +5,15 @@ export const BANS_PER_PLAYER = 2;
 export const BANS_BEFORE_KICKOFF_H = 24; // 1.12: skreślenia zamykają się 24 h przed pierwszym meczem kolejki, typy i karty z pierwszym gwizdkiem
 export const PICKS_PER_PLAYER = 3; // 1.12: mniej typów, więcej kart
 export const MATCHES_PER_ROUND = 10;
-export const DECK_SIZE = 15; // 2.12: bez kolekcji: wszyscy Twoi piłkarze to talia, najwyżej 15
+export const DECK_SIZE = 11; // 8.12: skład = wszyscy Twoi piłkarze, najwyżej 11; grają wszyscy (bez losowania ręki), wystawiasz ich za 90 minut
+export const CONTRACT_GAMES = 5; // 8.12: kontrakt piłkarza = 5 występów (zagrań w rozliczonej kolejce); bramkarz startowy bez limitu
+/** "zostały 3 mecze", "został 1 mecz", "zostało 5 meczów"; null = bramkarz startowy bez limitu. */
+export const contractText = (n: number | null | undefined) =>
+  n == null ? 'bez limitu' : n === 1 ? 'został 1 mecz' : n >= 2 && n <= 4 ? `zostały ${n} mecze` : `zostało ${n} meczów`;
 export const SELL_SHARE = 0.5; // sprzedaż piłkarza za połowę obecnej ceny w sklepie (SQL sell_card: price / 2)
 export const sellPrice = (price: number) => Math.floor(price * SELL_SHARE);
 export const DECK_MAX_SPECIAL = 2;
 export const DECK_MIN_GK = 1;
-export const HAND_SIZE = 8;
 export const MINUTES_PER_WEEKEND = 90;
 export const SPY_COST = 10; // 2.12: szpieg przed skreśleniami pokazuje 2 najmocniejsze karty z ręki rywala (z drużyną)
 export const SPY_REVEALS = 2;

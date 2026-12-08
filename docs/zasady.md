@@ -10,7 +10,7 @@ Liga znajomych (do 10 osób) gra cyklami: w cyklu każdy z każdym raz, a zwyci�
 
 | Kiedy | Co |
 | --- | --- |
-| do 24 h przed pierwszym meczem kolejki | Skreślasz rywalowi w ciemno 2 z 10 meczów kolejki. Możesz wysłać szpiega (10 minut z puli kart): pokaże 2 najmocniejsze karty z ręki rywala razem z drużyną. Skreśl mecz tej drużyny, a te karty rywala nie zapunktują. Ręka zamyka się razem ze skreśleniami, więc rywal już przed tym nie ucieknie. |
+| do 24 h przed pierwszym meczem kolejki | Skreślasz rywalowi w ciemno 2 z 10 meczów kolejki. Możesz wysłać szpiega (10 minut z puli kart): pokaże 2 najmocniejsze karty ze składu rywala razem z drużyną. Skreśl mecz tej drużyny, a te karty rywala nie zapunktują. Skład zamyka się razem ze skreśleniami, więc rywal już przed tym nie ucieknie. |
 | zaraz potem | Odkrycie skreśleń. Zostaje Ci 8 meczów. |
 | do pierwszego gwizdka kolejki | Typujesz 3 z 8 meczów (1X2), zagrywasz karty. |
 | pierwszy gwizdek kolejki | Odkrycie kart obu graczy. Mecz H2H "trwa" do ostatniego meczu kolejki. |
@@ -26,11 +26,12 @@ Od 1.12 gramy każdą kolejkę, także w środku tygodnia. Terminy liczą się o
 
 ## Karty
 
-- Talia: wszyscy Twoi piłkarze, najwyżej 15, co najmniej 1 bramkarz (bez osobnej kolekcji). Przy pełnej talii, żeby kupić nowego, najpierw sprzedajesz któregoś za połowę obecnej ceny w sklepie (brąz 7, srebro 20, złoto 40). Sprzedany wraca do sklepu, możesz go kiedyś odkupić. Piłkarza z ręki zamkniętej skreśleniami sprzedasz dopiero po rozliczeniu kolejki. Taktyk się nie sprzedaje.
-- Ręka: 8 piłkarzy losowanych z talii na kolejkę. Ręka zamyka się z końcem skreśleń. Jeśli w ręce jest mniej niż 8 piłkarzy (mała kolekcja), do końca skreśleń dochodzą do niej nowo kupieni piłkarze z talii.
-- Taktyki są poza talią: grasz je z zapasu, każdy rodzaj raz na kolejkę. Są jednorazowe: zagrana taktyka znika po rozliczeniu kolejki (1.12).
+- Skład (8.12, zamiast talii i ręki): wszyscy Twoi piłkarze, najwyżej 11, co najmniej 1 bramkarz. Nic się nie losuje: w każdej kolejce możesz zagrać każdym, a kogo wystawisz, decyduje budżet 90 minut. Skład zamyka się z końcem skreśleń: piłkarz kupiony później gra od następnej kolejki.
+- Kontrakt (8.12): każdy kupiony piłkarz ma 5 występów. Występ = karta zagrana w rozliczonej kolejce, której mecz się odbył i nie był Ci skreślony; sama kolejka bez zagrania nic nie zużywa. Po ostatnim występie karta znika. Karta z ostatnim występem zagrana w nierozliczonej kolejce nie pójdzie w następnej. Bramkarz startowy gra bez limitu i nie da się go sprzedać, więc nikt nie zostanie bez składu.
+- Przy pełnym składzie, żeby kupić nowego, najpierw sprzedajesz któregoś za połowę obecnej ceny w sklepie (brąz 7, srebro 20, złoto 40), niezależnie od liczby meczów do końca kontraktu. Sprzedany wraca do sklepu, możesz go kiedyś odkupić (z nowym kontraktem). Piłkarza ze składu zamkniętego skreśleniami sprzedasz dopiero po rozliczeniu kolejki. Taktyk się nie sprzedaje.
+- Taktyki są poza składem: grasz je z zapasu, każdy rodzaj raz na kolejkę. Są jednorazowe: zagrana taktyka znika po rozliczeniu kolejki (1.12).
 - Budżet: 90 minut na kolejkę, tyle samo dla każdego. Minuty to tylko waluta (bez okien czasowych). Szpieg kosztuje 10 minut.
-- Lepsza talia daje wybór, nie przewagę.
+- Lepszy skład daje wybór, nie przewagę.
 
 | Karta | Rodzaj | Koszt | Efekt |
 | --- | --- | --- | --- |
@@ -52,13 +53,13 @@ Od 1.12 gramy każdą kolejkę, także w środku tygodnia. Terminy liczą się o
 - Kolejność kart rywala przy liczeniu: Faul, Mur, bramkarz.
 - Start: 100 monet, po 1 sztuce Pewniaka, Kontry, Muru i Faulu oraz losowy brązowy bramkarz.
 - 1.12: VAR zamieniony na Przechwyt (VAR dawał +0.29 gola za 20'). Symulacja nowych kart: `zasady-kontrola/2026-12-01-karty-na-rywala.md`.
-- 8.12: dla prostoty usunięte combo +1, wymiana kart z ręki oraz taktyki Przechwyt i Pressing. Kto miał Przechwyt lub Pressing w zapasie, dostał zwrot 15 monet za sztukę. Faul zastępuje Przechwyt w zestawie startowym.
+- 8.12: dla prostoty usunięte combo +1, wymiana kart z ręki oraz taktyki Przechwyt i Pressing. Tego samego dnia ręka i talia połączone w skład (11 piłkarzy, bez losowania) i dodane kontrakty (5 występów). Obecni piłkarze dostali pełny kontrakt, a najstarszy bramkarz każdego gracza został startowym. Nikt nie miał więcej niż 11 piłkarzy, więc obyło się bez zwrotów. Kto miał Przechwyt lub Pressing w zapasie, dostał zwrot 15 monet za sztukę. Faul zastępuje Przechwyt w zestawie startowym.
 - Usunięte 28.11: Krycie, Spalony i Doliczony czas (Mur dublował Spalonego, Krycie prawie nic nie dawało, Doliczony czas nie działa bez minut goli).
 
 ## Monety
 
-- Tylko z meczu H2H: wygrana 30, remis 20, porażka 15, plus 5 za każdego swojego gola (spłaszczone 1.12, żeby lepsza talia nie odjeżdżała).
-- Za monety kupujesz karty piłkarzy w sklepie (na zawsze): brąz 15, srebro 40, złoto 80. Złota karta to ok. 2 kolejki oszczędzania.
+- Tylko z meczu H2H: wygrana 30, remis 20, porażka 15, plus 5 za każdego swojego gola (spłaszczone 1.12, żeby lepszy skład nie odjeżdżał).
+- Za monety kupujesz karty piłkarzy w sklepie (na 5 występów): brąz 15, srebro 40, złoto 80. Złota karta to ok. 2 kolejki oszczędzania. Nawet porażka daje 15 monet, czyli brązowego piłkarza, więc słabszy gracz zawsze uzupełni skład.
 - Taktyki kosztują po 15 monet za sztukę i można mieć ich kilka.
 - Monet nie da się kupić ani wypłacić (prawo hazardowe). Brak stawek i żetonów.
 

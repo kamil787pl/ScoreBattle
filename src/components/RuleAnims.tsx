@@ -50,10 +50,10 @@ const Board = ({ me, opp }: { me: number; opp: number }) => (
 
 /** 1. Kolejka: skreślenia → odsłona → typy → karty → mecze → wynik. */
 const STAGES: [IconName, string, string][] = [
-  ['close-circle-outline', 'Skreślenia', `Do ${BANS_BEFORE_KICKOFF_H} h przed 1. meczem skreślasz rywalowi ${BANS_PER_PLAYER} z ${MATCHES_PER_ROUND} meczów, on Tobie też. Wtedy zamyka się ręka.`],
+  ['close-circle-outline', 'Skreślenia', `Do ${BANS_BEFORE_KICKOFF_H} h przed 1. meczem skreślasz rywalowi ${BANS_PER_PLAYER} z ${MATCHES_PER_ROUND} meczów, on Tobie też. Wtedy zamyka się skład.`],
   ['eye-outline', 'Odsłona', 'Skreślenia od razu się odkrywają: widzisz, które mecze Ci zabrano.'],
   ['ticket-outline', 'Typy', `Z meczów, które zostały, typujesz ${PICKS_PER_PLAYER}: 1, X albo 2.`],
-  ['cards-outline', 'Karty', `Zagrywasz karty z ręki za ${MINUTES_PER_WEEKEND} minut. Typy i karty do pierwszego gwizdka.`],
+  ['cards-outline', 'Karty', `Zagrywasz karty ze składu za ${MINUTES_PER_WEEKEND} minut. Typy i karty do pierwszego gwizdka.`],
   ['whistle', 'Mecze', 'Karty obu graczy się odkrywają, gole wpadają na żywo.'],
   ['trophy-outline', 'Wynik', 'Ok. 4 h po ostatnim meczu: wynik, punkty w tabeli i monety.'],
 ];
