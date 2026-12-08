@@ -5,18 +5,20 @@ export const BANS_PER_PLAYER = 2;
 export const BANS_BEFORE_KICKOFF_H = 24; // 1.12: skreślenia zamykają się 24 h przed pierwszym meczem kolejki, typy i karty z pierwszym gwizdkiem
 export const PICKS_PER_PLAYER = 3; // 1.12: mniej typów, więcej kart
 export const MATCHES_PER_ROUND = 10;
-export const DECK_SIZE = 15; // 2.12: bez kolekcji: wszyscy Twoi piłkarze to talia, najwyżej 15
+export const DECK_SIZE = 11; // 8.12: skład = wszyscy Twoi piłkarze, najwyżej 11; grają wszyscy (bez losowania ręki), wystawiasz ich za 90 minut
+export const CONTRACT_GAMES = 8; // 8.12: kontrakt piłkarza = 8 występów (zagrań w rozliczonej kolejce); symulacja: 5 drenowało skład
+/** "zostały 3 mecze", "został 1 mecz", "zostało 8 meczów". */
+export const contractText = (n: number) =>
+  n === 1 ? 'został 1 mecz' : n >= 2 && n <= 4 ? `zostały ${n} mecze` : `zostało ${n} meczów`;
 export const SELL_SHARE = 0.5; // sprzedaż piłkarza za połowę obecnej ceny w sklepie (SQL sell_card: price / 2)
 export const sellPrice = (price: number) => Math.floor(price * SELL_SHARE);
 export const DECK_MAX_SPECIAL = 2;
-export const DECK_MIN_GK = 1;
-export const HAND_SIZE = 8;
 export const MINUTES_PER_WEEKEND = 90;
 export const SPY_COST = 10; // 2.12: szpieg przed skreśleniami pokazuje 2 najmocniejsze karty z ręki rywala (z drużyną)
 export const SPY_REVEALS = 2;
 export const RISKY_ODDS = 3.5; // remisy (~3.30) nie dają już zawsze 2 goli
 export const MAX_SPECIAL_PER_WEEKEND = 1;
-export const TACTIC_PRICE = 15; // 1.12: taktyki jednorazowe, kupowane w sklepie
+export const TACTIC_PRICE = 10; // 8.12: taniej (było 15), żeby gra taktykami była realną drogą
 export const COINS = { win: 30, draw: 20, loss: 15, perGoal: 5 } as const; // spłaszczone, żeby lepsza talia nie odjeżdżała
 
 export type Outcome = 0 | 1 | 2; // 0 = gospodarz, 1 = remis, 2 = gość

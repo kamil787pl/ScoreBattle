@@ -6,7 +6,7 @@ import { supabase } from '../lib/supabase';
 import { C, F, glow, tint } from '../lib/theme';
 import { Btn, Card, Icon, type IconName, TACTIC_ICON } from './ui';
 import { CountUp, Flip, GoalBanner, Rise, Roll, buzz } from './fx';
-import { BANS_PER_PLAYER, COINS, DECK_SIZE, sellPrice, HAND_SIZE, TACTIC_PRICE, cardCost, coinsFor, goalValue, MATCHES_PER_ROUND, MINUTES_PER_WEEKEND, PICKS_PER_PLAYER, RISKY_ODDS, SPY_COST, TIER_PRICE } from '../../supabase/functions/_shared/rules.ts';
+import { BANS_PER_PLAYER, COINS, CONTRACT_GAMES, DECK_SIZE, sellPrice, TACTIC_PRICE, cardCost, coinsFor, goalValue, MATCHES_PER_ROUND, MINUTES_PER_WEEKEND, PICKS_PER_PLAYER, RISKY_ODDS, SPY_COST, TIER_PRICE } from '../../supabase/functions/_shared/rules.ts';
 
 // Otwieranie z dowolnego miejsca (profil, ekran zasad). Flaga na wypadek, gdy zakładki jeszcze nie są zamontowane.
 const openers = new Set<() => void>();
@@ -328,15 +328,15 @@ function DemoReward() {
   );
 }
 
-/** Talia → ręka → zagrane → sprzedaż: 15 kart na przykładzie, krok po kroku. */
-const FLOW_HAND = new Set([0, 2, 4, 5, 7, 9, 11, 13].slice(0, HAND_SIZE));
+/** Skład → zagrane → kontrakt → sprzedaż: 11 kart na przykładzie, krok po kroku. */
 const FLOW_PLAYED: Record<number, number> = { 2: 30, 5: 20, 9: 10 }; // karta → minuty
-const FLOW_SOLD = 14; // w kroku "Sprzedaż" ten piłkarz idzie do sprzedaży, a na jego miejsce wchodzi nowy
+const FLOW_LAST = 9; // ten piłkarz grał ostatni mecz kontraktu: po kolejce znika
+const FLOW_SOLD = 10; // w kroku "Sprzedaż" ten piłkarz idzie do sprzedaży, a na jego miejsce wchodzi nowy
 const FLOW: [string, string, string][] = [
-  ['Talia', `${DECK_SIZE} piłkarzy`, `Talia to wszyscy Twoi piłkarze, najwyżej ${DECK_SIZE}, w tym co najmniej 1 bramkarz. Nic nie układasz: każdy kupiony piłkarz od razu do niej trafia.`],
-  ['Ręka', `${HAND_SIZE} z ${DECK_SIZE}`, `Przed każdą kolejką gra losuje Ci z talii ${HAND_SIZE} piłkarzy. Tylko nimi grasz w tej kolejce.`],
-  ['Zagrane', `60' z ${MINUTES_PER_WEEKEND}'`, `Z ręki zagrywasz tylu piłkarzy, ilu zmieścisz w ${MINUTES_PER_WEEKEND} minutach. Tu: złoty napastnik 30', srebrny pomocnik 20', brązowy obrońca 10'.`],
-  ['Sprzedaż', `+${sellPrice(TIER_PRICE.bronze)} monet`, `Talia pełna, a chcesz nowego piłkarza? Najpierw sprzedajesz któregoś (w Sklepie albo w zakładce Ręka → Talia) za połowę ceny (brąz ${sellPrice(TIER_PRICE.bronze)}, srebro ${sellPrice(TIER_PRICE.silver)}, złoto ${sellPrice(TIER_PRICE.gold)} monet), potem kupujesz nowego.`],
+  ['Skład', `${DECK_SIZE} piłkarzy`, `Skład to wszyscy Twoi piłkarze, od 0 do ${DECK_SIZE}. Nic nie losujesz i nic nie układasz: w każdej kolejce masz do dyspozycji cały skład.`],
+  ['Zagrane', `60' z ${MINUTES_PER_WEEKEND}'`, `Wystawiasz tylu piłkarzy, ilu zmieścisz w ${MINUTES_PER_WEEKEND} minutach. Tu: złoty napastnik 30', srebrny pomocnik 20', brązowy obrońca 10'.`],
+  ['Kontrakt', `${CONTRACT_GAMES} meczów`, `Każdy kupiony piłkarz ma kontrakt na ${CONTRACT_GAMES} meczów. Mecz odejmuje się tylko wtedy, gdy zagrasz kartę. Po ostatnim meczu karta znika, więc gwiazdę możesz oszczędzać na trudną kolejkę.`],
+  ['Sprzedaż', `+${sellPrice(TIER_PRICE.bronze)} monet`, `Skład pełny, a chcesz nowego piłkarza? Najpierw sprzedajesz któregoś w Sklepie za połowę ceny (brąz ${sellPrice(TIER_PRICE.bronze)}, srebro ${sellPrice(TIER_PRICE.silver)}, złoto ${sellPrice(TIER_PRICE.gold)} monet), potem kupujesz nowego.`],
 ];
 function DemoFlow() {
   const [ph, setPh] = useState(0);
@@ -347,11 +347,12 @@ function DemoFlow() {
     return () => clearTimeout(t);
   }, [ph, auto]);
   const look = (k: number) => {
+    if (ph >= 2 && k === FLOW_LAST) return [st.mini, st.miniDeck, st.miniSold];
     if (ph === 3) return [st.mini, st.miniDeck, k === FLOW_SOLD && st.miniSold];
-    if (ph >= 2 && FLOW_PLAYED[k]) return [st.mini, st.miniPlay];
-    if (ph >= 1 && FLOW_HAND.has(k)) return [st.mini, st.miniHand];
+    if (ph >= 1 && FLOW_PLAYED[k]) return [st.mini, st.miniPlay];
     return [st.mini, st.miniDeck];
   };
+  const left = (k: number) => String(k === FLOW_LAST ? 0 : FLOW_PLAYED[k] ? CONTRACT_GAMES - 1 : CONTRACT_GAMES); // ostatni miał 1 mecz
   return (
     <View style={{ gap: 10 }}>
       <View style={st.chips}>{FLOW.map(([n], k) => (
@@ -361,8 +362,9 @@ function DemoFlow() {
       <View style={st.minis} accessibilityLabel={`${FLOW[ph][0]}: ${FLOW[ph][1]}`}>
         {[...Array(DECK_SIZE).keys()].map((k) => (
           <View key={k} style={look(k)}>
-            {k === 0 && <Text style={st.miniT}>BR</Text>}
-            {ph === 2 && FLOW_PLAYED[k] ? <Text style={[st.miniT, { color: C.accentInk }]}>{FLOW_PLAYED[k]}'</Text> : null}
+            {k === 0 && ph !== 2 && <Text style={st.miniT}>BR</Text>}
+            {ph === 1 && FLOW_PLAYED[k] ? <Text style={[st.miniT, { color: C.accentInk }]}>{FLOW_PLAYED[k]}'</Text> : null}
+            {ph === 2 ? <Text style={[st.miniT, k === FLOW_LAST && { color: C.loss }]}>{left(k)}</Text> : null}
             {ph === 3 && k === FLOW_SOLD ? <Text style={[st.miniT, { color: C.loss }]}>+{sellPrice(TIER_PRICE.bronze)}</Text> : null}
           </View>))}
         {ph === 3 && <Rise delay={700} from={10}><View style={[st.mini, st.miniNew]}><Icon name="plus" size={16} color={C.accentInk} /></View></Rise>}
@@ -372,9 +374,9 @@ function DemoFlow() {
         <Text style={st.whyT}>{FLOW[ph][2]}</Text>
       </Rise>
       <View style={st.legendRow}>
-        <View style={[st.dotL, { borderColor: C.accent }]} /><Text style={st.hint2}>talia</Text>
-        <View style={[st.dotL, { backgroundColor: tint(0.45), borderColor: C.accent }]} /><Text style={st.hint2}>ręka</Text>
+        <View style={[st.dotL, { borderColor: C.accent }]} /><Text style={st.hint2}>skład</Text>
         <View style={[st.dotL, { backgroundColor: C.win, borderColor: C.win }]} /><Text style={st.hint2}>zagrane</Text>
+        <View style={[st.dotL, { backgroundColor: 'rgba(255,71,71,0.15)', borderColor: C.loss }]} /><Text style={st.hint2}>znika</Text>
       </View>
       {ph === FLOW.length - 1 && <Pressable onPress={() => { setAuto(true); setPh(0); }} accessibilityRole="button" style={{ alignSelf: 'center' }}><Text style={st.link}>Pokaż jeszcze raz</Text></Pressable>}
     </View>
@@ -463,23 +465,23 @@ function DemoShop() {
   const [bought, setBought] = useState<string[]>([]);
   const [sold, setSold] = useState(0);
   const [msg, setMsg] = useState('');
-  const deck = DECK_SIZE - 1 + bought.filter((b) => b !== 'tactic').length - sold; // przykład: w talii 14 piłkarzy
+  const deck = DECK_SIZE - 1 + bought.filter((b) => b !== 'tactic').length - sold; // przykład: w składzie 10 piłkarzy
   const left = start + sold * sellPrice(TIER_PRICE.bronze) - bought.reduce((s, b) => s + SHOP.find((x) => x[0] === b)![2], 0);
   return (
     <View style={{ gap: 8 }}>
       <View style={st.wallet}><Icon name="circle-multiple" size={20} color={C.accent} style={glow} /><Roll style={[st.led, { fontSize: 36, lineHeight: 38 }, glow]} value={left} />
         <Text style={[st.hint2, { flex: 1 }]}>{START_COINS} na start + {coinsFor(demo.me, demo.opp)} z meczu z Olą{sold ? ` + ${sold * sellPrice(TIER_PRICE.bronze)} ze sprzedaży` : ''}</Text>
-        <Text style={[st.count, { fontSize: 16 }, deck >= DECK_SIZE && { color: C.loss }]}>TALIA {deck}/{DECK_SIZE}</Text></View>
+        <Text style={[st.count, { fontSize: 16 }, deck >= DECK_SIZE && { color: C.loss }]}>SKŁAD {deck}/{DECK_SIZE}</Text></View>
       <View style={st.grid}>{SHOP.map(([k, name, price, sub]) => (
         <Pressable key={k} accessibilityRole="button" accessibilityLabel={`Kup: ${name}`} onPress={() => {
           if (price > left) { setMsg(`Za mało monet: ${name.toLowerCase()} kosztuje ${price}.`); return; }
-          if (k !== 'tactic' && deck >= DECK_SIZE) { setMsg(`Talia pełna (${DECK_SIZE}/${DECK_SIZE}). Najpierw sprzedaj któregoś piłkarza.`); return; }
+          if (k !== 'tactic' && deck >= DECK_SIZE) { setMsg(`Skład pełny (${DECK_SIZE}/${DECK_SIZE}). Najpierw sprzedaj któregoś piłkarza.`); return; }
           buzz.win(); setBought([...bought, k]); setMsg('');
         }} style={[st.shopT, price > left && { opacity: 0.45 }]}>
           <Text style={st.mTeam}>{name}</Text><Text style={st.hint2}>{sub}</Text>
           <Text style={[st.pickL, { color: C.accent }]}>{price}</Text>
         </Pressable>))}</View>
-      {deck >= DECK_SIZE && <Pressable accessibilityRole="button" accessibilityLabel="Sprzedaj brązowego piłkarza" onPress={() => { buzz.hit(); setSold(sold + 1); setMsg(`Sprzedane za ${sellPrice(TIER_PRICE.bronze)} monet (połowa ceny). Jest miejsce w talii.`); }} style={st.spyBtn}>
+      {deck >= DECK_SIZE && <Pressable accessibilityRole="button" accessibilityLabel="Sprzedaj brązowego piłkarza" onPress={() => { buzz.hit(); setSold(sold + 1); setMsg(`Sprzedane za ${sellPrice(TIER_PRICE.bronze)} monet (połowa ceny). Jest miejsce w składzie.`); }} style={st.spyBtn}>
         <Icon name="cash-refund" size={20} color={C.accent} /><Text style={st.spyT}>Sprzedaj brązowego piłkarza za {sellPrice(TIER_PRICE.bronze)} monet</Text>
       </Pressable>}
       {bought.length > 0 && <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', justifyContent: 'center' }}>{bought.map((b, n) => (
@@ -487,7 +489,7 @@ function DemoShop() {
           {b === 'tactic' ? <Card code="mur" name="Mur" kind="tactic" cost={10} />
             : <Card code="demo" name={['Jarrod Bowen', 'Ollie Watkins', 'Cole Palmer'][['bronze', 'silver', 'gold'].indexOf(b)]} team={['', 'Aston Villa', 'Chelsea'][['bronze', 'silver', 'gold'].indexOf(b)]} kind="player" position="FWD" rating={TIER_INFO[b as Tier][1]} price={TIER_PRICE[b as Tier]} goals={5} assists={3} />}
         </Flip>))}</View>}
-      <Hint done={bought.length > 0}>{msg || (bought.length ? 'Kupione! Piłkarz od razu jest w talii. Kupiony przed końcem skreśleń może trafić do ręki jeszcze w tej kolejce, później gra od następnej.' : `Stuknij, żeby kupić. W talii masz ${deck} piłkarzy, więc zmieści się jeszcze ${DECK_SIZE - deck}.`)}</Hint>
+      <Hint done={bought.length > 0}>{msg || (bought.length ? `Kupione! Piłkarz od razu jest w składzie, z kontraktem na ${CONTRACT_GAMES} meczów. Kupiony przed końcem skreśleń zagra jeszcze w tej kolejce, później od następnej.` : `Stuknij, żeby kupić. W składzie masz ${deck} piłkarzy, więc zmieści się jeszcze ${DECK_SIZE - deck}.`)}</Hint>
     </View>
   );
 }
@@ -498,7 +500,7 @@ function DemoTodo() {
     ['trophy-outline', 'Liga', 'Załóż ligę i wyślij znajomym kod albo wpisz kod od nich.'],
     ['close-circle-outline', 'Skreślenia', `Zabierz rywalowi ${BANS_PER_PLAYER} mecze (do 24 h przed pierwszym meczem kolejki).`],
     ['ticket-outline', 'Kupon', `Wytypuj ${PICKS_PER_PLAYER} mecze (do pierwszego meczu kolejki).`],
-    ['cards-outline', 'Ręka', 'Zagraj karty (też do pierwszego meczu). Potem już tylko kibicujesz.'],
+    ['cards-outline', 'Skład', 'Zagraj karty (też do pierwszego meczu). Potem już tylko kibicujesz.'],
   ];
   return <View style={{ gap: 8 }}>{todo.map(([icon, tab, t], k) => (
     <Rise key={tab} delay={100 + k * 120} from={10} style={st.todo}>
@@ -512,24 +514,24 @@ const STEPS: { eyebrow: string; icon: IconName; title: string; text: string[]; w
     text: ['Zakładasz ligę ze znajomymi. W każdej kolejce Premier League grasz mecz z jednym z nich, na przykład z Olą.',
       'Nikt tu nie kopie piłki. Gole strzelasz, przewidując wyniki prawdziwych meczów. Kto ma więcej goli, wygrywa i rośnie w tabeli.'],
     why: 'Nic nie obstawiasz i nie płacisz. To gra o tabelę i o to, kto lepiej zna się na piłce. Przejdźmy razem jedną kolejkę.', Demo: DemoGoal },
-  { eyebrow: 'Zanim zagrasz · karty', icon: 'cards-playing-outline', title: 'Talia i ręka',
-    text: ['Drugie źródło goli to karty prawdziwych piłkarzy Premier League. Zobacz na przykładzie, jak piłkarz trafia z talii na mecz:'],
+  { eyebrow: 'Zanim zagrasz · karty', icon: 'cards-playing-outline', title: 'Skład i kontrakty',
+    text: ['Drugie źródło goli to karty prawdziwych piłkarzy Premier League. Zobacz na przykładzie, jak piłkarz trafia ze składu na mecz:'],
     Demo: DemoFlow },
   { eyebrow: 'Zanim zagrasz · karty', icon: 'account-star-outline', title: 'Jak punktuje karta',
     text: ['Karta piłkarza punktuje, gdy piłkarz coś zrobi w swoim prawdziwym meczu, nawet jeśli tego meczu nie typujesz. Ile dostaniesz, zależy od pozycji.'],
     why: `Na start dostajesz ${START_COINS} monet, losowego bramkarza i 4 taktyki. Resztę kart kupujesz w Sklepie.`, Demo: DemoPlayers },
   { eyebrow: 'Zanim zagrasz · taktyki', icon: 'strategy', title: 'Taktyki',
-    text: [`Taktyki nie strzelają goli same. Wzmacniają Twoje typy albo psują plan rywalowi. Leżą w zapasie poza talią, kosztują po ${TACTIC_PRICE} monet, każdą zagrasz tylko raz, a po kolejce znika.`],
+    text: [`Taktyki nie strzelają goli same. Wzmacniają Twoje typy albo psują plan rywalowi. Leżą w zapasie poza składem, kosztują po ${TACTIC_PRICE} monet, każdą zagrasz tylko raz, a po kolejce znika.`],
     Demo: DemoTactics },
   { eyebrow: 'Krok 1 · do 24 h przed meczami', icon: 'close-circle-outline', title: 'Zabierz rywalowi 2 mecze',
     text: [`Kolejka ma ${MATCHES_PER_ROUND} meczów. Najpierw każde z Was skreśla drugiemu ${BANS_PER_PLAYER} z nich. Skreślonego meczu rywal nie może typować, a jego piłkarze z tego meczu nie punktują.`,
-      'Do końca skreśleń możesz jeszcze kupić piłkarzy i wymienić karty w ręce. Potem ręka się zamyka, a nowy piłkarz zagra od następnej kolejki.'],
+      'Do końca skreśleń możesz jeszcze kupić i sprzedać piłkarzy. Potem skład się zamyka, a nowy piłkarz zagra od następnej kolejki.'],
     why: 'Zabierasz Oli łatwe gole. Ona robi to samo Tobie. Skreślenia obu stron odkrywają się zaraz po terminie, przed typowaniem.', Demo: DemoBans },
   { eyebrow: 'Krok 2 · do pierwszego meczu', icon: 'ticket-outline', title: `Wytypuj ${PICKS_PER_PLAYER} mecze`,
     text: [`Typ to Twoje przewidywanie wyniku. Z 8 meczów, które Ci zostały, wybierz ${PICKS_PER_PLAYER} i przy każdym stuknij 1, X albo 2. Trafiony typ = 1 gol, z płomieniem (kurs ${RISKY_ODDS.toFixed(2)}+) = 2 gole.`],
     why: 'Wyniku nie poznasz od razu. Typy sprawdzimy dopiero po prawdziwych meczach.', Demo: DemoPick },
   { eyebrow: 'Krok 3 · do pierwszego meczu', icon: 'cards-outline', title: 'Zagraj karty',
-    text: [`Z ręki zagrywasz karty, ile zmieścisz w ${MINUTES_PER_WEEKEND} minutach. Haaland gra w City, a City nie jest Ci skreślone, więc jego karta może zapunktować. Mur postawisz na mecz, który typuje Ola.`],
+    text: [`Ze składu zagrywasz karty, ile zmieścisz w ${MINUTES_PER_WEEKEND} minutach. Haaland gra w City, a City nie jest Ci skreślone, więc jego karta może zapunktować. Mur postawisz na mecz, który typuje Ola.`],
     why: 'Ola zagrywa swoje karty w tym samym czasie. Zobaczycie je dopiero z pierwszym meczem kolejki.', Demo: DemoCards },
   { eyebrow: 'Krok 4 · po meczach', icon: 'cloud-download-outline', title: 'Wyniki i rozliczenie',
     text: ['Z pierwszym meczem kolejki typy i karty się zamykają i odsłaniają obu stronom. Po meczach aplikacja pobiera prawdziwe wyniki i gole piłkarzy, sprawdza typy i karty Twoje i Oli, i liczy wynik.'],
@@ -539,7 +541,7 @@ const STEPS: { eyebrow: string; icon: IconName; title: string; text: string[]; w
     why: 'Monet nie da się kupić ani wypłacić. Zdobywasz je tylko grając.', Demo: DemoReward },
   { eyebrow: 'Sklep', icon: 'storefront-outline', title: 'Wydaj monety',
     text: ['W Sklepie kupujesz piłkarzy (brąz, srebro, złoto) i taktyki. Spróbuj z monetami z meczu z Olą:'],
-    why: `Złota karta to ok. 2 kolejki oszczędzania. Sprzedajesz za połowę ceny, więc wymiana piłkarza zawsze kosztuje. Taktyk się nie sprzedaje.`, Demo: DemoShop },
+    why: `Złota karta to ok. 2 kolejki oszczędzania i gra ${CONTRACT_GAMES} meczów. Sprzedajesz za połowę ceny, więc wymiana piłkarza zawsze kosztuje. Taktyk się nie sprzedaje.`, Demo: DemoShop },
   { eyebrow: 'Twoja pierwsza kolejka', icon: 'flag-checkered', title: 'Co teraz zrobić',
     text: ['Tak wygląda każda kolejka. Zacznij od ligi:'], Demo: DemoTodo },
 ];

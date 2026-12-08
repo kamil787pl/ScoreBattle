@@ -5,7 +5,7 @@ import { Box, Btn, Card, CardSections, Chip, Coin, Eyebrow, H1, Icon, Notice, P,
 import { Flip, Overlay, buzz } from '../../components/fx';
 import { errText, supabase } from '../../lib/supabase';
 import { C, F, tint } from '../../lib/theme';
-import { DECK_SIZE, TACTIC_PRICE, TIER_PRICE, sellPrice } from '../../../supabase/functions/_shared/rules.ts';
+import { CONTRACT_GAMES, DECK_SIZE, TACTIC_PRICE, TIER_PRICE, contractText, sellPrice } from '../../../supabase/functions/_shared/rules.ts';
 
 interface Item { code: string; kind: string; name: string; price: number; rating: number | null; goals: number | null; assists: number | null; clean_sheets: number | null; cost: number; team_id: number | null; team_name: string | null; position: string | null; description: string }
 const POSITIONS = [['FWD', 'Napastnicy'], ['MID', 'Pomocnicy'], ['DEF', 'Obrońcy'], ['GK', 'Bramkarze'], ['tactic', 'Taktyki']] as const;
@@ -14,7 +14,7 @@ const PAGE = 12;
 // Polskie znaki i wielkość liter bez znaczenia: "odegaard" znajdzie "Ødegaard", "city" znajdzie "Manchester City FC".
 const norm = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ø/gi, 'o').replace(/ł/gi, 'l').toLowerCase();
 
-interface Owned { id: string; code: string; cat: { kind: string; name: string } }
+interface Owned { id: string; code: string; uses_left: number | null; cat: { kind: string; name: string } }
 
 export default function Sklep() {
   const [items, setItems] = useState<Item[]>([]);
@@ -34,7 +34,7 @@ export default function Sklep() {
     const { data: u } = await supabase.auth.getUser();
     const [{ data: cat }, { data: mine }, { data: me }] = await Promise.all([
       supabase.from('card_catalog').select('code,kind,name,price,rating,goals,assists,clean_sheets,cost,team_id,team_name,position,description').not('price', 'is', null).order('price', { ascending: false }).order('rating', { ascending: false, nullsFirst: false }),
-      supabase.from('user_cards').select('id,code,cat:card_catalog(kind,name)').eq('spent', false),
+      supabase.from('user_cards').select('id,code,uses_left,cat:card_catalog(kind,name)').eq('spent', false),
       supabase.from('profiles').select('coins').eq('id', u.user?.id ?? '').maybeSingle(),
     ]);
     setItems((cat ?? []) as Item[]); setOwned((mine ?? []) as unknown as Owned[]); setCoins(me?.coins ?? 0);
@@ -57,7 +57,7 @@ export default function Sklep() {
   const ownedCodes = new Set(owned.map((o) => o.code));
   const copies = (code: string) => owned.filter((o) => o.code === code).length;
   const players = owned.filter((o) => !isTactic(o.cat));
-  // Bez kolekcji: wszyscy piłkarze to talia, najwyżej DECK_SIZE. Przy pełnej najpierw sprzedajesz.
+  // Skład = wszyscy piłkarze, najwyżej DECK_SIZE. Przy pełnym najpierw sprzedajesz.
   const full = players.length + sel.filter((c) => !isTactic(c)).length >= DECK_SIZE;
   const doSell = async () => {
     const id = owned.find((o) => o.code === sell?.code)?.id;
@@ -66,7 +66,7 @@ export default function Sklep() {
   };
 
   const selling = sell && <>
-    <P>Sprzedać <Text style={{ fontWeight: '700' }}>{sell.name}</Text> za {sellPrice(sell.price)} monet (połowa ceny)? Zwolnisz miejsce w talii.</P>
+    <P>Sprzedać <Text style={{ fontWeight: '700' }}>{sell.name}</Text> ({contractText(owned.find((o) => o.code === sell.code)?.uses_left ?? 0)}) za {sellPrice(sell.price)} monet (połowa ceny)? Zwolnisz miejsce w składzie.</P>
     <View style={st.row}><View style={{ flex: 2 }}><Btn icon="cash-refund" title={`Sprzedaj · +${sellPrice(sell.price)}`} onPress={doSell} /></View>
       <View style={{ flex: 1 }}><Btn ghost icon="close" title="Anuluj" onPress={() => setSell(null)} /></View></View>
   </>;
@@ -99,12 +99,13 @@ export default function Sklep() {
         badge={isTactic(c) ? { text: `${copies(c.code) ? `×${copies(c.code)} · ` : ''}${c.price} mon.`, tone: !picked(c) && left < c.price ? 'bad' : 'info' }
           : ownedCodes.has(c.code) ? { text: `✓ masz · sprzedasz za ${sellPrice(c.price)}`, tone: 'ok' } : { text: `${c.price} mon.`, tone: !picked(c) && (left < c.price || full) ? 'bad' : 'info' }}
         off={!picked(c) && !(ownedCodes.has(c.code) && !isTactic(c)) && (left < c.price || (full && !isTactic(c)))} on={picked(c) || sell?.code === c.code}
-        onPress={() => (ownedCodes.has(c.code) && !isTactic(c) ? (setSel([]), setSell(c)) : pick(c))} />} />
+        onPress={() => (ownedCodes.has(c.code) && !isTactic(c) ? (setSel([]), setSell(c)) : pick(c))}
+        uses={!isTactic(c) && ownedCodes.has(c.code) ? owned.find((o) => o.code === c.code)?.uses_left ?? null : undefined} />} />
       {shown.length > limit && <Btn ghost icon="chevron-down" title={`Pokaż więcej (${shown.length - limit})`} onPress={() => setLimit(limit + PAGE)} />}
 
       <Box>
-        <Title icon="cards-playing-outline">Twoja talia: {players.length}/{DECK_SIZE}</Title>
-        <P muted>Wszyscy Twoi piłkarze to talia: co kolejkę gra losuje z niej 8 piłkarzy do ręki. {players.length >= DECK_SIZE ? 'Talia jest pełna: stuknij swojego piłkarza (✓ masz), żeby go sprzedać za połowę ceny i zrobić miejsce.' : `Zmieścisz jeszcze ${DECK_SIZE - players.length}.`} Taktyki są poza talią: grasz je z zapasu.</P>
+        <Title icon="cards-playing-outline">Twój skład: {players.length}/{DECK_SIZE}</Title>
+        <P muted>Grają wszyscy Twoi piłkarze, a kogo wystawisz, decyduje 90 minut. Kupiony piłkarz ma kontrakt na {CONTRACT_GAMES} meczów: liczy się tylko zagrana karta, po ostatnim meczu karta znika. {players.length >= DECK_SIZE ? 'Skład jest pełny: stuknij swojego piłkarza (✓ masz), żeby go sprzedać za połowę ceny i zrobić miejsce.' : `Zmieścisz jeszcze ${DECK_SIZE - players.length}.`} Taktyki są poza składem: grasz je z zapasu.</P>
       </Box>
       {msg ? <Notice>{msg}</Notice> : null}
       {bought.length > 0 && <Overlay onClose={() => setBought([])}>

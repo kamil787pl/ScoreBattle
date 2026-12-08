@@ -25,10 +25,10 @@ export default function TabsLayout() {
     }}>
       <Tabs.Screen name="index" options={tab('Start', 'home-variant')} />
       <Tabs.Screen name="kupon" options={tab('Kupon', 'ticket-outline')} />
-      <Tabs.Screen name="reka" options={tab('Ręka', 'cards-outline')} />
+      <Tabs.Screen name="reka" options={tab('Skład', 'cards-outline')} />
       <Tabs.Screen name="sklep" options={tab('Sklep', 'storefront-outline')} />
       <Tabs.Screen name="liga" options={tab('Liga', 'trophy-outline')} />
-      {/* Bez własnej zakładki, ale z paskiem zakładek na dole: z profilu, zasad i meczu jeden klik do kuponu czy ręki. */}
+      {/* Bez własnej zakładki, ale z paskiem zakładek na dole: z profilu, zasad i meczu jeden klik do kuponu czy składu. */}
       {/* Nie href: null, bo w SDK 58 ukryta trasa przekierowuje na pierwszą zakładkę. */}
       {['profil', 'zasady', 'mecz/[id]'].map((name) => <Tabs.Screen key={name} name={name} options={{ tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }} />)}
     </Tabs>

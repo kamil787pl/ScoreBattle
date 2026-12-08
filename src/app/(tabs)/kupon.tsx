@@ -126,7 +126,7 @@ export default function Kupon() {
     if (!edit && view.my_bans.length === BANS_PER_PLAYER) return (
       <Screen footer={<>
         <Btn icon="pencil-outline" title="Zmień skreślenia" onPress={() => setEdit(true)} />
-        <Btn ghost icon="hand-back-right-outline" title="Podejrzyj rękę" onPress={() => router.push('/reka')} />
+        <Btn ghost icon="hand-back-right-outline" title="Podejrzyj skład" onPress={() => router.push('/reka')} />
       </>}>
         <Phase steps={STEPS} step={0} round={r.number} deadline={r.bans_deadline} now={now} title="Skreślenia zapisane"
           hint={`Możesz je zmienić do ${fmt(r.bans_deadline)}. Potem zobaczysz, co skreślił Ci ${oppNick}.`} />
@@ -158,7 +158,7 @@ export default function Kupon() {
           <Icon name="incognito" size={22} color={C.muted} />
           {view.spy_seen
             ? <P style={{ flex: 1 }}>Szpieg widział w ręce rywala: <Text style={{ fontWeight: '700' }}>{view.spy_seen.join(', ') || 'nic'}</Text></P>
-            : <><P muted style={{ flex: 1 }}>Szpieg pokaże 2 najmocniejsze karty z ręki rywala i ich drużyny. Skreśl ich mecze, a te karty nie zapunktują.</P><Btn ghost icon="incognito" title={`${SPY_COST}'`} onPress={spy} /></>}
+            : <><P muted style={{ flex: 1 }}>Szpieg pokaże 2 najmocniejsze karty ze składu rywala i ich drużyny. Skreśl ich mecze, a te karty nie zapunktują.</P><Btn ghost icon="incognito" title={`${SPY_COST}'`} onPress={spy} /></>}
         </View>
         <ByDay list={matches} render={(m) => {
           const on = bans.includes(m.id);

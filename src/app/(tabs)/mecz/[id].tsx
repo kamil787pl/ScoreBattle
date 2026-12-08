@@ -71,7 +71,7 @@ export default function Mecz() {
       seenGoals.current.set(x.id, g);
       if (was == null || g <= was) continue;
       const pick = picks.has(x.id), card = teams.has(x.home_team_id) || teams.has(x.away_team_id);
-      if (pick || card) setGoal({ line: `${x.home} ${x.home_goals}:${x.away_goals} ${x.away}`, sub: pick ? 'Mecz z Twojego kuponu' : 'Gra tu Twój piłkarz z ręki' });
+      if (pick || card) setGoal({ line: `${x.home} ${x.home_goals}:${x.away_goals} ${x.away}`, sub: pick ? 'Mecz z Twojego kuponu' : 'Gra tu Twój piłkarz' });
     }
   }, [matches, view]);
   const endGoal = useCallback(() => setGoal(null), []);

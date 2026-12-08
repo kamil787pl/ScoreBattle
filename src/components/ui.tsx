@@ -11,6 +11,7 @@ import { C, F, glow, tint } from '../lib/theme';
 import { Roll, Shine, buzz, useTurn } from './fx';
 import { myCardStats, teamForm, type CardExtra } from '../lib/cardStats';
 import { shortName } from '../../supabase/functions/_shared/sources.ts';
+import { contractText } from '../../supabase/functions/_shared/rules.ts';
 
 export type IconName = keyof typeof MaterialCommunityIcons.glyphMap;
 // Zestaw ikon aplikacji: Font Awesome 6 (pełne). Nazwy w kodzie zostają z Material Community, tu je tłumaczymy; brak w mapie = ikona MC.
@@ -292,11 +293,12 @@ function CardArt({ mm, kit, gk, name, rating, code }: { mm: string; kit?: Kit; g
 }
 
 /** Karta piłkarza: stadion nocą i koszulka w barwach klubu z nazwiskiem i oceną. Rzadkość (brąz/srebro/złoto) = ramka, gwiazdki, obwódka numeru. Bez zdjęć i herbów. */
-export const Card = ({ code, name, kind, team, teamId, cost, price, rating, position, goals, assists, clean_sheets, effect, badge, on, off, onPress, onLongPress, extra }: {
+export const Card = ({ code, name, kind, team, teamId, cost, price, rating, position, goals, assists, clean_sheets, effect, badge, on, off, onPress, onLongPress, extra, uses }: {
   code: string; name: string; kind: string; team?: string | null; teamId?: number | null; cost?: number; price?: number | null; rating?: number | null; position?: string | null;
   goals?: number | null; assists?: number | null; clean_sheets?: number | null;
   effect?: string; badge?: Badge; on?: boolean; off?: boolean; onPress?: () => void; onLongPress?: () => void;
   extra?: CardExtra; // dane odwrotu podane z góry (samouczek), zamiast z bazy
+  uses?: number | null; // kontrakt: ile meczów zostało (null/undefined = nie pokazuj)
 }) => {
   const r = position ? rating ?? 60 : null; // ocena z formy (sync-fixtures), nie z ceny
   const t = r != null ? tier(price) : kind;
@@ -336,6 +338,8 @@ export const Card = ({ code, name, kind, team, teamId, cost, price, rating, posi
       </View>
       {t === 'gold' && !off && <Shine delay={shineDelay(code)} every={6000} />}
       {badge && <Text style={[s.badge, { backgroundColor: BADGE[badge.tone], color: badge.tone === 'warn' ? C.accentInk : '#fff' }]}>{badge.text}</Text>}
+      {r != null && uses != null && <View style={[s.uses, { borderColor: uses === 1 ? C.loss : mm }]} accessibilityLabel={`Kontrakt: ${contractText(uses)}`}>
+        <Icon name="file-sign" size={11} color={uses === 1 ? C.loss : mm} /><Text style={[s.usesT, uses === 1 && { color: C.loss }]}>{uses}</Text></View>}
       {r != null && <Pressable accessibilityRole="button" accessibilityLabel={`Obróć kartę: statystyki ${name}`} hitSlop={8} onPress={turn} style={[s.turnBtn, { borderColor: mm }]}>
         <Icon name="rotate-3d-variant" size={13} color={mm} /></Pressable>}
     </Pressable>
@@ -448,6 +452,8 @@ const s = StyleSheet.create({
   secs: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 14 },
   secH: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 3 },
   turnWrap: { width: '100%' },
+  uses: { position: 'absolute', left: 5, top: '47%', height: 22, flexDirection: 'row', alignItems: 'center', gap: 2, borderWidth: 1, borderRadius: 11, paddingHorizontal: 5, backgroundColor: 'rgba(3,9,7,0.75)' },
+  usesT: { color: '#fff', fontFamily: F.display, fontSize: 13, lineHeight: 15 },
   turnBtn: { position: 'absolute', right: 5, top: '47%', width: 22, height: 22, borderRadius: 11, borderWidth: 1, backgroundColor: 'rgba(3,9,7,0.75)', alignItems: 'center', justifyContent: 'center' },
   bBox: { flex: 1, paddingHorizontal: 8, paddingTop: 6, paddingBottom: 5, gap: 1 },
   bHead: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 18 },
