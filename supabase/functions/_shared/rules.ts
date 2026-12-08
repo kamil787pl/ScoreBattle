@@ -11,7 +11,6 @@ export const sellPrice = (price: number) => Math.floor(price * SELL_SHARE);
 export const DECK_MAX_SPECIAL = 2;
 export const DECK_MIN_GK = 1;
 export const HAND_SIZE = 8;
-export const SWAP_MAX = 2; // raz na kolejkę
 export const MINUTES_PER_WEEKEND = 90;
 export const SPY_COST = 10; // 2.12: szpieg przed skreśleniami pokazuje 2 najmocniejsze karty z ręki rywala (z drużyną)
 export const SPY_REVEALS = 2;
@@ -40,7 +39,7 @@ export interface MatchFacts {
 export interface Pick { matchId: number; outcome: Outcome; odds: number }
 
 export interface PlayedCard {
-  code: string; // 'pewniak', 'kontra', 'mur', 'faul', 'przechwyt', 'pressing' albo 'p:276' (piłkarz)
+  code: string; // 'pewniak', 'kontra', 'mur', 'faul' albo 'p:276' (piłkarz)
   kind: CardKind;
   matchId?: number; // mecz, którego dotyczy karta (piłkarz: mecz jego drużyny; Pewniak/Kontra/Mur: wybrany mecz)
   playerId?: number;
@@ -76,8 +75,8 @@ export function coinsFor(my: number, opp: number) {
 export const maxGoals = (picks: Pick[]) => picks.reduce((s, p) => s + goalValue(p.odds), 0);
 
 /** Punkty karty piłkarza w meczu jego drużyny (typ niepotrzebny): NAP +2 za gola, POM +1 gol +1 asysta, OBR +1 czyste konto +1 gol.
- *  Combo: +1, gdy karta coś dała i trafiłeś typ "wygra jego drużyna". */
-export function playerPoints(c: PlayedCard, m: MatchFacts, pick?: Pick): number {
+ *  8.12: bez combo (uproszczenie). */
+export function playerPoints(c: PlayedCard, m: MatchFacts): number {
   const home = c.teamId === m.homeTeamId;
   const scored = m.goals.some((g) => g.playerId === c.playerId && !g.ownGoal);
   const assisted = m.goals.some((g) => g.assistId === c.playerId);
@@ -86,8 +85,6 @@ export function playerPoints(c: PlayedCard, m: MatchFacts, pick?: Pick): number 
   if (c.position === 'FWD') n += scored ? 2 : 0;
   if (c.position === 'MID') n += (scored ? 1 : 0) + (assisted ? 1 : 0);
   if (c.position === 'DEF') n += (scored ? 1 : 0) + (cleanSheet ? 1 : 0);
-  const teamWin: Outcome = home ? 0 : 2;
-  if (n > 0 && pick?.outcome === teamWin && outcomeOf(m) === teamWin) n++;
   return n;
 }
 
@@ -118,7 +115,7 @@ function rawGoals(me: Side, opp: Side, facts: Map<number, MatchFacts>, side: 'a'
     if (c.kind === 'player' && c.matchId) {
       const m = facts.get(c.matchId);
       if (m) {
-        const n = playerPoints(c, m, me.picks.find((p) => p.matchId === c.matchId));
+        const n = playerPoints(c, m);
         if (n) add(n, { src: 'scorer', playerId: c.playerId, matchId: c.matchId }, 'karta piłkarza', c.code);
       }
     }
@@ -131,17 +128,16 @@ function rawGoals(me: Side, opp: Side, facts: Map<number, MatchFacts>, side: 'a'
   return units;
 }
 
-/** Odejmuje od goli `victim` efekty kart obronnych strony `defender`. Zwraca gole ofiary i punkty przejęte Przechwytem. */
+/** Odejmuje od goli `victim` efekty kart obronnych strony `defender`. Zwraca liczbę goli ofiary. */
 function applyDefence(victim: Unit[], defender: Side, facts: Map<number, MatchFacts>, defSide: 'a' | 'b', log: LogEntry[]) {
   const goals = [...victim];
-  let stolen = 0;
   const removeFirst = (pred: (u: Unit) => boolean, text: string, code: string) => {
     const i = goals.findIndex(pred);
     if (i >= 0) { log.push({ side: defSide, text, delta: -1, src: 'cancel', matchId: goals[i].matchId, code }); goals.splice(i, 1); }
     return i >= 0;
   };
   const has = (code: string) => defender.cards.some((c) => c.code === code);
-  // Jednostki 'scorer' to punkty kart piłkarzy (gol, asysta, czyste konto, combo).
+  // Jednostki 'scorer' to punkty kart piłkarzy (gol, asysta, czyste konto).
 
   if (has('faul')) { // najlepsza karta piłkarza rywala (najwięcej punktów, przy remisie pierwsza) daje 0
     const pts = new Map<number, number>();
@@ -149,10 +145,6 @@ function applyDefence(victim: Unit[], defender: Side, facts: Map<number, MatchFa
     let best = -1, bn = 0;
     for (const [p, n] of pts) if (n > bn) { bn = n; best = p; }
     while (removeFirst((u) => u.src === 'scorer' && u.playerId === best, 'Faul: najlepsza karta piłkarza rywala bez punktów', 'faul'));
-  }
-  if (has('przechwyt') && removeFirst((u) => u.src === 'scorer', 'Przechwyt: punkt z karty piłkarza rywala przechodzi na Ciebie', 'przechwyt')) {
-    stolen = 1;
-    log.push({ side: defSide, text: 'Przechwyt: przejęty punkt', delta: 1, src: 'card', code: 'przechwyt' });
   }
   for (const c of defender.cards) {
     if (c.code === 'mur' && c.matchId) removeFirst((u) => u.matchId === c.matchId, 'Mur: pierwszy gol rywala w tym meczu anulowany', 'mur');
@@ -164,24 +156,16 @@ function applyDefence(victim: Unit[], defender: Side, facts: Map<number, MatchFa
     const conceded = c.teamId === m.homeTeamId ? m.awayGoals : m.homeGoals;
     if (conceded === 0) removeFirst(() => true, 'Czyste konto bramkarza: gol rywala anulowany', c.code);
   }
-  return { goals: goals.length, stolen };
+  return goals.length;
 }
 
-/** Pressing: taktyki strony `s` nie działają, jeśli rywal zagrał Pressing (dwa Pressingi kasują się nawzajem razem z resztą taktyk). */
-const pressed = (s: Side, opp: Side): Side =>
-  opp.cards.some((c) => c.code === 'pressing') ? { ...s, cards: s.cards.filter((c) => c.kind === 'player' || c.kind === 'gk') } : s;
-
 /** Rozlicza mecz H2H dwóch graczy w kolejce. */
-export function settleDuel(a0: Side, b0: Side, matches: MatchFacts[]): DuelResult {
+export function settleDuel(a: Side, b: Side, matches: MatchFacts[]): DuelResult {
   const facts = new Map(matches.map((m) => [m.id, m]));
   const log: LogEntry[] = [];
-  const a = pressed(a0, b0), b = pressed(b0, a0);
-  if (a !== a0) log.push({ side: 'b', text: 'Pressing: taktyki rywala nie działają', delta: 0, src: 'card', code: 'pressing' });
-  if (b !== b0) log.push({ side: 'a', text: 'Pressing: taktyki rywala nie działają', delta: 0, src: 'card', code: 'pressing' });
   const ra = rawGoals(a, b, facts, 'a', log);
   const rb = rawGoals(b, a, facts, 'b', log);
-  const da = applyDefence(ra, b, facts, 'b', log), db = applyDefence(rb, a, facts, 'a', log);
-  return { a: da.goals + db.stolen, b: db.goals + da.stolen, log };
+  return { a: applyDefence(ra, b, facts, 'b', log), b: applyDefence(rb, a, facts, 'a', log), log };
 }
 
 /** Terminarz każdy z każdym (metoda koła). Zwraca kolejki par [gospodarz, gość]; null = pauza przy nieparzystej liczbie. */

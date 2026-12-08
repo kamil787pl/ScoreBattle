@@ -110,7 +110,7 @@ export default function Mecz() {
   const cards = view.my_plays.map((p) => {
     const c = view.hand.find((h) => h.id === p.card_id), es = log.filter((e) => mine(e) && e.code === c?.code);
     const g = es.filter((e) => e.delta > 0).reduce((a, e) => a + e.delta, 0), sh = es.filter((e) => e.delta < 0).length;
-    return { name: c?.name ?? 'karta', where: mName(p.match_id ?? undefined), tag: !settled ? 'czeka' : g ? `+${golText(g)}` : sh ? `−${sh} rywalowi` : es.some((e) => e.code === 'pressing') ? 'wyłączyła taktyki' : 'nic nie dała', good: g > 0 || sh > 0 };
+    return { name: c?.name ?? 'karta', where: mName(p.match_id ?? undefined), tag: !settled ? 'czeka' : g ? `+${golText(g)}` : sh ? `−${sh} rywalowi` : 'nic nie dała', good: g > 0 || sh > 0 };
   });
 
   const coins = coinsFor(s.me, s.opp), base = coins - COINS.perGoal * s.me;
@@ -124,8 +124,6 @@ export default function Mecz() {
   const mineCards = view.my_plays.map((p) => view.hand.find((h) => h.id === p.card_id)).filter((c) => c != null);
   const myTiles = mineCards.map((c) => ({ name: c.name, icon: TACTIC_ICON[c.code] ?? POS_ICON[c.position ?? ''] ?? 'account', mine: true }));
   const oppTiles = (view.opp_plays ?? []).map((p) => ({ name: p.name, icon: TACTIC_ICON[p.name.toLowerCase()] ?? 'account', mine: false }));
-  const oppPress = oppTiles.some((t) => t.name.toLowerCase() === 'pressing'), myPress = mineCards.some((c) => c.code === 'pressing');
-  const notes = [oppPress && 'Pressing rywala: Twoje taktyki w tej kolejce nie działają.', myPress && 'Twój Pressing: taktyki rywala w tej kolejce nie działają.'].filter((x) => !!x) as string[];
   const closeReveal = () => { markSeen(`rev:${id}`); setShow(null); };
   const closeSummary = () => { markSeen(`sum:${id}`); setShow(null); };
   const live = settled ? [] : matches.filter((x) => x.home_goals != null && x.status !== 'NS')
@@ -147,7 +145,6 @@ export default function Mecz() {
         <View style={st.tiles}>{oppTiles.length ? oppTiles.map((t, i) => <Flip key={i} delay={400 + i * 2 * 380} style={st.tileW}><Tile {...t} /></Flip>) : <P muted>Bez kart.</P>}</View>
         <Text style={[st.side, { color: C.accent }]}>Ty</Text>
         <View style={st.tiles}>{myTiles.length ? myTiles.map((t, i) => <Flip key={i} delay={400 + (i * 2 + 1) * 380} style={st.tileW}><Tile {...t} /></Flip>) : <P muted>Bez kart.</P>}</View>
-        {notes.map((n, i) => <Rise key={n} delay={600 + (oppTiles.length + myTiles.length) * 380 + i * 200}><Text style={st.note}>{n}</Text></Rise>)}
         <Btn icon="check-bold" title="Do meczu" onPress={closeReveal} />
       </Overlay>}
       {show === 'summary' && <Overlay onClose={closeSummary}>

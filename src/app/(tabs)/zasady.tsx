@@ -5,7 +5,7 @@ import { Box, Btn, Eyebrow, H1, Icon, type IconName, Notice, P, Screen, TACTIC_I
 import { showTutorial } from '../../components/Tutorial';
 import { supabase } from '../../lib/supabase';
 import { C, F } from '../../lib/theme';
-import { BANS_BEFORE_KICKOFF_H, BANS_PER_PLAYER, COINS, DECK_SIZE, HAND_SIZE, MATCHES_PER_ROUND, MINUTES_PER_WEEKEND, PICKS_PER_PLAYER, RISKY_ODDS, SPY_COST, SWAP_MAX, TACTIC_PRICE, TIER_PRICE, cardCost, sellPrice } from '../../../supabase/functions/_shared/rules.ts';
+import { BANS_BEFORE_KICKOFF_H, BANS_PER_PLAYER, COINS, DECK_SIZE, HAND_SIZE, MATCHES_PER_ROUND, MINUTES_PER_WEEKEND, PICKS_PER_PLAYER, RISKY_ODDS, SPY_COST, TACTIC_PRICE, TIER_PRICE, cardCost, sellPrice } from '../../../supabase/functions/_shared/rules.ts';
 
 const COINS_START = 100; // profiles.coins default 100 w migracji init
 
@@ -22,13 +22,13 @@ const Line = ({ icon, color = C.accent, what, val }: { icon: IconName; color?: s
 export default function Zasady() {
   const [tactics, setTactics] = useState<{ code: string; name: string; cost: number; description: string }[]>([]);
   useEffect(() => {
-    supabase.from('card_catalog').select('code,name,cost,description').eq('kind', 'tactic').order('cost')
+    supabase.from('card_catalog').select('code,name,cost,description').eq('kind', 'tactic').not('price', 'is', null).order('cost')
       .then(({ data }: { data: typeof tactics | null }) => setTactics(data ?? []));
   }, []);
   const steps: [IconName, string, string, string][] = [
-    ['close-circle-outline', 'Skreślenia', `do ${BANS_BEFORE_KICKOFF_H} h przed 1. meczem`, `Skreślasz rywalowi ${BANS_PER_PLAYER} z ${MATCHES_PER_ROUND} meczów, on Tobie też. Skreślonego meczu nie typuje, a jego piłkarze z tego meczu nie zagrają. Wcześniej możesz wysłać szpiega (${SPY_COST}'): pokaże 2 najmocniejsze karty rywala z drużyną, więc wiesz, co skreślić. Z końcem skreśleń zamyka się Twoja ręka: zakupy, sprzedaż i wymiana działają tylko do tej chwili.`],
+    ['close-circle-outline', 'Skreślenia', `do ${BANS_BEFORE_KICKOFF_H} h przed 1. meczem`, `Skreślasz rywalowi ${BANS_PER_PLAYER} z ${MATCHES_PER_ROUND} meczów, on Tobie też. Skreślonego meczu nie typuje, a jego piłkarze z tego meczu nie zagrają. Wcześniej możesz wysłać szpiega (${SPY_COST}'): pokaże 2 najmocniejsze karty rywala z drużyną, więc wiesz, co skreślić. Z końcem skreśleń zamyka się Twoja ręka: zakupy i sprzedaż działają tylko do tej chwili.`],
     ['ticket-outline', 'Typy', 'do pierwszego gwizdka', `Z 8 meczów, które Ci zostały, wybierasz ${PICKS_PER_PLAYER}: 1, X albo 2.`],
-    ['cards-outline', 'Karty', 'do pierwszego gwizdka', `Dopiero po typach zagrywasz karty z ręki za ${MINUTES_PER_WEEKEND} minut. Do końca skreśleń możesz raz wymienić do ${SWAP_MAX} piłkarzy na losowych z talii.`],
+    ['cards-outline', 'Karty', 'do pierwszego gwizdka', `Dopiero po typach zagrywasz karty z ręki za ${MINUTES_PER_WEEKEND} minut.`],
     ['whistle', 'Mecze', 'od pierwszego gwizdka', 'Karty obu graczy się odkrywają, gole wpadają na żywo. Wynik i monety są ok. 4 h po ostatnim meczu kolejki.'],
   ];
 
@@ -68,7 +68,6 @@ export default function Zasady() {
         <Line icon="soccer" color={C.fwd} what="Napastnik strzeli w meczu swojej drużyny" val="+2" />
         <Line icon="run" color={C.mid} what="Pomocnik: za gola i za asystę" val="+1 / +1" />
         <Line icon="shield-half-full" color={C.def} what="Obrońca: za czyste konto i za gola" val="+1 / +1" />
-        <Line icon="link-variant" color={C.mid} what="Combo: karta piłkarza coś dała, a Ty trafiłeś, że jego drużyna wygra" val="+1" />
         <Line icon="hand-back-left" color={C.gk} what="Bramkarz: czyste konto jego drużyny kasuje rywalowi" val="−1" />
         <P muted>Pudło nie odejmuje goli (chyba że rywal zagrał na ten mecz Kontrę: wtedy on dostaje +1). Karty piłkarzy liczą się w meczu ich drużyny, nawet gdy go nie typujesz. Wynik nie spada poniżej 0.</P>
       </Box>
@@ -79,7 +78,7 @@ export default function Zasady() {
         <Line icon="hand-back-right-outline" what={`Ręka: ${HAND_SIZE} piłkarzy losowanych z talii co kolejkę`} />
         <Line icon="timer-outline" what={`Zagrywasz z ręki, ile zmieścisz w ${MINUTES_PER_WEEKEND}' na kolejkę`} />
         <P muted>Minuty to tylko budżet na karty, jak punkty do wydania. Nie mają nic wspólnego z minutą meczu: karta działa przez cały mecz.</P>
-        <P muted>Koszulka na karcie ma barwy klubu piłkarza (bramkarz gra w zielonej), a numer na plecach to jego ocena. Kolor ramki i gwiazdki to forma w sezonie na jego pozycji: złoto (ocena 82–92) to najlepsze 10%, srebro (72–81) następne 30%, reszta brąz (60–71). Na karcie są też gole (G) i asysty (A), a u bramkarza czyste konta (CK). Kółko ze strzałką obraca kartę: na odwrocie forma drużyny z 5 ostatnich meczów, najbliższy rywal oraz ile razy zagrałeś kartę i ile goli Ci dała. Na start masz {COINS_START} monet, losowego brązowego bramkarza oraz Pewniaka, Kontrę, Mur i Przechwyt.</P>
+        <P muted>Koszulka na karcie ma barwy klubu piłkarza (bramkarz gra w zielonej), a numer na plecach to jego ocena. Kolor ramki i gwiazdki to forma w sezonie na jego pozycji: złoto (ocena 82–92) to najlepsze 10%, srebro (72–81) następne 30%, reszta brąz (60–71). Na karcie są też gole (G) i asysty (A), a u bramkarza czyste konta (CK). Kółko ze strzałką obraca kartę: na odwrocie forma drużyny z 5 ostatnich meczów, najbliższy rywal oraz ile razy zagrałeś kartę i ile goli Ci dała. Na start masz {COINS_START} monet, losowego brązowego bramkarza oraz Pewniaka, Kontrę, Mur i Faul.</P>
         <Eyebrow>Koszt zagrania w minutach</Eyebrow>
         <Line icon="soccer" color={C.fwd} what="Napastnik: brąz / srebro / złoto" val={`${cardCost('bronze', 'FWD')}' / ${cardCost('silver', 'FWD')}' / ${cardCost('gold', 'FWD')}'`} />
         <Line icon="run" color={C.mid} what="Pomocnik, obrońca: brąz / srebro i złoto" val={`${cardCost('bronze', 'MID')}' / ${cardCost('gold', 'MID')}'`} />

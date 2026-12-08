@@ -211,7 +211,7 @@ export default function Kupon() {
       </>}>
       <Phase steps={STEPS} step={locked ? 2 : 1} round={r.number} deadline={locked ? undefined : r.picks_deadline} now={now}
         title={locked ? 'Twój kupon' : `Wybierz ${PICKS_PER_PLAYER} typy`}
-        hint={locked ? `Trafiony typ to gol w meczu z rywalem (${oppNick}).` : `Trafiony typ = gol w meczu z rywalem (${oppNick}). Typ na wygraną drużyny Twojej karty daje combo +1.`} />
+        hint={locked ? `Trafiony typ to gol w meczu z rywalem (${oppNick}).` : `Trafiony typ = gol w meczu z rywalem (${oppNick}).`} />
       <View style={s.legend}>
         {[['1', 'gospodarz'], ['X', 'remis'], ['2', 'gość']].map(([k, t]) => <Text key={k} style={s.small}><Text style={{ color: C.fg, fontWeight: '800' }}>{k}</Text> {t}</Text>)}
         <Text style={s.small}><Icon name="fire" size={13} color={C.accent} /> kurs {RISKY_ODDS.toFixed(2)}+ = <Text style={{ color: C.accent, fontWeight: '800' }}>2 gole</Text></Text>
