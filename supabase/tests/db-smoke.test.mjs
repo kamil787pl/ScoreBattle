@@ -107,7 +107,8 @@ test('migracje, uprawnienia i przebieg kolejki', async () => {
   await assert.rejects(as(A, `select public.play_cards($1, $2)`, [duel, JSON.stringify([{ card_id: free[0].id }])]), /early/);
   await db.exec(`update public.rounds set bans_deadline = now() - interval '3 days', bans_reveal = now() - interval '1 day'`);
   // Ręka zamknięta ze skreśleniami: bez dobierania kupionych piłkarzy (szpieg widzi to, czym rywal zagra)
-  await assert.rejects(as(A, `select public.sell_card($1)`, [after[2]]), /locked/); // karty z zamkniętej ręki nie sprzedasz
+  const gkId = await idOf('g:1'); // ręka jest losowa: bramkarz dałby deck_gk zamiast locked
+  await assert.rejects(as(A, `select public.sell_card($1)`, [after.find((id) => id !== gkId)]), /locked/); // karty z zamkniętej ręki nie sprzedasz
   await db.exec(`insert into public.user_cards(user_id, code) values ('${B}', 'p:4')`); // jak kupiony po skreśleniach
   assert.deepEqual((await as(B, `select public.draw_hand($1) h`, [duel]))[0].h, topped);
   await db.exec(`delete from public.user_cards where user_id = '${B}' and code = 'p:4'`);
