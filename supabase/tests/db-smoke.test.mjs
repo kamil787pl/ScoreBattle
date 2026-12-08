@@ -222,6 +222,11 @@ test('liga: zaproszenie, cykle, admin', async () => {
   assert.equal((await db.query(`select skipped from public.league_members where user_id = '${A}'`)).rows[0].skipped, 1);
 
   assert.equal((await as(A, `select * from public.league_table($1)`, [L.id])).length, 4);
+  // Tabela sezonu: wynik z cyklu 1 (3:1) zostaje po starcie cyklu 2; z numerem cyklu = tabela cyklu
+  const season = await as(A, `select * from public.league_table($1)`, [L.id]);
+  assert.equal(season.reduce((n, r) => n + r.played, 0), 2);
+  assert.equal(season.find((r) => r.played).pts + season.filter((r) => r.played)[1].pts, 3);
+  assert.equal((await as(A, `select * from public.league_table($1, 2)`, [L.id])).reduce((n, r) => n + r.played, 0), 0);
   const champ = await as(A, `select * from public.league_champions($1)`, [L.id]);
   assert.equal(champ.length, 1);
   assert.equal(champ[0].cycle, 1);

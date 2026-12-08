@@ -78,8 +78,8 @@ export default function Liga() {
     .map((d) => { const x = mySide(d, id); return resultOf(x.me, x.opp); });
   const next = duels.filter((d) => !d.settled_at), nextRound = Math.min(...next.map((d) => d.round_id));
   const pairs = next.filter((d) => d.round_id === nextRound);
-  // Ruch w tabeli: miejsce teraz i przed ostatnią rozliczoną kolejką cyklu (ex aequo = to samo miejsce, jak w league_table: pkt, bilans, gole).
-  const cyc = duels.filter((d) => d.settled_at && d.cycle === league.cycle), lastRound = Math.max(...cyc.map((d) => d.round_id));
+  // Ruch w tabeli sezonu: miejsce teraz i przed ostatnią rozliczoną kolejką (ex aequo = to samo miejsce, jak w league_table: pkt, bilans, gole).
+  const cyc = duels.filter((d) => d.settled_at), lastRound = Math.max(...cyc.map((d) => d.round_id));
   const rank = (ds: DuelRow[]) => {
     const t = new Map(rows.map((r) => [r.user_id, [0, 0, 0]]));
     ds.forEach((d) => [d.home_user, d.away_user].forEach((u) => { const x = mySide(d, u), v = t.get(u); if (v) { v[0] += { w: 3, d: 1, l: 0 }[resultOf(x.me, x.opp)]; v[1] += x.me - x.opp; v[2] += x.me; } }));
@@ -112,6 +112,7 @@ export default function Liga() {
       )}
 
       <Box>
+        <Eyebrow icon="table-large">Tabela sezonu · wszystkie kolejki</Eyebrow>
         <View style={s.row}>{['Gracz', 'M', 'Z', 'R', 'P', 'Bramki', 'Pkt', 'Forma'].map((h, i) => <Text key={h} style={[s.th, i === 0 && s.name, i === 7 && s.form]}>{h}</Text>)}</View>
         {rows.map((r, n) => { const mv = move(r.user_id), sr = streak(r.user_id); return (
           <Rise key={r.user_id} from={r.user_id === me && mv > 0 ? 30 : 0} delay={r.user_id === me ? 300 : 0} style={[s.row, r.user_id === me && { backgroundColor: tint(0.12) }]}>

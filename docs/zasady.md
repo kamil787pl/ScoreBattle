@@ -5,7 +5,7 @@ Starszy design doc (`docs/design-doc-v1.1.md`) opisuje skład i strzelców, któ
 
 ## W skrócie
 
-Liga znajomych (do 10 osób) gra cyklami: w cyklu każdy z każdym raz, a zwycięzca cyklu dostaje trofeum. Kolejny cykl startuje sam, a nowi gracze wchodzą od następnego cyklu. W każdej kolejce Premier League (także w środku tygodnia) grasz mecz H2H z jednym rywalem. Gole strzelasz trafionymi typami na prawdziwe mecze Premier League, a karty dokładają gole, podwajają typy albo kasują gole rywala. Tabela: wygrana 3 pkt, remis 1, porażka 0, potem bilans bramek.
+Liga znajomych (do 10 osób) gra cyklami: w cyklu każdy z każdym raz, a zwycięzca cyklu dostaje trofeum. Kolejny cykl startuje sam, a nowi gracze wchodzą od następnego cyklu. W każdej kolejce Premier League (także w środku tygodnia) grasz mecz H2H z jednym rywalem. Gole strzelasz trafionymi typami na prawdziwe mecze Premier League, a karty dokładają gole, podwajają typy albo kasują gole rywala. Tabela liczy cały sezon (wszystkie cykle): wygrana 3 pkt, remis 1, porażka 0, potem bilans bramek. Trofeum cyklu liczy tylko mecze danego cyklu.
 
 ## Tydzień kolejki (czas polski)
 
