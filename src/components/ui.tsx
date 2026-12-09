@@ -5,7 +5,7 @@ import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View, type
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { FontAwesome6, MaterialCommunityIcons } from '@expo/vector-icons';
-import Svg, { Circle, ClipPath, Defs, Ellipse, G, LinearGradient as SvgGradient, Path, Pattern, RadialGradient, Rect, Stop, Text as SvgText, TextPath } from 'react-native-svg';
+import Svg, { Circle, ClipPath, Defs, Ellipse, G, LinearGradient as SvgGradient, Path, Pattern, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { kitFor, type Kit } from '../lib/kits';
 import { C, F, R, glow, tint } from '../lib/theme';
 import { Roll, Shine, buzz, useTurn } from './fx';
@@ -117,7 +117,6 @@ const SKIN: Record<string, [string, string, string, string]> = {
 };
 // Złote karty błyskają co kilka sekund; przesunięcie z kodu, żeby kilka złotych w rzędzie nie błyskało naraz.
 const shineDelay = (code: string) => 800 + ([...code].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 7) * 600;
-const STARS: Record<string, number> = { bronze: 1, silver: 2, gold: 3 };
 const POS: Record<string, string> = { GK: 'BR', DEF: 'OBR', MID: 'POM', FWD: 'NAP' };
 const KIND: Record<string, string> = { tactic: 'TAKTYKA', reaction: 'REAKCJA', special: 'SPECJALNA' };
 // Symbole taktyk: własne zestawienie ikon, bez logo i herbów.
@@ -127,53 +126,43 @@ const BADGE = { ok: '#1f9d55', warn: C.accent, bad: '#c62828', info: '#111' } as
 export type Badge = { text: string; tone: keyof typeof BADGE };
 
 const INK = '#040b08';
-// Koszulka (widok z tyłu) rysowana kodem, styl „Klasyk”: kolor klubu, nazwisko po łuku, ocena jako numer. Układ 80x84, bez filtrów.
-const SHIRT_D = {
-  short: 'M30 6 Q40 11 50 6 L62 9 L78 26 L70 36 L63 31 L64 80 Q40 84 16 80 L17 31 L10 36 L2 26 L18 9 Z',
-  long: 'M30 6 Q40 11 50 6 L62 9 Q72 13 75.5 28 L80 56 L71 58 L65 36 L64 80 Q40 84 16 80 L15 36 L9 58 L0 56 L4.5 28 Q8 13 18 9 Z',
-};
-// fałdy: [ścieżka, kolor, grubości, krycie] – kilka nałożonych kresek zamiast rozmycia
-const FOLDS: [string, string, number[], number[]][] = [
-  ['M24 38 Q31 55 25 74', '#000', [5, 2.6, 1], [0.06, 0.08, 0.1]], ['M57 36 Q51 56 58 75', '#000', [5, 2.6, 1], [0.06, 0.08, 0.1]],
-  ['M38 64 Q45 70 50 81', '#000', [3.6, 1.6], [0.06, 0.1]], ['M30 36 Q35 52 31 68', '#fff', [4, 1.6], [0.06, 0.12]], ['M60 64 Q57 72 59 80', '#fff', [3, 1.2], [0.05, 0.1]],
-];
-const STITCH = { stroke: '#000', strokeOpacity: 0.35, strokeWidth: 0.45, strokeDasharray: '1.1 0.9', fill: 'none' } as const;
-function Shirt({ id, kit, gk, name, num, tierC }: { id: string; kit: Kit; gk: boolean; name: string; num: number; tierC: string }) {
-  const d = gk ? SHIRT_D.long : SHIRT_D.short, { shirt, trim, text } = kit;
-  const fs = Math.min(7.6, (47 / Math.max(name.length, 1) - 0.7) / 0.45); // dłuższe nazwisko = mniejsze litery, żeby zmieściło się na łuku
-  const label = (fill: string, stroke?: string) => <SvgText fontFamily={F.num} fontSize={fs} letterSpacing={0.7} textAnchor="middle" fill={fill} stroke={stroke} strokeWidth={stroke ? 1.4 : 0} strokeLinejoin="round">
-    <TextPath href={`#sa${id}`} startOffset="50%">{name.toUpperCase()}</TextPath></SvgText>;
-  const number = (fill: string, stroke?: string, w = 0) => <SvgText x="40" y="64" textAnchor="middle" fontFamily={F.num} fontSize="31" letterSpacing={-0.5} fill={fill} stroke={stroke} strokeWidth={w} strokeLinejoin="round">{num}</SvgText>;
-  return <>
-    <Defs>
-      <ClipPath id={`sc${id}`}><Path d={d} /></ClipPath>
-      <SvgGradient id={`sx${id}`} x1="0" y1="0" x2="1" y2="0"><Stop offset="0" stopColor="#000" stopOpacity={0.38} /><Stop offset="0.2" stopColor="#000" stopOpacity={0} /><Stop offset="0.8" stopColor="#000" stopOpacity={0} /><Stop offset="1" stopColor="#000" stopOpacity={0.42} /></SvgGradient>
-      <RadialGradient id={`sl${id}`} cx="0.42" cy="0.08" r="0.7"><Stop offset="0" stopColor="#fff" stopOpacity={0.4} /><Stop offset="1" stopColor="#fff" stopOpacity={0} /></RadialGradient>
-      <SvgGradient id={`sy${id}`} x1="0" y1="0" x2="0" y2="1"><Stop offset="0.6" stopColor="#000" stopOpacity={0} /><Stop offset="1" stopColor="#000" stopOpacity={0.3} /></SvgGradient>
-      <Path id={`sa${id}`} d="M17 31 Q40 24.5 63 31" />
-    </Defs>
-    <Path d="M40 6 V2.4 a3 3 0 1 1 3 -3" fill="none" stroke="#c9d3cf" strokeWidth={1.1} strokeLinecap="round" />
-    <Path d={d} fill={shirt} />
-    <G clipPath={`url(#sc${id})`}>
-      <Path d="M17 31 Q21.5 56 16 81 L21 81 Q25.5 56 21 30Z M63 31 Q58.5 56 64 81 L59 81 Q54.5 56 59 30Z" fill={trim} opacity={0.28} />
-      {gk ? <>
-        <Rect x="71" y="38" width="8" height="9" rx="3" transform="rotate(-12 75 42)" fill="#000" opacity={0.3} /><Rect x="1" y="38" width="8" height="9" rx="3" transform="rotate(12 5 42)" fill="#000" opacity={0.3} />
-        <Path d="M71 58 L80 56 L79.4 52.6 L70.6 54.6Z M9 58 L0 56 L0.6 52.6 L9.4 54.6Z" fill={trim} />
-      </> : <Path d="M78 26 L70 36 L67.6 34 L75.6 24Z M2 26 L10 36 L12.4 34 L4.4 24Z" fill={trim} />}
-      <Path d={gk ? 'M31 7.2 L18 10.2 Q9 14 5 28 M49 7.2 L62 10.2 Q71 14 75 28' : 'M31 7.2 L18 10.2 L3.2 26.2 M49 7.2 L62 10.2 L76.8 26.2'} fill="none" stroke={trim} strokeWidth={1.7} strokeLinejoin="round" />
-      {FOLDS.flatMap(([p, c, ws, ops], i) => ws.map((w, j) => <Path key={`${i}-${j}`} d={p} fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeOpacity={ops[j]} />))}
-      <Rect width="80" height="86" fill={`url(#sx${id})`} /><Rect width="80" height="86" fill={`url(#sl${id})`} /><Rect width="80" height="86" fill={`url(#sy${id})`} />
-      <Path d="M62 9 Q60 22 63 31" {...STITCH} /><Path d="M18 9 Q20 22 17 31" {...STITCH} /><Path d="M16.5 77.6 Q40 81.8 63.5 77.6" {...STITCH} />
-      {!gk && <><Path d="M76.3 24.6 L68.3 34.6" {...STITCH} /><Path d="M3.7 24.6 L11.7 34.6" {...STITCH} /></>}
-    </G>
-    <Path d={d} fill="none" stroke="#050806" strokeWidth={1.1} strokeLinejoin="round" />
-    <Path d="M28.4 4.6 Q40 10.8 51.6 4.6 L52.4 9 Q40 16 27.6 9Z" fill={trim} stroke="#050806" strokeWidth={0.6} />
-    <Path d="M28.2 7.2 Q40 13.6 51.8 7.2" fill="none" stroke={shirt} strokeWidth={0.45} />
-    <Rect x="37.6" y="11.6" width="4.8" height="3" rx="0.5" fill="#f2f2ea" opacity={0.9} />
-    <SvgText x="40" y="13.9" textAnchor="middle" fontFamily={F.num} fontSize="2.3" fill="#111">SB</SvgText>
-    {label(shirt, shirt)}{label(text)}
-    {number(tierC, tierC, 3)}{number(text)}
-  </>;
+// Karta piłkarza „Mapa boiska”: metalowa ramka i medal z oceną w kolorze rzadkości, w okienku boisko z podświetloną strefą, w której gra piłkarz (żeton w barwach klubu). Układ 100x139.
+const METAL: Record<string, [string, string, string]> = { gold: ['#fff3b0', '#e8b844', '#8c5d0c'], silver: ['#ffffff', '#cfd8e3', '#5d6774'], bronze: ['#ffd0a6', '#d88a52', '#6a3716'] };
+const shade = (hex: string, f: number) => { const n = parseInt(hex.slice(1), 16); return `rgb(${((n >> 16) * f) | 0},${(((n >> 8) & 255) * f) | 0},${((n & 255) * f) | 0})`; };
+// strefa na boisku 186x150 (atak u góry): [y, wysokość]
+const ZONE: Record<string, [number, number]> = { FWD: [8, 48], MID: [52, 48], DEF: [92, 48], GK: [124, 22] };
+function PitchArt({ kit, t, name, rating, pos, cost, team }: { kit: Kit; t: string; name: string; rating: number; pos: string; cost?: number; team?: string | null }) {
+  const id = useId().replace(/[^a-zA-Z0-9]/g, ''); // id gradientów są globalne na web
+  const m = METAL[t] ?? METAL.bronze, { shirt, trim, text } = kit, gk = pos === 'GK';
+  const [zy, zh] = ZONE[pos] ?? ZONE.MID, zx = gk ? 48 : 8, zw = gk ? 90 : 170, tr = gk ? 15 : 20;
+  const fs = Math.min(15, 53 / (Math.max(name.length, 1) * 0.47)); // dłuższe nazwisko = mniejsze litery; z prawej są przyciski
+  return (
+    <Svg style={StyleSheet.absoluteFill} viewBox="0 0 100 139" preserveAspectRatio="xMidYMid slice" pointerEvents="none">
+      <Defs>
+        <SvgGradient id={`m${id}`} x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={m[0]} /><Stop offset="0.4" stopColor={m[1]} /><Stop offset="0.75" stopColor={m[2]} /><Stop offset="1" stopColor={m[1]} /></SvgGradient>
+        <SvgGradient id={`p${id}`} x1="0" y1="0" x2="1" y2="0"><Stop offset="0" stopColor={shade(shirt, 0.7)} /><Stop offset="1" stopColor={shirt} /></SvgGradient>
+        <Pattern id={`s${id}`} width="186" height="36" patternUnits="userSpaceOnUse"><Rect width="186" height="18" fill="#0f3a29" /><Rect y="18" width="186" height="18" fill="#0c3122" /></Pattern>
+        <ClipPath id={`c${id}`}><Rect x="3" y="3" width="94" height="133" rx="6.6" /></ClipPath>
+      </Defs>
+      <Rect width="100" height="139" rx="8" fill={`url(#m${id})`} />
+      <G clipPath={`url(#c${id})`}>
+        <Rect width="100" height="139" fill="#06130e" />
+        <Rect x="0" y="0" width="100" height="20.7" fill={`url(#p${id})`} />
+      </G>
+      <SvgText x="29" y="16" fontFamily={F.num} fontSize="11.5" fill={text}>{POS[pos] ?? ''}</SvgText>
+      {cost != null && <SvgText x="93" y="16" textAnchor="end" fontFamily={F.num} fontSize="11.5" fill={text}>{`${cost}'`}</SvgText>}
+      <G transform="translate(7.4 22.5) scale(0.458 0.4427)">
+        <Rect width="186" height="150" rx="8" fill={`url(#s${id})`} stroke="#1d5a40" strokeWidth={2} />
+        <G fill="none" stroke="#fff" strokeOpacity={0.25} strokeWidth={1.5}><Rect x="4" y="4" width="178" height="142" /><Path d="M4 75 H182" /><Circle cx="93" cy="75" r="18" /><Rect x="48" y="4" width="90" height="26" /><Rect x="48" y="120" width="90" height="26" /></G>
+        <Rect x={zx} y={zy} width={zw} height={zh} rx="6" fill={shirt} fillOpacity={0.35} stroke={shirt} strokeWidth={2} />
+        <Circle cx="93" cy={zy + zh / 2} r={tr} fill={shirt} stroke={trim} strokeWidth={4} /><Circle cx="93" cy={zy + zh / 2} r={tr + 2} fill="none" stroke="#050806" strokeWidth={1.5} />
+      </G>
+      <Path d="M14.6 3.3 L25.3 9.5 V21.9 L14.6 28.1 L3.9 21.9 V9.5Z" fill={`url(#m${id})`} stroke="#050806" strokeWidth={0.6} />
+      <SvgText x="14.6" y="20.4" textAnchor="middle" fontFamily={F.num} fontSize="13.3" fill="#14100a">{rating}</SvgText>
+      <SvgText x="8" y="105" fontFamily={F.num} fontSize={fs} fill="#ffffff">{name.toUpperCase()}</SvgText>
+      {team ? <SvgText x="8" y="128" fontFamily={F.displayMed} fontSize="8" fill={C.muted}>{team}</SvgText> : null}
+    </Svg>
+  );
 }
 
 // Ilustracje taktyk rysowane kodem: pokazują, co taktyka robi. Układ 80x70, kontur jak na koszulce.
@@ -254,9 +243,9 @@ const TACTIC_ART: Record<string, (c: string) => ReactNode> = {
   </G>,
 };
 
-/** Tło karty: stadion nocą (maszty, snopy, trybuny z kibicami, banda, murawa), a na nim koszulka piłkarza albo ilustracja taktyki. Inne karty: sam snop światła. */
-function CardArt({ mm, kit, gk, name, rating, code }: { mm: string; kit?: Kit; gk: boolean; name: string; rating: number | null; code: string }) {
-  const art = rating != null && kit ? null : TACTIC_ART[code];
+/** Tło karty taktyki: stadion nocą (maszty, snopy, trybuny z kibicami, banda, murawa), a na nim ilustracja. Inne karty: sam snop światła. */
+function CardArt({ mm, code }: { mm: string; code: string }) {
+  const art = TACTIC_ART[code];
   const id = useId().replace(/[^a-zA-Z0-9]/g, ''); // id gradientów są globalne na web
   const lamps = (x: number) => <G key={x}>
     <Rect x={x - 0.9} y="22" width="1.8" height="34" fill="#0e1d17" /><Rect x={x - 7} y="15" width="14" height="8" rx="1" fill="#16241e" />
@@ -274,7 +263,7 @@ function CardArt({ mm, kit, gk, name, rating, code }: { mm: string; kit?: Kit; g
         </Pattern>
       </Defs>
       <Rect width="100" height="139" fill={`url(#k${id})`} />
-      {(rating != null && kit) || art ? <>
+      {art ? <>
         <Path d="M0 50 H100 V82 H0Z" fill="#0b1712" /><Path d="M0 50 H100 V52 H0Z" fill="#132a20" /><Rect x="0" y="53" width="100" height="27" fill={`url(#c${id})`} opacity={0.85} />
         {lamps(9)}{lamps(91)}
         <Path d="M5 21 L13 21 L64 112 L40 112Z" fill={`url(#b${id})`} /><Path d="M95 21 L87 21 L36 112 L60 112Z" fill={`url(#b${id})`} />
@@ -282,7 +271,7 @@ function CardArt({ mm, kit, gk, name, rating, code }: { mm: string; kit?: Kit; g
         <SvgText x="50" y="83.6" textAnchor="middle" fontFamily={F.num} fontSize="3.6" letterSpacing={2.4} fill={mm} opacity={0.85}>SCOREBATTLE · SCOREBATTLE · SCOREBATTLE</SvgText>
         <Path d="M0 84.5 H100 V139 H0Z" fill="#0f3a29" /><Path d="M8 139 L28 92 H72 L92 139" fill="none" stroke="#fff" strokeOpacity={0.12} strokeWidth={0.6} />
         <Ellipse cx="50" cy="86" rx="26" ry="3.5" fill={`url(#f${id})`} />
-        {art ? <G transform="translate(16 17) scale(0.85)">{art(mm)}</G> : <G transform="translate(17.6 16.5) scale(0.81)"><Shirt id={id} kit={kit!} gk={gk} name={name} num={rating!} tierC={mm} /></G>}
+        <G transform="translate(16 17) scale(0.85)">{art(mm)}</G>
         <Path d="M0 89 H100 V139 H0Z" fill="#030907" opacity={0.85} /><Path d="M0 89 H100" stroke={mm} strokeWidth={0.8} />
       </> : <>
         <Path d="M43 0 L57 0 L88 106 L12 106 Z" fill={`url(#b${id})`} />
@@ -292,7 +281,7 @@ function CardArt({ mm, kit, gk, name, rating, code }: { mm: string; kit?: Kit; g
   );
 }
 
-/** Karta piłkarza: stadion nocą i koszulka w barwach klubu z nazwiskiem i oceną. Rzadkość (brąz/srebro/złoto) = ramka, gwiazdki, obwódka numeru. Bez zdjęć i herbów. */
+/** Karta piłkarza „Mapa boiska”: medal z oceną, boisko ze strefą piłkarza w barwach klubu. Rzadkość (brąz/srebro/złoto) = metalowa ramka i medal. Bez zdjęć i herbów. */
 export const Card = ({ code, name, kind, team, teamId, cost, price, rating, position, goals, assists, clean_sheets, effect, badge, on, off, onPress, onLongPress, extra, uses }: {
   code: string; name: string; kind: string; team?: string | null; teamId?: number | null; cost?: number; price?: number | null; rating?: number | null; position?: string | null;
   goals?: number | null; assists?: number | null; clean_sheets?: number | null;
@@ -305,11 +294,11 @@ export const Card = ({ code, name, kind, team, teamId, cost, price, rating, posi
   const skin = SKIN[t] ?? SKIN.tactic, mm = skin[3];
   const nm = r != null ? shortName(name) : name;
   const { back, turn, style: turnStyle } = useTurn();
-  const frame = { borderColor: r != null ? mm : mm + 'a6', borderWidth: r != null ? 2 : 1, boxShadow: `0 0 12px ${mm}38, 0 5px 12px rgba(0,0,0,0.5)` };
+  const frame = { borderColor: r != null ? 'transparent' : mm + 'a6', borderWidth: r != null ? 0 : 1, boxShadow: `0 0 12px ${mm}38, 0 5px 12px rgba(0,0,0,0.5)` };
   if (back && r != null) return (
     <Animated.View style={[s.turnWrap, turnStyle]}>
       <Pressable accessibilityRole="button" accessibilityLabel={`${name}: statystyki. Stuknij, żeby obrócić z powrotem`} onPress={turn}
-        style={({ pressed }) => [s.card, frame, pressed && s.pressed]}>
+        style={({ pressed }) => [s.card, frame, { borderColor: mm, borderWidth: 2 }, pressed && s.pressed]}>
         <CardStats name={nm} position={position!} team={team} teamId={teamId} code={code} rating={r} goals={goals} assists={assists} clean_sheets={clean_sheets} mm={mm} extra={extra} />
       </Pressable>
     </Animated.View>
@@ -318,29 +307,33 @@ export const Card = ({ code, name, kind, team, teamId, cost, price, rating, posi
     <Animated.View style={[s.turnWrap, turnStyle]}>
     <Pressable accessibilityRole="button" accessibilityLabel={name} accessibilityState={{ selected: on, disabled: off }} onPress={onPress && (() => { buzz.tap(); onPress(); })} onLongPress={onLongPress}
       style={({ pressed }) => [s.card, frame, on && s.cardOn, off && { opacity: 0.45 }, pressed && onPress && (on ? s.cardOnPressed : s.pressed)]}>
-      <CardArt mm={mm} kit={r != null ? kitFor(team, position === 'GK') : undefined} gk={position === 'GK'} name={nm} rating={r} code={code} />
+      {r != null ? <>
+        <PitchArt kit={kitFor(team)} t={t} name={nm} rating={r} pos={position!} cost={cost} team={team} />
+        <View style={s.foot}>
+          {badge ? <Text style={[s.footBadge, { backgroundColor: BADGE[badge.tone], color: badge.tone === 'warn' ? C.accentInk : '#fff' }]} numberOfLines={1}>{badge.text}</Text>
+          : <View style={s.stats}>{position === 'GK' ? <View style={s.stat}><Icon name="shield-half-full" size={11} color={mm} /><Text style={[s.statT, { color: mm }]}>{clean_sheets ?? 0} CK</Text></View>
+            : <><View style={s.stat}><Icon name="soccer" size={11} color={mm} /><Text style={[s.statT, { color: mm }]}>{goals ?? 0}</Text></View>
+              <View style={s.stat}><Icon name="share" size={11} color={mm} /><Text style={[s.statT, { color: mm }]}>{assists ?? 0}</Text></View></>}</View>}
+        </View>
+      </> : <>
+      <CardArt mm={mm} code={code} />
       <View style={[s.cardInner, { borderColor: mm + '38' }]} pointerEvents="none" />
       <View style={s.cardTop}>
-        <View style={s.iconRow}><Icon name={r != null ? POS_ICON[position!] ?? 'soccer' : TACTIC_ICON[code] ?? 'star-four-points'} size={12} color={mm} />
-          <Text style={[s.pos, { color: mm }]}>{r != null ? POS[position!] : KIND[kind] ?? ''}</Text></View>
-        {STARS[t] ? <View style={s.stars}>{Array.from({ length: STARS[t] }, (_, i) => <Icon key={i} name="star-outline" size={9} color={mm} />)}</View> : null}
+        <View style={s.iconRow}><Icon name={TACTIC_ICON[code] ?? 'star-four-points'} size={12} color={mm} />
+          <Text style={[s.pos, { color: mm }]}>{KIND[kind] ?? ''}</Text></View>
         {cost != null ? <Text style={s.cost}>{cost}'</Text> : <View />}
       </View>
-      {r == null && !TACTIC_ART[code] && <View style={s.art}><Icon name={TACTIC_ICON[code] ?? 'star-four-points'} size={46} color={mm} style={{ textShadowColor: mm, textShadowRadius: 14 }} /></View>}
+      {!TACTIC_ART[code] && <View style={s.art}><Icon name={TACTIC_ICON[code] ?? 'star-four-points'} size={46} color={mm} style={{ textShadowColor: mm, textShadowRadius: 14 }} /></View>}
       <View style={[s.cardBottom, badge && { paddingBottom: 18 }]}>
         <Text style={[s.cardName, { fontSize: nm.length > 9 ? 14 : 17 }]} numberOfLines={1}>{nm}</Text>
-        {r != null && <View style={s.stats}>
-          {position === 'GK' ? <View style={s.stat}><Icon name="shield-half-full" size={11} color={mm} /><Text style={[s.statT, { color: mm }]}>{clean_sheets ?? 0} CK</Text></View>
-            : <><View style={s.stat}><Icon name="soccer" size={11} color={mm} /><Text style={[s.statT, { color: mm }]}>{goals ?? 0}</Text></View>
-              <View style={s.stat}><Icon name="share" size={11} color={mm} /><Text style={[s.statT, { color: mm }]}>{assists ?? 0}</Text></View></>}
-        </View>}
-        {effect ? <Text style={s.cardSub} numberOfLines={r != null ? 1 : 4}>{effect}</Text> : null}
+        {effect ? <Text style={s.cardSub} numberOfLines={4}>{effect}</Text> : null}
       </View>
+      </>}
       {t === 'gold' && !off && <Shine delay={shineDelay(code)} every={6000} />}
-      {badge && <Text style={[s.badge, { backgroundColor: BADGE[badge.tone], color: badge.tone === 'warn' ? C.accentInk : '#fff' }]}>{badge.text}</Text>}
-      {r != null && uses != null && <View style={[s.uses, { borderColor: uses === 1 ? C.loss : mm }]} accessibilityLabel={`Kontrakt: ${contractText(uses)}`}>
+      {badge && r == null && <Text style={[s.badge, { backgroundColor: BADGE[badge.tone], color: badge.tone === 'warn' ? C.accentInk : '#fff' }]}>{badge.text}</Text>}
+      {r != null && uses != null && <View style={[s.uses, s.usesP, { borderColor: uses === 1 ? C.loss : mm }]} accessibilityLabel={`Kontrakt: ${contractText(uses)}`}>
         <Icon name="file-sign" size={11} color={uses === 1 ? C.loss : mm} /><Text style={[s.usesT, uses === 1 && { color: C.loss }]}>{uses}</Text></View>}
-      {r != null && <Pressable accessibilityRole="button" accessibilityLabel={`Obróć kartę: statystyki ${name}`} hitSlop={8} onPress={turn} style={[s.turnBtn, { borderColor: mm }]}>
+      {r != null && <Pressable accessibilityRole="button" accessibilityLabel={`Obróć kartę: statystyki ${name}`} hitSlop={8} onPress={turn} style={[s.turnBtn, s.turnP, { borderColor: mm }]}>
         <Icon name="rotate-3d-variant" size={13} color={mm} /></Pressable>}
     </Pressable>
     </Animated.View>
@@ -444,10 +437,14 @@ const s = StyleSheet.create({
   cardBottom: { marginTop: 'auto', alignItems: 'center', paddingHorizontal: 4, paddingBottom: 7 },
   cardName: { alignSelf: 'stretch', textAlign: 'center', color: '#fff', fontFamily: F.num, lineHeight: 19, textTransform: 'uppercase', textShadowColor: '#000', textShadowRadius: 6 },
   stats: { flexDirection: 'row', gap: 8, marginTop: 1 },
+  foot: { position: 'absolute', left: 6, right: 32, bottom: '13%', height: 16, flexDirection: 'row', alignItems: 'center' }, // statystyki pod nazwiskiem; z prawej kontrakt i obrót
+  usesP: { left: 'auto', right: 5, top: 'auto', bottom: '20%' },
+  turnP: { top: 'auto', bottom: '5%' },
   stat: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   statT: { fontFamily: F.display, fontSize: 12, lineHeight: 14 },
   cardSub: { color: C.muted, fontSize: 9, lineHeight: 11, fontWeight: '600', textAlign: 'center', marginTop: 1 },
   badge: { position: 'absolute', bottom: 3, alignSelf: 'center', fontSize: 9, fontWeight: '800', paddingHorizontal: 6, paddingVertical: 1, borderRadius: 999, overflow: 'hidden' },
+  footBadge: { flex: 1, textAlign: 'center', fontSize: 9, lineHeight: 13, fontWeight: '800', paddingHorizontal: 4, borderRadius: 999, overflow: 'hidden' },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   secs: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 14 },
   secH: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 3 },
