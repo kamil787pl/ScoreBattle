@@ -1,8 +1,20 @@
-import { type ColorValue, View } from 'react-native';
+import { Animated, type ColorValue, Easing, View } from 'react-native';
 import { Tabs } from 'expo-router/js-tabs';
 import { Icon, type IconName } from '../../components/ui';
 import { C, tint } from '../../lib/theme';
 import { Tutorial } from '../../components/Tutorial';
+import { still } from '../../components/fx';
+
+// Przejście między zakładkami: krótki fade + przesuw o 24 px w stronę zgodną z kolejnością zakładek.
+// progress: -1 zakładka na lewo od aktywnej, 0 aktywna, 1 na prawo. Stara znika w pierwszej części ruchu,
+// nowa pojawia się w drugiej, więc ekrany prawie się nie nakładają (bez "podwójnego" nagłówka).
+const slide = ({ current }: { current: { progress: Animated.Value } }) => ({
+  sceneStyle: {
+    opacity: current.progress.interpolate({ inputRange: [-1, -0.6, 0, 0.6, 1], outputRange: [0, 0, 1, 0, 0] }),
+    transform: [{ translateX: current.progress.interpolate({ inputRange: [-1, 0, 1], outputRange: [-24, 0, 24] }) }],
+  },
+});
+const slideSpec = { animation: 'timing' as const, config: { duration: 200, easing: Easing.out(Easing.cubic) } };
 
 // Aktywna zakładka: pigułka wypełniona akcentem z poświatą; nieaktywne przygaszone, bez obwódki.
 const tab = (title: string, icon: IconName) => ({
@@ -23,15 +35,17 @@ export default function TabsLayout() {
   return (
     <View style={{ flex: 1 }}>
     {/* backBehavior history: "Wróć" wraca tam, skąd przyszedłeś, a nie zawsze na Start. */}
-    <Tabs backBehavior="history" screenOptions={{
+    <Tabs backBehavior="history" screenOptions={() => ({
       headerShown: false,
+      // Funkcja, a nie obiekt: "ogranicz ruch" (still) sprawdzane przy każdej zmianie zakładki.
+      animation: still ? 'none' : 'shift', sceneStyleInterpolator: slide, transitionSpec: slideSpec,
       tabBarStyle: { backgroundColor: C.surface, borderTopColor: C.line, height: 64, paddingTop: 6 },
       tabBarActiveTintColor: C.accent, tabBarInactiveTintColor: 'rgba(168,200,186,0.6)',
       // Na szerokim ekranie (web, tablet) zakładki domyślnie kładą podpis obok ikony; u nas zawsze pod ikoną.
       tabBarLabelPosition: 'below-icon',
       tabBarLabelStyle: { fontSize: 12, fontWeight: '800', marginTop: 2 },
       sceneStyle: { backgroundColor: C.bg },
-    }}>
+    })}>
       <Tabs.Screen name="index" options={tab('Start', 'home-variant')} />
       <Tabs.Screen name="kupon" options={tab('Kupon', 'ticket-outline')} />
       <Tabs.Screen name="reka" options={tab('Skład', 'cards-outline')} />
