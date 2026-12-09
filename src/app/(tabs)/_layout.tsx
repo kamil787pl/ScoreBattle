@@ -12,6 +12,13 @@ const tab = (title: string, icon: IconName) => ({
     </View>),
 });
 
+// Web: obwódka fokusu (klawiatura) w kolorze akcentu zamiast domyślnej jasnej ramki przeglądarki.
+if (typeof document !== 'undefined') {
+  const css = document.createElement('style');
+  css.textContent = `a:focus-visible,[role="button"]:focus-visible,[role="tab"]:focus-visible{outline:2px solid ${tint(0.7)};outline-offset:-3px;border-radius:12px}`;
+  document.head.appendChild(css);
+}
+
 export default function TabsLayout() {
   return (
     <View style={{ flex: 1 }}>
@@ -20,6 +27,8 @@ export default function TabsLayout() {
       headerShown: false,
       tabBarStyle: { backgroundColor: C.surface, borderTopColor: C.line, height: 64, paddingTop: 6 },
       tabBarActiveTintColor: C.accent, tabBarInactiveTintColor: 'rgba(168,200,186,0.6)',
+      // Na szerokim ekranie (web, tablet) zakładki domyślnie kładą podpis obok ikony; u nas zawsze pod ikoną.
+      tabBarLabelPosition: 'below-icon',
       tabBarLabelStyle: { fontSize: 12, fontWeight: '800', marginTop: 2 },
       sceneStyle: { backgroundColor: C.bg },
     }}>
