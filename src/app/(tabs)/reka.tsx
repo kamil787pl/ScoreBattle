@@ -2,9 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { C, F, R, tint } from '../../lib/theme';
-import { type Badge, Box, Btn, Card, CardSections, Chip, Eyebrow, H1, Icon, type IconName, Notice, P, POS_ICON, Screen, TACTIC_ICON, Title } from '../../components/ui';
+import { type Badge, Box, Btn, Card, Chip, Eyebrow, H1, Icon, type IconName, Notice, P, POS_ICON, Screen, TACTIC_ICON, Title } from '../../components/ui';
 import { Phase } from '../../components/Phase';
-import { Empty, SquadPitch, Skeleton } from '../../components/states';
+import { CardSlots, Empty, Skeleton } from '../../components/states';
 import { errText, supabase } from '../../lib/supabase';
 import { type HandCard, useDuel } from '../../lib/useDuel';
 import { CONTRACT_GAMES, DECK_SIZE, MINUTES_PER_WEEKEND, SPY_COST, PICKS_PER_PLAYER, TACTIC_PRICE, TIER_PRICE, contractText } from '../../../supabase/functions/_shared/rules.ts';
@@ -14,7 +14,7 @@ const STEPS: [string, IconName][] = [['Skład', 'account-group-outline'], ['Kart
 const isPlayer = (c: { kind: string }) => c.kind === 'player' || c.kind === 'gk';
 // Pusty skład to nie błąd: bez kart grasz samymi typami.
 const NO_CARDS = `Bez kart też grasz: gole dają Twoje typy na Kuponie, tylko bez bonusów. Brązowy piłkarz kosztuje ${TIER_PRICE.bronze} monet, taktyka ${TACTIC_PRICE}.`;
-const PITCH_HINT = (n: number) => (n >= DECK_SIZE ? 'Skład pełny. Żeby kogoś dokupić, sprzedaj piłkarza w Sklepie.' : `Wolne miejsca: ${DECK_SIZE - n} z ${DECK_SIZE}. Pozycje są dowolne: kupujesz, kogo chcesz.`);
+const SLOTS_HINT = (n: number) => (n >= DECK_SIZE ? 'Skład pełny. Żeby kogoś dokupić, sprzedaj piłkarza w Sklepie.' : `Wolne miejsca: ${DECK_SIZE - n} z ${DECK_SIZE}. Stuknij puste miejsce, żeby kupić piłkarza.`);
 const kart = (n: number) => (n === 1 ? 'karta' : n > 1 && n < 5 ? 'karty' : 'kart');
 
 /** Wszyscy piłkarze gracza = skład (8.12: bez podziału na talię i rękę). */
@@ -59,12 +59,11 @@ export default function Reka() {
           cta={{ title: 'Kup pierwszą kartę', icon: 'storefront-outline', onPress: () => router.push('/sklep') }}>
           {NO_CARDS}
         </Empty>}
-        <SquadPitch players={col.players} max={DECK_SIZE} onEmpty={() => router.push('/sklep')} />
-        <P muted style={{ textAlign: 'center' }}>{PITCH_HINT(col.players.length)}</P>
+        {col.players.length > 0 && <P muted>{`Wszyscy Twoi piłkarze grają w każdej kolejce (od 0 do ${DECK_SIZE}). Każdy ma kontrakt na ${CONTRACT_GAMES} meczów.`}</P>}
+        <CardSlots max={DECK_SIZE} onEmpty={() => router.push('/sklep')} cards={col.players.map((c) => <Card key={c.id} code={c.code} name={c.name} kind={c.kind} team={c.team_name} teamId={c.team_id} cost={c.cost} price={c.price} rating={c.rating} position={c.position}
+          goals={c.goals} assists={c.assists} clean_sheets={c.clean_sheets} effect={c.team_name ?? undefined} uses={c.uses_left} />)} />
+        <P muted style={{ textAlign: 'center' }}>{SLOTS_HINT(col.players.length)}</P>
         {col.players.length > 0 && <>
-          <P muted>{`Wszyscy Twoi piłkarze grają w każdej kolejce (od 0 do ${DECK_SIZE}). Każdy ma kontrakt na ${CONTRACT_GAMES} meczów.`}</P>
-          <CardSections items={col.players} render={(c) => <Card key={c.id} code={c.code} name={c.name} kind={c.kind} team={c.team_name} teamId={c.team_id} cost={c.cost} price={c.price} rating={c.rating} position={c.position}
-            goals={c.goals} assists={c.assists} clean_sheets={c.clean_sheets} effect={c.team_name ?? undefined} uses={c.uses_left} />} />
           <Btn ghost icon="storefront-outline" title="Kup albo sprzedaj w Sklepie" onPress={() => router.push('/sklep')} />
         </>}
         <Notice>W tej kolejce nie masz rywala, więc nie zagrywasz kart. Skład zostaje na kolejkę, w której go dostaniesz.</Notice>
@@ -166,11 +165,8 @@ export default function Reka() {
         {!handOpen && <View style={st.row}><Icon name="lock-outline" size={15} color={C.muted} /><Text style={st.small}>zamknięty</Text></View>}
       </View>
       <P muted>{`Grają wszyscy Twoi piłkarze. Kogo wystawisz, decyduje ${MINUTES_PER_WEEKEND} minut. Kontrakt: ${CONTRACT_GAMES} meczów, liczy się tylko zagrana karta.`}</P>
-      <SquadPitch players={handPlayers} max={DECK_SIZE} onEmpty={handOpen ? () => router.push('/sklep') : undefined} />
-      {handPlayers.length ? <CardSections items={handPlayers} render={render} /> : <>
-        <P muted>{NO_CARDS}</P>
-        {handOpen && <Btn icon="storefront-outline" title="Kup pierwszą kartę" onPress={() => router.push('/sklep')} />}
-      </>}
+      {!handPlayers.length && <P muted>{NO_CARDS}</P>}
+      <CardSlots max={DECK_SIZE} cards={[...handPlayers].sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0)).map(render)} onEmpty={handOpen ? () => router.push('/sklep') : undefined} />
 
       <Title icon="strategy" color="#3ab0f0">Taktyki z zapasu · {tactics.length}</Title>
       {tactics.length ? <View style={st.grid}>{tactics.map((c) => <View key={c.id} style={st.third}>{render(c)}</View>)}</View>
