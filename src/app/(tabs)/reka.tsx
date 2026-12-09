@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { C, F, R, tint } from '../../lib/theme';
@@ -15,19 +15,43 @@ const isPlayer = (c: { kind: string }) => c.kind === 'player' || c.kind === 'gk'
 // Pusty skład to nie błąd: bez kart grasz samymi typami.
 const NO_CARDS = `Bez kart też grasz: gole dają Twoje typy na Kuponie, tylko bez bonusów. Brązowy piłkarz kosztuje ${TIER_PRICE.bronze} monet, taktyka ${TACTIC_PRICE}.`;
 const SLOTS_HINT = (n: number) => (n >= DECK_SIZE ? 'Skład pełny. Żeby kogoś dokupić, sprzedaj piłkarza w Sklepie.' : `Wolne miejsca: ${DECK_SIZE - n} z ${DECK_SIZE}. Stuknij puste miejsce, żeby kupić piłkarza.`);
+/** Taktyki osobno od składu: własny nagłówek i ramka, nie zajmują miejsc w 11. */
+function Tactics({ cards, render }: { cards: HandCard[]; render: (c: HandCard) => ReactNode }) {
+  const n = cards.reduce((a, c) => a + (c.copies ?? 1), 0);
+  return (
+    <View style={st.tac}>
+      <View style={st.between}>
+        <Title icon="strategy" color="#3ab0f0">Taktyki · {n}</Title>
+        <Text style={st.tacTag}>poza składem</Text>
+      </View>
+      <P muted>{`Nie zajmują miejsc w ${DECK_SIZE}. Jednorazowe: grasz je z zapasu za minuty, po kolejce znikają.`}</P>
+      {cards.length ? <View style={st.grid}>{cards.map((c) => <View key={c.id} style={st.third}>{render(c)}</View>)}</View>
+        : <>
+          <P muted>{`Nie masz taktyk. Każda kosztuje ${TACTIC_PRICE} monet w Sklepie.`}</P>
+          <Btn ghost icon="storefront-outline" title="Kup taktykę" onPress={() => router.push('/sklep')} />
+        </>}
+    </View>
+  );
+}
+
 const kart = (n: number) => (n === 1 ? 'karta' : n > 1 && n < 5 ? 'karty' : 'kart');
 
 /** Wszyscy piłkarze gracza = skład (8.12: bez podziału na talię i rękę). */
 function useCollection() {
   const [players, setPlayers] = useState<HandCard[]>([]);
+  const [tactics, setTactics] = useState<HandCard[]>([]);
   const [loaded, setLoaded] = useState(false);
   const load = useCallback(async () => {
     const { data: cards } = await supabase.from('user_cards').select('id,code,uses_left,cat:card_catalog(kind,name,cost,price,rating,goals,assists,clean_sheets,team_id,team_name,position,needs_match,description)').eq('spent', false);
     const all = ((cards ?? []) as unknown as { id: string; code: string; uses_left: number | null; cat: Omit<HandCard, 'id' | 'code'> }[]).map((u) => ({ ...u.cat, id: u.id, code: u.code, uses_left: u.uses_left }));
-    setPlayers(all.filter(isPlayer).sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0))); setLoaded(true);
+    setPlayers(all.filter(isPlayer).sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0)));
+    // Taktyki z zapasu: jedna karta na rodzaj, z liczbą sztuk (copies).
+    const tac = all.filter((c) => !isPlayer(c));
+    setTactics([...new Set(tac.map((c) => c.code))].map((code) => ({ ...tac.find((c) => c.code === code)!, copies: tac.filter((c) => c.code === code).length })));
+    setLoaded(true);
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
-  return { players, loaded, reload: load };
+  return { players, tactics, loaded, reload: load };
 }
 
 export default function Reka() {
@@ -66,6 +90,8 @@ export default function Reka() {
         {col.players.length > 0 && <>
           <Btn ghost icon="storefront-outline" title="Kup albo sprzedaj w Sklepie" onPress={() => router.push('/sklep')} />
         </>}
+        <Tactics cards={col.tactics} render={(c) => <Card code={c.code} name={c.name} kind={c.kind} cost={c.cost} price={c.price} rating={c.rating} effect={c.description}
+          badge={(c.copies ?? 1) > 1 ? { text: `×${c.copies}`, tone: 'info' } : undefined} />} />
         <Notice>W tej kolejce nie masz rywala, więc nie zagrywasz kart. Skład zostaje na kolejkę, w której go dostaniesz.</Notice>
       </Screen>
     );
@@ -168,9 +194,7 @@ export default function Reka() {
       {!handPlayers.length && <P muted>{NO_CARDS}</P>}
       <CardSlots max={DECK_SIZE} cards={[...handPlayers].sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0)).map(render)} onEmpty={handOpen ? () => router.push('/sklep') : undefined} />
 
-      <Title icon="strategy" color="#3ab0f0">Taktyki z zapasu · {tactics.length}</Title>
-      {tactics.length ? <View style={st.grid}>{tactics.map((c) => <View key={c.id} style={st.third}>{render(c)}</View>)}</View>
-        : <P muted>{`Nie masz taktyk. Każda kosztuje ${TACTIC_PRICE} monet w Sklepie i jest jednorazowa.`}</P>}
+      <Tactics cards={tactics} render={render} />
 
       <Modal visible={!!detail} transparent animationType="slide" onRequestClose={() => setOpen(null)}>
         <Pressable style={st.scrim} onPress={() => setOpen(null)} accessibilityLabel="Zamknij">
@@ -203,6 +227,8 @@ const st = StyleSheet.create({
   mfill: { height: '100%', backgroundColor: C.accent },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
+  tac: { gap: 10, borderWidth: 1, borderColor: 'rgba(58,176,240,0.45)', backgroundColor: 'rgba(58,176,240,0.06)', borderRadius: R.card, padding: 12, marginTop: 6 },
+  tacTag: { color: '#7fc8ff', fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 1 },
   third: { width: '33.33%', padding: 3 },
   scrim: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end', alignItems: 'center' },
   sheet: { width: '100%', maxWidth: 520, backgroundColor: C.surface, borderTopLeftRadius: R.card + 4, borderTopRightRadius: R.card + 4, padding: 16, paddingBottom: 28, gap: 10 },
