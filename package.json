@@ -27,6 +27,8 @@
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.0",
     "@types/react": "~19.3.0",
+    "eslint": "^9.0.0",
+    "eslint-config-expo": "~58.0.4",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -38,7 +40,8 @@
     "test:db": "node --test supabase/tests/db-smoke.test.mjs",
     "typecheck": "tsc --noEmit",
     "build:web": "expo export -p web",
-    "api:check": "node scripts/api-check.mjs"
+    "api:check": "node scripts/api-check.mjs",
+    "lint": "expo lint"
   },
   "private": true
 }

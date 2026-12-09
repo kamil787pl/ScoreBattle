@@ -1,14 +1,15 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { Box, Btn, H1, Icon, type IconName, Notice, P, Screen } from '../../components/ui';
+import { Box, Btn, Icon, type IconName, Notice, P, Screen, Title } from '../../components/ui';
+import { Empty, MatchList, Skeleton, nextMatch } from '../../components/states';
 import { buzz } from '../../components/fx';
-import { Phase } from '../../components/Phase';
+import { Phase, left } from '../../components/Phase';
 import { errText, supabase } from '../../lib/supabase';
 import { fmt, type Match, useDuel } from '../../lib/useDuel';
-import { BANS_PER_PLAYER, PICKS_PER_PLAYER, RISKY_ODDS, SPY_COST, goalValue, maxGoals, outcomeOf } from '../../../supabase/functions/_shared/rules.ts';
+import { BANS_BEFORE_KICKOFF_H, BANS_PER_PLAYER, PICKS_PER_PLAYER, RISKY_ODDS, SPY_COST, goalValue, maxGoals, outcomeOf } from '../../../supabase/functions/_shared/rules.ts';
 import { shortName } from '../../../supabase/functions/_shared/sources.ts';
-import { C, F, glow, tint } from '../../lib/theme';
+import { C, F, R, glow, tint } from '../../lib/theme';
 
 const LBL = ['1', 'X', '2'];
 const DONE = ['FT', 'AET', 'PEN'];
@@ -94,21 +95,38 @@ const Counter = ({ n, of, label, sub }: { n: number; of: number; label: string; 
 );
 
 export default function Kupon() {
-  const { view, matches, oppNick, reload } = useDuel();
+  const { view, matches, oppNick, reload, loading, roundNo } = useDuel();
   const [bans, setBans] = useState<number[]>([]);
   const [picks, setPicks] = useState<Record<number, 0 | 1 | 2>>({});
   const [msg, setMsg] = useState('');
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() => Date.now());
   const [edit, setEdit] = useState(false); // po zapisie skreśleń: ekran "co dalej", chyba że gracz chce je zmienić
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30e3); return () => clearInterval(t); }, []);
 
   useEffect(() => {
     if (!view) return;
+    // Kopia z serwera do edycji na ekranie (zamierzone).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setBans(view.my_bans);
     setPicks(Object.fromEntries(view.my_picks.map((p) => [p.match_id, p.outcome])));
   }, [view]);
 
-  if (!view) return <Screen><H1>Kupon</H1><P muted>Brak meczu w tej kolejce.</P></Screen>;
+  if (loading && !view) return <Screen><Skeleton kind="matches" /></Screen>;
+  if (!view) {
+    const nm = nextMatch(matches, now);
+    return (
+      <Screen>
+        <Empty icon="ticket-outline" title="Kupon otworzy się z pojedynkiem"
+          cta={{ title: 'Przejdź do ligi', icon: 'trophy-outline', onPress: () => router.navigate('/liga') }}>
+          {`Typujesz tylko wtedy, gdy masz rywala w kolejce${roundNo ? ` (teraz kolejka ${roundNo})` : ''}. Najpierw skreślasz mu ${BANS_PER_PLAYER} mecze (do ${BANS_BEFORE_KICKOFF_H} h przed pierwszym meczem), potem typujesz ${PICKS_PER_PLAYER} z pozostałych. Rywala dostajesz w lidze, która wystartowała.`}
+        </Empty>
+        {matches.length > 0 && <View style={{ gap: 10 }}>
+          <View style={s.head}><Title icon="soccer">Mecze kolejki</Title>{nm ? <Text style={s.small}>pierwszy za {left(nm.kickoff, now)}</Text> : null}</View>
+          <MatchList matches={matches} now={now} />
+        </View>}
+      </Screen>
+    );
+  }
   const r = view.round;
   const bannedForMe = view.banned_for_me ?? [];
   const cardsIn = (m: Match) => view.hand.filter((c) => c.team_id != null && (c.team_id === m.home_team_id || c.team_id === m.away_team_id))
@@ -242,24 +260,25 @@ export default function Kupon() {
 }
 
 const s = StyleSheet.create({
-  eyebrow: { color: C.muted, fontSize: 11, letterSpacing: 1.2, textTransform: 'uppercase', fontWeight: '600' },
-  small: { color: C.muted, fontSize: 12 },
+  eyebrow: { color: C.muted, fontSize: 12, letterSpacing: 1.2, textTransform: 'uppercase', fontWeight: '700' },
+  small: { color: C.muted, fontSize: 13 },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   led: { color: C.accent, fontFamily: F.display, fontSize: 30, lineHeight: 30 },
   day: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
   dayLine: { flex: 1, height: 1, backgroundColor: C.line },
-  row: { backgroundColor: C.surface, borderColor: C.line, borderWidth: 1, borderRadius: 14, padding: 12, gap: 10 },
+  row: { backgroundColor: C.surface, borderColor: C.line, borderWidth: 1, borderRadius: R.card, padding: 12, gap: 10 },
   time: { width: 58, alignItems: 'center' },
   team: { color: C.fg, fontSize: 15.5, fontWeight: '700', lineHeight: 20 },
-  odd: { flex: 1, alignItems: 'center', borderWidth: 1, borderColor: C.line, backgroundColor: C.surface2, borderRadius: 10, paddingTop: 4, paddingBottom: 6, minHeight: 52, justifyContent: 'center' },
+  odd: { flex: 1, alignItems: 'center', borderWidth: 1, borderColor: C.line, backgroundColor: C.surface2, borderRadius: R.ctl, paddingTop: 4, paddingBottom: 6, minHeight: 52, justifyContent: 'center' },
   oddRO: { backgroundColor: 'transparent', minHeight: 0, flexDirection: 'row', justifyContent: 'center', gap: 6, paddingVertical: 3 },
   oddOn: { backgroundColor: C.accent, borderColor: C.accent, boxShadow: `0 0 10px ${tint(0.5)}` },
   oddL: { color: C.fg, fontFamily: F.display, fontSize: 24, lineHeight: 26 },
-  oddO: { color: C.muted, fontSize: 12.5, fontWeight: '700' },
+  oddO: { color: C.muted, fontSize: 13, fontWeight: '700' },
   tag: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 1 },
   tagT: { fontSize: 11.5, fontWeight: '700' },
   x: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, borderColor: C.loss, alignItems: 'center', justifyContent: 'center' },
   xOn: { backgroundColor: C.loss },
-  spy: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderStyle: 'dashed', borderColor: C.line, borderRadius: 12, padding: 10 },
+  spy: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderStyle: 'dashed', borderColor: C.line, borderRadius: R.card, padding: 10 },
   legend: { flexDirection: 'row', gap: 14, alignItems: 'center', flexWrap: 'wrap' },
   res: { flexDirection: 'row', alignItems: 'center', gap: 3, borderWidth: 1, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
   resT: { fontWeight: '800', fontSize: 12 },

@@ -1,34 +1,38 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import { C, F, tint } from '../../lib/theme';
+import { C, F, R, tint } from '../../lib/theme';
 import { type Badge, Box, Btn, Card, CardSections, Chip, Eyebrow, H1, Icon, type IconName, Notice, P, POS_ICON, Screen, TACTIC_ICON, Title } from '../../components/ui';
 import { Phase } from '../../components/Phase';
+import { Empty, EmptyPitch, Skeleton } from '../../components/states';
 import { errText, supabase } from '../../lib/supabase';
 import { type HandCard, useDuel } from '../../lib/useDuel';
-import { CONTRACT_GAMES, DECK_SIZE, MINUTES_PER_WEEKEND, SPY_COST, PICKS_PER_PLAYER, TACTIC_PRICE, contractText } from '../../../supabase/functions/_shared/rules.ts';
+import { CONTRACT_GAMES, DECK_SIZE, MINUTES_PER_WEEKEND, SPY_COST, PICKS_PER_PLAYER, TACTIC_PRICE, TIER_PRICE, contractText } from '../../../supabase/functions/_shared/rules.ts';
 import { shortName } from '../../../supabase/functions/_shared/sources.ts';
 
 const STEPS: [string, IconName][] = [['Skład', 'account-group-outline'], ['Karty', 'cards-outline'], ['Mecze', 'soccer']];
 const isPlayer = (c: { kind: string }) => c.kind === 'player' || c.kind === 'gk';
+// Pusty skład to nie błąd: bez kart grasz samymi typami.
+const NO_CARDS = `Bez kart też grasz: gole dają Twoje typy na Kuponie, tylko bez bonusów. Brązowy piłkarz kosztuje ${TIER_PRICE.bronze} monet, taktyka ${TACTIC_PRICE}.`;
 const kart = (n: number) => (n === 1 ? 'karta' : n > 1 && n < 5 ? 'karty' : 'kart');
 
 /** Wszyscy piłkarze gracza = skład (8.12: bez podziału na talię i rękę). */
 function useCollection() {
   const [players, setPlayers] = useState<HandCard[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const load = useCallback(async () => {
     const { data: cards } = await supabase.from('user_cards').select('id,code,uses_left,cat:card_catalog(kind,name,cost,price,rating,goals,assists,clean_sheets,team_id,team_name,position,needs_match,description)').eq('spent', false);
     const all = ((cards ?? []) as unknown as { id: string; code: string; uses_left: number | null; cat: Omit<HandCard, 'id' | 'code'> }[]).map((u) => ({ ...u.cat, id: u.id, code: u.code, uses_left: u.uses_left }));
-    setPlayers(all.filter(isPlayer).sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0)));
+    setPlayers(all.filter(isPlayer).sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0))); setLoaded(true);
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
-  return { players, reload: load };
+  return { players, loaded, reload: load };
 }
 
 export default function Reka() {
-  const { view, matches, roundNo, reload } = useDuel();
+  const { view, matches, roundNo, reload, loading } = useDuel();
   const col = useCollection();
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30e3); return () => clearInterval(t); }, []);
   const [played, setPlayed] = useState<Record<string, number | null>>({}); // card_id -> match_id
   const [choosing, setChoosing] = useState<string | null>(null);
@@ -36,23 +40,36 @@ export default function Reka() {
   const [open, setOpen] = useState<string | null>(null); // karta pokazana w szczegółach
 
   // Zagrania z serwera tylko przy wejściu do pojedynku, żeby wymiana kart nie kasowała niezapisanych zagrań.
-  useEffect(() => { if (view) setPlayed(Object.fromEntries(view.my_plays.map((p) => [p.card_id, p.match_id]))); }, [view?.duel.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (view) setPlayed(Object.fromEntries(view.my_plays.map((p) => [p.card_id, p.match_id]))); }, [view?.duel.id]); // eslint-disable-line react-hooks/exhaustive-deps, react-hooks/set-state-in-effect
 
   const hand = view?.hand ?? [];
   const handPlayers = hand.filter(isPlayer);
   const tactics = hand.filter((c) => !isPlayer(c));
 
+  if ((loading && !view) || !col.loaded) return <Screen><Skeleton kind="cards" /></Screen>;
+
   // Bez meczu w tej kolejce: sam skład (wszyscy Twoi piłkarze).
   if (!view) {
     return (
       <Screen>
-        <Eyebrow icon="cards-playing-outline">{roundNo ? `Kolejka ${roundNo}` : 'Twoje karty'}</Eyebrow>
+        <Eyebrow icon="cards-playing-outline">{roundNo ? `Kolejka ${roundNo} · bez Twojego pojedynku` : 'Twoje karty'}</Eyebrow>
         <H1>Skład · {col.players.length}/{DECK_SIZE}</H1>
-        <P muted>{`Wszyscy Twoi piłkarze grają w każdej kolejce (od 0 do ${DECK_SIZE}). Każdy ma kontrakt na ${CONTRACT_GAMES} meczów.`}</P>
-        <CardSections items={col.players} render={(c) => <Card key={c.id} code={c.code} name={c.name} kind={c.kind} team={c.team_name} teamId={c.team_id} cost={c.cost} price={c.price} rating={c.rating} position={c.position}
-          goals={c.goals} assists={c.assists} clean_sheets={c.clean_sheets} effect={c.team_name ?? undefined} uses={c.uses_left} />} />
-        <Btn ghost icon="storefront-outline" title="Kup albo sprzedaj w Sklepie" onPress={() => router.push('/sklep')} />
-        <Notice>Brak meczu w tej kolejce: karty zagrasz, gdy dostaniesz rywala.</Notice>
+        {col.players.length === 0 ? (
+          <>
+            <Empty icon="account-group-outline" title="Skład jest pusty"
+              cta={{ title: 'Kup pierwszą kartę', icon: 'storefront-outline', onPress: () => router.push('/sklep') }}>
+              {NO_CARDS}
+            </Empty>
+            <EmptyPitch max={DECK_SIZE} />
+            <P muted style={{ textAlign: 'center' }}>{`${DECK_SIZE} wolnych miejsc. Pozycje są dowolne: kupujesz, kogo chcesz.`}</P>
+          </>
+        ) : <>
+          <P muted>{`Wszyscy Twoi piłkarze grają w każdej kolejce (od 0 do ${DECK_SIZE}). Każdy ma kontrakt na ${CONTRACT_GAMES} meczów.`}</P>
+          <CardSections items={col.players} render={(c) => <Card key={c.id} code={c.code} name={c.name} kind={c.kind} team={c.team_name} teamId={c.team_id} cost={c.cost} price={c.price} rating={c.rating} position={c.position}
+            goals={c.goals} assists={c.assists} clean_sheets={c.clean_sheets} effect={c.team_name ?? undefined} uses={c.uses_left} />} />
+          <Btn ghost icon="storefront-outline" title="Kup albo sprzedaj w Sklepie" onPress={() => router.push('/sklep')} />
+        </>}
+        <Notice>W tej kolejce nie masz rywala, więc nie zagrywasz kart. Skład zostaje na kolejkę, w której go dostaniesz.</Notice>
       </Screen>
     );
   }
@@ -151,7 +168,11 @@ export default function Reka() {
         {!handOpen && <View style={st.row}><Icon name="lock-outline" size={15} color={C.muted} /><Text style={st.small}>zamknięty</Text></View>}
       </View>
       <P muted>{`Grają wszyscy Twoi piłkarze. Kogo wystawisz, decyduje ${MINUTES_PER_WEEKEND} minut. Kontrakt: ${CONTRACT_GAMES} meczów, liczy się tylko zagrana karta.`}</P>
-      <CardSections items={handPlayers} render={render} />
+      {handPlayers.length ? <CardSections items={handPlayers} render={render} /> : <>
+        <EmptyPitch max={DECK_SIZE} />
+        <P muted>{NO_CARDS}</P>
+        {handOpen && <Btn icon="storefront-outline" title="Kup pierwszą kartę" onPress={() => router.push('/sklep')} />}
+      </>}
 
       <Title icon="strategy" color="#3ab0f0">Taktyki z zapasu · {tactics.length}</Title>
       {tactics.length ? <View style={st.grid}>{tactics.map((c) => <View key={c.id} style={st.third}>{render(c)}</View>)}</View>
@@ -182,7 +203,7 @@ export default function Reka() {
 const st = StyleSheet.create({
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  small: { color: C.muted, fontSize: 12 },
+  small: { color: C.muted, fontSize: 13 },
   minsNum: { color: C.accent, fontFamily: F.display, fontSize: 24, lineHeight: 26, textShadowColor: tint(0.7), textShadowRadius: 8 },
   mbar: { height: 8, borderRadius: 4, backgroundColor: C.surface2, overflow: 'hidden' },
   mfill: { height: '100%', backgroundColor: C.accent },
@@ -190,5 +211,5 @@ const st = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   third: { width: '33.33%', padding: 3 },
   scrim: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end', alignItems: 'center' },
-  sheet: { width: '100%', maxWidth: 520, backgroundColor: C.surface, borderTopLeftRadius: 18, borderTopRightRadius: 18, padding: 16, paddingBottom: 28, gap: 10 },
+  sheet: { width: '100%', maxWidth: 520, backgroundColor: C.surface, borderTopLeftRadius: R.card + 4, borderTopRightRadius: R.card + 4, padding: 16, paddingBottom: 28, gap: 10 },
 });

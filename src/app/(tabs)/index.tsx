@@ -2,11 +2,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Box, Btn, Card, Coin, Eyebrow, H1, Icon, type IconName, P, Score, Screen, Title } from '../../components/ui';
+import { Btn, Card, Coin, H1, Icon, type IconName, P, Score, Screen, Title } from '../../components/ui';
+import { MatchList, NextKickoff, Skeleton } from '../../components/states';
+import { supabase } from '../../lib/supabase';
 import { left } from '../../components/Phase';
 import { fmt, useDuel } from '../../lib/useDuel';
 import { type DuelRow, RESULT, loadDuels, loadNicks, mySide, resultOf } from '../../lib/history';
-import { C, F, glow, tint } from '../../lib/theme';
+import { C, F, R, glow, tint } from '../../lib/theme';
 import { BANS_PER_PLAYER, COINS, PICKS_PER_PLAYER } from '../../../supabase/functions/_shared/rules.ts';
 
 /** Ostatni rozliczony mecz gracza (pasek "Poprzednia kolejka"). */
@@ -23,9 +25,25 @@ function useLastDuel() {
   return last;
 }
 
+/** Liga gracza (czy wystartowała) i monety: do wyjaśnienia, czemu nie masz pojedynku, i paska monet. */
+function useMe() {
+  const [me, setMe] = useState<{ league: { name: string; started: boolean } | null; coins: number | null }>({ league: null, coins: null });
+  useFocusEffect(useCallback(() => {
+    (async () => {
+      const { data: u } = await supabase.auth.getUser();
+      const [{ data: lg }, { data: p }] = await Promise.all([
+        supabase.from('leagues').select('name,started').maybeSingle(),
+        supabase.from('profiles').select('coins').eq('id', u.user?.id ?? '').maybeSingle(),
+      ]);
+      setMe({ league: (lg as { name: string; started: boolean } | null) ?? null, coins: p?.coins ?? null });
+    })();
+  }, []));
+  return me;
+}
+
 /** Odliczanie odświeżane co 30 s. */
 function useNow() {
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t); }, []);
   return now;
 }
@@ -38,6 +56,7 @@ export default function Start() {
   const { view, matches, roundNo, oppNick, loading } = useDuel();
   const now = useNow();
   const last = useLastDuel();
+  const me = useMe();
   const r = view?.round;
   const step = !r ? '' : now < Date.parse(r.bans_deadline) ? 'bans' : now < Date.parse(r.bans_reveal) ? 'wait' : now < Date.parse(r.picks_deadline) ? 'picks' : 'locked';
   const mine = view && view.duel.home_user !== view.opponent;
@@ -59,26 +78,28 @@ export default function Start() {
   ];
   const stars = (view?.hand ?? []).filter((c) => c.position).sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
 
+  const [allMatches, setAllMatches] = useState(false);
+  const shownMatches = view && !allMatches ? matches.slice(0, 4) : matches;
+  // Bez pojedynku: wyjaśnij dlaczego (brak ligi / liga przed startem / pauza w tej kolejce). Mecze PL i tak się odbywają.
+  const why = !me.league
+    ? { title: 'Nie masz jeszcze ligi', text: 'Pojedynki grasz ze znajomymi w lidze. Mecze Premier League niżej odbywają się normalnie, ale bez ligi nie masz w nich rywala.', cta: 'Załóż ligę albo dołącz' }
+    : !me.league.started
+      ? { title: 'Liga czeka na start', text: `Liga „${me.league.name}” jeszcze nie wystartowała. Pierwszego rywala dostaniesz w najbliższej kolejce po starcie, który robi admin w zakładce Liga.`, cta: 'Przejdź do ligi' }
+      : { title: 'Pauzujesz w tej kolejce', text: `Mecze Premier League się odbywają, ale w tej kolejce nie masz rywala. Przy nieparzystej liczbie graczy jedna osoba pauzuje, a nowi gracze wchodzą od następnego cyklu.`, cta: 'Przejdź do ligi' };
+
   return (
     <Screen>
-      {loading ? <P muted>Ładuję…</P> : !view ? (
+      {loading ? <Skeleton kind="start" /> : !view ? (
         <>
           <View style={st.hero}>
             <LinearGradient colors={[tint(0.1), 'transparent']} style={StyleSheet.absoluteFill} />
             <View style={st.line} /><View style={st.circle} />
-            <Text style={st.round}>{roundNo ? `Kolejka ${roundNo}` : 'ScoreBattle'}</Text>
-            <H1>Brak meczu</H1>
-            <P muted style={{ textAlign: 'center' }}>Pojedynki są w każdej kolejce Premier League w lidze, która wystartowała. Załóż ligę albo dołącz kodem od znajomego.</P>
-            <View style={{ alignSelf: 'stretch' }}><Btn icon="trophy-outline" title="Przejdź do ligi" onPress={() => router.push('/liga')} /></View>
+            <Text style={st.round}>{roundNo ? `Kolejka ${roundNo} · bez Twojego pojedynku` : 'ScoreBattle'}</Text>
+            <H1>{why.title}</H1>
+            <P muted style={{ textAlign: 'center' }}>{why.text}</P>
+            <NextKickoff matches={matches} now={now} />
+            <View style={{ alignSelf: 'stretch' }}><Btn icon="trophy-outline" title={why.cta} onPress={() => router.navigate('/liga')} /></View>
           </View>
-          {matches.length ? (
-            <Box>
-              <Eyebrow>Mecze Premier League · kolejka {roundNo}</Eyebrow>
-              {matches.map((m) => (
-                <P key={m.id}>{m.home} {m.home_goals ?? ''}{m.home_goals != null ? ':' : '–'}{m.away_goals ?? ''} {m.away} <P muted>· {fmt(m.kickoff)}</P></P>
-              ))}
-            </Box>
-          ) : null}
         </>
       ) : (
         <>
@@ -97,40 +118,53 @@ export default function Start() {
                 <Text style={st.cdT}>{deadline[1]} · {fmt(deadline[0])}</Text>
               </View>
             ) : <Text style={st.live}>● NA ŻYWO do ostatniego meczu kolejki</Text>}
-          </View>
-
-          <Box style={{ borderColor: tint(0.45) }}>
             <View style={st.tasks}>{tasks.map(([t, icon, done, on]) => (
               <View key={t} style={[st.task, on && st.taskOn]}>
                 <Icon name={done ? 'check-bold' : icon} size={15} color={on ? C.accentInk : done ? C.win : C.muted} />
                 <Text style={[st.taskT, on && { color: C.accentInk }, done && { color: C.fg }]}>{t}</Text>
               </View>))}
             </View>
-            {cta && <>
+            {cta && <View style={{ alignSelf: 'stretch', gap: 8 }}>
               <Btn icon={cta.icon} title={cta.title} onPress={cta.go} />
               <P muted style={{ textAlign: 'center' }}>{cta.hint}</P>
-            </>}
-          </Box>
-
-          {stars.length ? (
-            <View style={{ gap: 8 }}>
-              <View style={st.rowHead}>
-                <Title icon="cards-outline">Twój skład</Title>
-                <Pressable accessibilityRole="link" onPress={() => router.navigate('/reka')} hitSlop={8}><Text style={st.link}>Wszyscy ({stars.length}) ›</Text></Pressable>
-              </View>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingVertical: 6, paddingRight: 4 }}>
-                {stars.map((c) => (
-                  <View key={c.id} style={{ width: 108 }}>
-                    <Card code={c.code} name={c.name} kind={c.kind} team={c.team_name} teamId={c.team_id} cost={c.cost} price={c.price} rating={c.rating} position={c.position}
-                      goals={c.goals} assists={c.assists} clean_sheets={c.clean_sheets} effect={c.team_name ?? undefined} uses={c.uses_left} onPress={() => router.navigate('/reka')} />
-                  </View>))}
-              </ScrollView>
-            </View>
-          ) : null}
+            </View>}
+          </View>
         </>
       )}
 
-      {last && (() => {
+      {!loading && matches.length > 0 && (
+        <View style={st.section}>
+          <View style={st.rowHead}>
+            <Title icon="soccer">Mecze Premier League</Title>
+            {roundNo ? <Text style={st.meta}>kolejka {roundNo}</Text> : null}
+          </View>
+          <MatchList matches={shownMatches} now={now} />
+          {view && matches.length > 4 && (
+            <Pressable accessibilityRole="button" onPress={() => setAllMatches(!allMatches)} style={st.more} hitSlop={4}>
+              <Text style={st.link}>{allMatches ? 'Zwiń' : `Pokaż wszystkie (${matches.length})`}</Text>
+              <Icon name={allMatches ? 'chevron-up' : 'chevron-down'} size={16} color={C.accent} />
+            </Pressable>
+          )}
+        </View>
+      )}
+
+      {!loading && stars.length ? (
+        <View style={{ gap: 8 }}>
+          <View style={st.rowHead}>
+            <Title icon="cards-outline">Twój skład</Title>
+            <Pressable accessibilityRole="link" onPress={() => router.navigate('/reka')} hitSlop={12}><Text style={st.link}>Wszyscy ({stars.length}) ›</Text></Pressable>
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingVertical: 6, paddingRight: 4 }}>
+            {stars.map((c) => (
+              <View key={c.id} style={{ width: 108 }}>
+                <Card code={c.code} name={c.name} kind={c.kind} team={c.team_name} teamId={c.team_id} cost={c.cost} price={c.price} rating={c.rating} position={c.position}
+                  goals={c.goals} assists={c.assists} clean_sheets={c.clean_sheets} effect={c.team_name ?? undefined} uses={c.uses_left} onPress={() => router.navigate('/reka')} />
+              </View>))}
+          </ScrollView>
+        </View>
+      ) : null}
+
+      {!loading && last && (() => {
         const s = mySide(last.d, last.me), res = resultOf(s.me, s.opp), col = { w: C.win, d: C.draw, l: C.loss }[res];
         return (
           <Pressable accessibilityRole="button" accessibilityLabel={`Poprzednia kolejka: ${RESULT[res]} ${s.me}:${s.opp} z ${last.nick}`} onPress={() => router.push(`/mecz/${last.d.id}`)}
@@ -144,21 +178,20 @@ export default function Start() {
           </Pressable>);
       })()}
 
-      <Pressable accessibilityRole="button" accessibilityLabel="Sklep: wzmocnij skład" onPress={() => router.push('/sklep')} style={({ pressed }) => [st.strip, pressed && { opacity: 0.8 }]}>
-        <Icon name="storefront-outline" size={24} color={C.accent} />
+      {!loading && <Pressable accessibilityRole="button" accessibilityLabel={`Monety: ${me.coins ?? 0}. Sklep: wzmocnij skład`} onPress={() => router.push('/sklep')} style={({ pressed }) => [st.strip, pressed && { opacity: 0.8 }]}>
+        <View style={st.coinBox}><Coin size={18} /><Text style={st.coinN}>{me.coins ?? '–'}</Text></View>
         <View style={{ flex: 1 }}>
-          <Text style={st.stripK}>Wzmocnij skład</Text>
-          <Text style={st.stripS}>Monety tylko z meczów: wygrana {COINS.win}, remis {COINS.draw}, porażka {COINS.loss}, +{COINS.perGoal} za gola</Text>
+          <Text style={st.stripK}>Monety · wzmocnij skład</Text>
+          <Text style={st.stripS}>Tylko z meczów: wygrana {COINS.win}, remis {COINS.draw}, porażka {COINS.loss}, +{COINS.perGoal} za gola</Text>
         </View>
-        <Coin size={18} />
         <Icon name="chevron-right" size={22} color={C.muted} />
-      </Pressable>
+      </Pressable>}
     </Screen>
   );
 }
 
 const st = StyleSheet.create({
-  hero: { borderRadius: 16, borderWidth: 1, borderColor: tint(0.35), backgroundColor: C.surface, overflow: 'hidden', paddingVertical: 18, paddingHorizontal: 14, gap: 12, alignItems: 'center', boxShadow: `0 0 24px ${tint(0.12)}, 0 10px 24px rgba(0,0,0,0.45)` },
+  hero: { borderRadius: R.card + 2, borderWidth: 1, borderColor: tint(0.35), backgroundColor: C.surface, overflow: 'hidden', paddingVertical: 18, paddingHorizontal: 14, gap: 12, alignItems: 'center', boxShadow: `0 0 24px ${tint(0.12)}, 0 10px 24px rgba(0,0,0,0.45)` },
   line: { position: 'absolute', top: 0, bottom: 0, left: '50%', width: 1, backgroundColor: 'rgba(255,255,255,0.07)' },
   circle: { position: 'absolute', top: 42, left: '50%', marginLeft: -70, width: 140, height: 140, borderRadius: 70, borderWidth: 1, borderColor: 'rgba(255,255,255,0.07)' },
   round: { color: C.accent, fontFamily: F.display, fontSize: 14, letterSpacing: 2, textTransform: 'uppercase' },
@@ -168,20 +201,25 @@ const st = StyleSheet.create({
   avMe: { borderColor: C.accent, boxShadow: `0 0 16px ${tint(0.45)}` },
   avOpp: { borderColor: C.fg + '99' },
   nick: { color: C.fg, fontFamily: F.display, fontSize: 20, textTransform: 'uppercase', letterSpacing: 0.5 },
-  cd: { alignItems: 'center', backgroundColor: 'rgba(4,11,8,0.6)', borderRadius: 12, borderWidth: 1, borderColor: C.line, paddingVertical: 8, paddingHorizontal: 18 },
+  cd: { alignItems: 'center', backgroundColor: 'rgba(4,11,8,0.6)', borderRadius: R.ctl, borderWidth: 1, borderColor: C.line, paddingVertical: 8, paddingHorizontal: 18 },
   led: { color: C.accent, fontFamily: F.num, fontSize: 34, lineHeight: 36 },
-  cdT: { color: C.muted, fontSize: 12, fontWeight: '600' },
+  cdT: { color: C.muted, fontSize: 13, fontWeight: '600' },
   live: { color: C.loss, fontFamily: F.display, fontSize: 15, letterSpacing: 1 },
-  tasks: { flexDirection: 'row', gap: 6 },
+  tasks: { flexDirection: 'row', gap: 6, alignSelf: 'stretch' },
   task: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, borderWidth: 1, borderColor: C.line, borderRadius: 999, paddingVertical: 5 },
   taskOn: { backgroundColor: C.accent, borderColor: C.accent },
-  taskT: { color: C.muted, fontSize: 12, fontWeight: '700' },
+  taskT: { color: C.muted, fontSize: 13, fontWeight: '700' },
   rowHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  link: { color: C.accent, fontWeight: '700', fontSize: 13 },
-  strip: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 12 },
+  link: { color: C.accent, fontWeight: '700', fontSize: 14 },
+  meta: { color: C.muted, fontSize: 13, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 1 },
+  section: { gap: 10, paddingTop: 4 },
+  more: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 44 },
+  coinBox: { alignItems: 'center', minWidth: 44 },
+  coinN: { color: C.accent, fontFamily: F.num, fontSize: 22, lineHeight: 24 },
+  strip: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, borderRadius: R.card, padding: 12, minHeight: 60 },
   res: { width: 34, height: 34, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   resT: { color: C.accentInk, fontFamily: F.heavy, fontSize: 20 },
-  stripK: { color: C.muted, fontSize: 11, letterSpacing: 1.2, textTransform: 'uppercase', fontWeight: '600' },
+  stripK: { color: C.muted, fontSize: 12, letterSpacing: 1.2, textTransform: 'uppercase', fontWeight: '600' },
   stripV: { color: C.fg, fontFamily: F.display, fontSize: 20 },
-  stripS: { color: C.fg, fontSize: 12.5, lineHeight: 17 },
+  stripS: { color: C.fg, fontSize: 13, lineHeight: 18 },
 });

@@ -3,6 +3,7 @@ import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Box, Btn, Eyebrow, H1, Icon, type IconName, Notice, P, POS_ICON, Screen, TACTIC_ICON } from '../../../components/ui';
 import { CountUp, Flip, GoalBanner, Overlay, Rise, Roll, Stamp, Ticker } from '../../../components/fx';
+import { Skeleton } from '../../../components/states';
 import { markSeen, wasSeen } from '../../../lib/seen';
 import { supabase } from '../../../lib/supabase';
 import { C, F, tint } from '../../../lib/theme';
@@ -71,13 +72,14 @@ export default function Mecz() {
       seenGoals.current.set(x.id, g);
       if (was == null || g <= was) continue;
       const pick = picks.has(x.id), card = teams.has(x.home_team_id) || teams.has(x.away_team_id);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- baner gola po nowym wyniku z serwera
       if (pick || card) setGoal({ line: `${x.home} ${x.home_goals}:${x.away_goals} ${x.away}`, sub: pick ? 'Mecz z Twojego kuponu' : 'Gra tu Twój piłkarz' });
     }
   }, [matches, view]);
   const endGoal = useCallback(() => setGoal(null), []);
 
   if (err) return <Screen back><P muted>{err}</P></Screen>;
-  if (!d || !view) return <Screen back><P muted>Ładuję…</P></Screen>;
+  if (!d || !view) return <Screen back><Skeleton kind="matches" /></Screen>;
 
   const s = mySide(d, me), settled = !!d.settled_at, log = d.log ?? [];
   const mine = (e: LogEntry) => e.side === s.side;
