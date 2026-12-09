@@ -1,10 +1,11 @@
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
-import { Box, Btn, Card, CardSections, Chip, Coin, Eyebrow, H1, Icon, Notice, P, POS_ICON, Screen, Title, coinsChanged } from '../../components/ui';
+import { Box, Btn, Card, CardSections, Chip, Coin, H1, Icon, Notice, P, POS_ICON, Screen, Title, coinsChanged } from '../../components/ui';
 import { Flip, Overlay, buzz } from '../../components/fx';
+import { Empty, Skeleton } from '../../components/states';
 import { errText, supabase } from '../../lib/supabase';
-import { C, F, tint } from '../../lib/theme';
+import { C, F, R, tint } from '../../lib/theme';
 import { CONTRACT_GAMES, DECK_SIZE, TACTIC_PRICE, TIER_PRICE, contractText, sellPrice } from '../../../supabase/functions/_shared/rules.ts';
 
 interface Item { code: string; kind: string; name: string; price: number; rating: number | null; goals: number | null; assists: number | null; clean_sheets: number | null; cost: number; team_id: number | null; team_name: string | null; position: string | null; description: string }
@@ -18,6 +19,7 @@ interface Owned { id: string; code: string; uses_left: number | null; cat: { kin
 
 export default function Sklep() {
   const [items, setItems] = useState<Item[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [owned, setOwned] = useState<Owned[]>([]);
   const [sell, setSell] = useState<Item | null>(null); // piłkarz do sprzedania (czeka na potwierdzenie)
   const [coins, setCoins] = useState(0);
@@ -37,7 +39,7 @@ export default function Sklep() {
       supabase.from('user_cards').select('id,code,uses_left,cat:card_catalog(kind,name)').eq('spent', false),
       supabase.from('profiles').select('coins').eq('id', u.user?.id ?? '').maybeSingle(),
     ]);
-    setItems((cat ?? []) as Item[]); setOwned((mine ?? []) as unknown as Owned[]); setCoins(me?.coins ?? 0);
+    setItems((cat ?? []) as Item[]); setOwned((mine ?? []) as unknown as Owned[]); setCoins(me?.coins ?? 0); setLoaded(true);
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
@@ -82,9 +84,17 @@ export default function Sklep() {
 
   return (
     <Screen footer={selling || cart}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Coin size={14} /><Eyebrow>Masz {coins} monet · zarabiasz je tylko meczami H2H</Eyebrow></View>
-      <H1>Sklep kart</H1>
-      {items.length === 0 && <P muted>Sklep jest pusty, dopóki serwer nie pobierze piłkarzy z API.</P>}
+      {!loaded ? <Skeleton kind="cards" /> : <>
+      <View style={{ gap: 4 }}>
+        <View style={st.row}><Coin size={15} /><Text style={st.coinsT}>Masz {coins} monet</Text><Text style={st.small}>· tylko z pojedynków</Text></View>
+        <H1>Sklep kart</H1>
+      </View>
+      {items.length === 0 && <Empty icon="cloud-download-outline" title="Piłkarze jeszcze się ładują"
+        cta={{ title: 'Sprawdź ponownie', icon: 'refresh', onPress: () => { setLoaded(false); load(); } }}
+        extra={<View style={st.prices}>{([['Złoci', TIER_PRICE.gold, '#e8b844'], ['Srebrni', TIER_PRICE.silver, '#cfd8e3'], ['Brązowi', TIER_PRICE.bronze, '#d88a52'], ['Taktyki', TACTIC_PRICE, '#7fc8ff']] as const).map(([l, p, c]) => (
+          <View key={l} style={[st.price, { borderColor: c }]}><Text style={[st.priceN, { color: c }]}>{p}</Text><Text style={st.priceL}>{l}</Text></View>))}</View>}>
+        Karty piłkarzy pobieramy automatycznie z danych Premier League. Wróć za kilka minut albo sprawdź ponownie. Kupisz tu piłkarzy w trzech kolorach i taktyki: Pewniak, Kontra, Mur i Faul.
+      </Empty>}
       {items.length > 0 && <Box style={{ gap: 8 }}>
         <View style={st.search}><Icon name="magnify" size={20} color={C.muted} /><TextInput style={st.input} value={q} onChangeText={(t) => filter(() => setQ(t))} placeholder="Szukaj: nazwisko albo klub"
           placeholderTextColor={C.muted} autoCapitalize="none" autoCorrect={false} accessibilityLabel="Szukaj piłkarza" /></View>
@@ -116,14 +126,21 @@ export default function Sklep() {
           </Flip>))}</View>
         <Btn icon="check-bold" title="Gotowe" onPress={() => setBought([])} />
       </Overlay>}
-      <Notice>Taktyki są jednorazowe: po kolejce znikają. Każda kosztuje {TACTIC_PRICE} monet, możesz mieć ich kilka. Kolor ramki piłkarza zależy od formy w sezonie: brąz 15, srebro 40, złoto 80 monet. Monet nie da się kupić ani wypłacić.</Notice>
+      <Notice>Taktyki są jednorazowe: po kolejce znikają. Każda kosztuje {TACTIC_PRICE} monet, możesz mieć ich kilka. Kolor ramki piłkarza zależy od formy w sezonie: brąz {TIER_PRICE.bronze}, srebro {TIER_PRICE.silver}, złoto {TIER_PRICE.gold} monet. Monet nie da się kupić ani wypłacić.</Notice>
+      </>}
     </Screen>
   );
 }
 
 const st = StyleSheet.create({
-  search: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: C.line, borderRadius: 10, paddingLeft: 10, backgroundColor: C.bg },
-  input: { flex: 1, paddingHorizontal: 4, paddingVertical: 9, color: C.fg, fontSize: 14 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: C.line, borderRadius: R.ctl, paddingLeft: 10, backgroundColor: C.bg, minHeight: 44 },
+  input: { flex: 1, paddingHorizontal: 4, paddingVertical: 10, color: C.fg, fontSize: 15 },
+  coinsT: { color: C.accent, fontFamily: F.num, fontSize: 20, lineHeight: 22 },
+  small: { color: C.muted, fontSize: 13 },
+  prices: { flexDirection: 'row', gap: 6, alignSelf: 'stretch' },
+  price: { flex: 1, alignItems: 'center', borderWidth: 1, borderRadius: R.ctl, paddingVertical: 6, backgroundColor: 'rgba(0,0,0,0.25)' },
+  priceN: { fontFamily: F.num, fontSize: 22, lineHeight: 24 },
+  priceL: { color: C.muted, fontSize: 12, fontWeight: '700' },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   new: { color: C.accent, fontFamily: F.display, fontSize: 36, lineHeight: 38, textAlign: 'center', textTransform: 'uppercase', textShadowColor: tint(0.7), textShadowRadius: 12 },

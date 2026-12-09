@@ -3,8 +3,9 @@ import { StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Box, Btn, Eyebrow, H1, Notice, P, Screen } from '../../components/ui';
 import { showTutorial } from '../../components/Tutorial';
+import { Empty, Skeleton } from '../../components/states';
 import { supabase } from '../../lib/supabase';
-import { C, F } from '../../lib/theme';
+import { C, F, R } from '../../lib/theme';
 import { type DuelRow, loadDuels, loadNicks, mySide, resultOf } from '../../lib/history';
 import { DECK_SIZE, coinsFor } from '../../../supabase/functions/_shared/rules.ts';
 
@@ -25,6 +26,7 @@ export default function Profil() {
   const [cards, setCards] = useState<Map<string, string>>(new Map());
   const [stats, setStats] = useState<Stats | null>(null);
   const [league, setLeague] = useState('');
+  const [loaded, setLoaded] = useState(false);
 
   useFocusEffect(useCallback(() => {
     (async () => {
@@ -45,6 +47,7 @@ export default function Profil() {
         const { data: cat } = await supabase.from('card_catalog').select('code,name').in('code', codes);
         setCards(new Map((cat ?? []).map((c) => [c.code as string, c.name as string])));
       }
+      setLoaded(true);
     })();
   }, []));
 
@@ -80,13 +83,17 @@ export default function Profil() {
   const mx = Math.max(1, ...rows.flatMap((r) => [r.me, r.opp]));
   const tile = (v: string | number, l: string) => <View style={st.tile}><Text style={st.tileV}>{v}</Text><Text style={st.tileL}>{l}</Text></View>;
 
+  if (!loaded) return <Screen back><Skeleton kind="list" /></Screen>;
   return (
     <Screen back>
       <Eyebrow icon="account-outline">Twój profil</Eyebrow>
       <H1>{nick || 'Ty'}</H1>
       {since && <P muted>{[league, `gra od ${since.getDate()} ${MONTHS[since.getMonth()]} ${since.getFullYear()}`].filter(Boolean).join(' · ')}</P>}
-      <View style={st.tiles}>{tile(rows.length, 'mecze')}{tile(`${W}-${D}-${L}`, 'bilans Z-R-P')}{tile(`${gf}:${ga}`, 'bramki')}{tile(W * 3 + D, 'punkty')}</View>
-      {rows.length === 0 && <P muted>Statystyki pojawią się po pierwszej rozliczonej kolejce.</P>}
+      {rows.length === 0 ? (
+        <Empty icon="chart-bar" title="Statystyki po pierwszej kolejce" cta={{ title: 'Przejdź do kuponu', icon: 'ticket-outline', onPress: () => router.navigate('/kupon') }}>
+          Mecze, bilans, punkty, skuteczność typów i najlepsze karty policzymy, gdy rozliczymy Twój pierwszy pojedynek. Rozliczenie przychodzi kilka godzin po ostatnim meczu kolejki.
+        </Empty>
+      ) : <View style={st.tiles}>{tile(rows.length, 'mecze')}{tile(`${W}-${D}-${L}`, 'bilans Z-R-P')}{tile(`${gf}:${ga}`, 'bramki')}{tile(W * 3 + D, 'punkty')}</View>}
 
       {rows.length > 0 && <Box>
         <Eyebrow icon="chart-bar">Gole w kolejkach · Ty i rywal</Eyebrow>
@@ -153,9 +160,9 @@ export default function Profil() {
 
 const st = StyleSheet.create({
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  tile: { width: '48%', flexGrow: 1, backgroundColor: C.surface, borderColor: C.line, borderWidth: 1, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12 },
+  tile: { width: '48%', flexGrow: 1, backgroundColor: C.surface, borderColor: C.line, borderWidth: 1, borderRadius: R.card, paddingVertical: 10, paddingHorizontal: 12 },
   tileV: { color: C.accent, fontFamily: F.display, fontSize: 28, lineHeight: 30 },
-  tileL: { color: C.muted, fontSize: 11.5 },
+  tileL: { color: C.muted, fontSize: 13 },
   bars: { flexDirection: 'row', gap: 4, height: 110, alignItems: 'flex-end' },
   col: { flex: 1, maxWidth: 40, height: '100%', alignItems: 'center', gap: 3 },
   pair: { flex: 1, width: '100%', flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 2 },
@@ -163,7 +170,7 @@ const st = StyleSheet.create({
   line: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   sw: { width: 10, height: 10, borderRadius: 3 },
   sep: { borderTopWidth: 1, borderTopColor: C.line, paddingTop: 8 },
-  badge: { width: '48%', flexGrow: 1, borderColor: C.line, borderWidth: 1, borderStyle: 'dashed', borderRadius: 12, padding: 10, opacity: 0.55 },
+  badge: { width: '48%', flexGrow: 1, borderColor: C.line, borderWidth: 1, borderStyle: 'dashed', borderRadius: R.card, padding: 10, opacity: 0.55 },
   badgeOn: { borderStyle: 'solid', borderColor: C.accent, opacity: 1 },
   badgeN: { color: C.fg, fontFamily: F.display, fontSize: 20, lineHeight: 22 },
 });

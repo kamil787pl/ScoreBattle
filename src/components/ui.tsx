@@ -7,7 +7,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { FontAwesome6, MaterialCommunityIcons } from '@expo/vector-icons';
 import Svg, { Circle, ClipPath, Defs, Ellipse, G, LinearGradient as SvgGradient, Path, Pattern, RadialGradient, Rect, Stop, Text as SvgText, TextPath } from 'react-native-svg';
 import { kitFor, type Kit } from '../lib/kits';
-import { C, F, glow, tint } from '../lib/theme';
+import { C, F, R, glow, tint } from '../lib/theme';
 import { Roll, Shine, buzz, useTurn } from './fx';
 import { myCardStats, teamForm, type CardExtra } from '../lib/cardStats';
 import { shortName } from '../../supabase/functions/_shared/sources.ts';
@@ -59,15 +59,15 @@ function TopBar({ back }: { back?: boolean }) {
           <Icon name="arrow-left" size={18} color={C.fg} />
         </Pressable>}
         <Pressable accessibilityRole="link" accessibilityLabel="Start" onPress={() => router.navigate('/')}>
-          <Text style={s.logo}>SCORE<Text style={[{ color: C.accent }, glow]}>BATTLE</Text></Text>
+          <Text style={[s.logo, back && { fontSize: 20 }]}>SCORE<Text style={[{ color: C.accent }, glow]}>BATTLE</Text></Text>
         </Pressable>
       </View>
-      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+      <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
         {coins != null && <View style={s.pill} accessibilityLabel={`${coins} monet`}><Coin size={15} /><Roll style={s.pillText} value={coins} /></View>}
-        <Pressable accessibilityRole="button" accessibilityLabel="Jak grać" onPress={() => router.navigate('/zasady')} style={[s.avatar, { borderColor: C.line }]}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Jak grać" hitSlop={4} onPress={() => router.navigate('/zasady')} style={[s.avatar, { borderColor: C.line }]}>
           <Icon name="help" size={18} color={C.fg} />
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Twój profil" onPress={() => router.navigate('/profil')} style={s.avatar}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Twój profil" hitSlop={4} onPress={() => router.navigate('/profil')} style={s.avatar}>
           <Text style={{ color: C.fg, fontFamily: F.display, fontSize: 16 }}>TY</Text>
         </Pressable>
       </View>
@@ -102,7 +102,7 @@ export const Score = ({ me, opp }: { me?: number | null; opp?: number | null }) 
 );
 
 export const Chip = ({ label, on, onPress, icon }: { label: string; on?: boolean; onPress: () => void; icon?: IconName }) => (
-  <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => { buzz.tap(); onPress(); }} style={[s.chip, on && s.chipOn]}>
+  <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} hitSlop={4} onPress={() => { buzz.tap(); onPress(); }} style={[s.chip, on && s.chipOn]}>
     {icon && <Icon name={icon} size={15} color={on ? C.accentInk : C.muted} />}
     <Text style={[s.chipText, on && { color: C.accentInk }]}>{label}</Text>
   </Pressable>
@@ -334,7 +334,7 @@ export const Card = ({ code, name, kind, team, teamId, cost, price, rating, posi
             : <><View style={s.stat}><Icon name="soccer" size={11} color={mm} /><Text style={[s.statT, { color: mm }]}>{goals ?? 0}</Text></View>
               <View style={s.stat}><Icon name="share" size={11} color={mm} /><Text style={[s.statT, { color: mm }]}>{assists ?? 0}</Text></View></>}
         </View>}
-        {effect ? <Text style={s.cardSub} numberOfLines={r != null ? 1 : 3}>{effect}</Text> : null}
+        {effect ? <Text style={s.cardSub} numberOfLines={r != null ? 1 : 4}>{effect}</Text> : null}
       </View>
       {t === 'gold' && !off && <Shine delay={shineDelay(code)} every={6000} />}
       {badge && <Text style={[s.badge, { backgroundColor: BADGE[badge.tone], color: badge.tone === 'warn' ? C.accentInk : '#fff' }]}>{badge.text}</Text>}
@@ -399,7 +399,7 @@ export function CardSections<T extends { kind: string; position?: string | null 
     const list = items.filter((c) => (c.position ?? c.kind) === k), n = Math.min(3, list.length);
     return n ? (
       <View key={k} style={{ width: `${(n * 100) / 3}%`, gap: 6 }}>
-        <View style={s.secH}><Icon name={icon} size={16} color={col} /><Text style={s.eyebrow} numberOfLines={1}>{n < 3 ? label.split(' · ')[0] : label}</Text>
+        <View style={s.secH}><Icon name={icon} size={16} color={col} /><Text style={[s.eyebrow, { flexShrink: 1 }]}>{n < 3 ? label.split(' · ')[0] : label}</Text>
           {n > 1 && <Text style={[s.eyebrow, { marginLeft: 'auto' }]}>{list.length}</Text>}</View>
         <View style={s.grid}>{list.map((c, i) => <View key={i} style={{ width: `${100 / n}%`, padding: 3 }}>{render(c)}</View>)}</View>
       </View>) : null;
@@ -412,25 +412,25 @@ const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.bg },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: C.line },
   logo: { color: C.fg, fontFamily: F.heavy, fontSize: 24, letterSpacing: 0.5 },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: C.surface2, borderColor: C.line, borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
-  pillText: { color: C.accent, fontFamily: F.display, fontSize: 19, lineHeight: 22 },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: C.surface2, borderColor: tint(0.35), borderWidth: 1, borderRadius: R.pill, paddingHorizontal: 10, minHeight: 38 },
+  pillText: { color: C.accent, fontFamily: F.num, fontSize: 22, lineHeight: 24 },
   iconRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  avatar: { width: 34, height: 34, borderRadius: 17, borderWidth: 2, borderColor: C.accent, backgroundColor: C.surface2, alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 38, height: 38, borderRadius: 19, borderWidth: 2, borderColor: C.accent, backgroundColor: C.surface2, alignItems: 'center', justifyContent: 'center' },
   footer: { borderTopWidth: 1, borderTopColor: C.accent, backgroundColor: C.surface, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 14 },
   footerIn: { maxWidth: 520, width: '100%', alignSelf: 'center', gap: 8 },
   content: { padding: 16, gap: 14, paddingBottom: 40, maxWidth: 520, width: '100%', alignSelf: 'center' },
-  eyebrow: { color: C.muted, fontSize: 11, letterSpacing: 1.2, textTransform: 'uppercase', fontWeight: '600' },
-  h1: { color: C.fg, fontFamily: F.heavy, fontSize: 32, lineHeight: 36, textTransform: 'uppercase', letterSpacing: 1 },
-  p: { color: C.fg, fontSize: 14, lineHeight: 20 },
-  box: { backgroundColor: C.surface, borderColor: C.line, borderWidth: 1, borderRadius: 12, padding: 14, gap: 10, boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06), 0 6px 16px rgba(0,0,0,0.35)' },
-  btn: { backgroundColor: C.accent, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, boxShadow: `0 0 14px ${tint(0.3)}` },
-  title: { flex: 1, color: C.fg, fontFamily: F.display, fontSize: 18, lineHeight: 21, letterSpacing: 0.5, textTransform: 'uppercase' },
+  eyebrow: { color: C.muted, fontSize: 12, letterSpacing: 1.2, textTransform: 'uppercase', fontWeight: '700' },
+  h1: { color: C.fg, fontFamily: F.heavy, fontSize: 34, lineHeight: 38, textTransform: 'uppercase', letterSpacing: 1 },
+  p: { color: C.fg, fontSize: 15, lineHeight: 21 },
+  box: { backgroundColor: C.surface, borderColor: C.line, borderWidth: 1, borderRadius: R.card, padding: 14, gap: 10, boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06), 0 6px 16px rgba(0,0,0,0.35)' },
+  btn: { backgroundColor: C.accent, borderRadius: R.ctl, minHeight: 48, paddingVertical: 12, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, boxShadow: `0 0 14px ${tint(0.3)}` },
+  title: { flex: 1, color: C.fg, fontFamily: F.display, fontSize: 20, lineHeight: 23, letterSpacing: 0.5, textTransform: 'uppercase' },
   btnGhost: { backgroundColor: 'rgba(4,11,8,0.55)', borderWidth: 1, borderColor: C.line, boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.05)' },
   btnText: { color: C.accentInk, fontFamily: F.display, fontSize: 18, lineHeight: 21, letterSpacing: 0.6, textTransform: 'uppercase' },
   score: { color: C.accent, fontFamily: F.display, fontSize: 56, lineHeight: 60, textAlign: 'center' },
-  chip: { borderWidth: 1, borderColor: C.line, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 5 },
+  chip: { borderWidth: 1, borderColor: C.line, borderRadius: R.pill, minHeight: 38, paddingVertical: 6, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 5 },
   chipOn: { backgroundColor: C.accent, borderColor: C.accent },
-  chipText: { color: C.fg, fontWeight: '600', fontSize: 13 },
+  chipText: { color: C.fg, fontWeight: '700', fontSize: 14 },
   card: { width: '100%', aspectRatio: 0.72, borderRadius: 12, borderWidth: 1, overflow: 'hidden', backgroundColor: INK },
   pressed: { transform: [{ scale: 0.97 }] },
   cardOnPressed: { transform: [{ translateY: -4 }, { scale: 0.97 }] },
@@ -468,5 +468,5 @@ const s = StyleSheet.create({
   bDim: { color: C.muted, fontSize: 10, lineHeight: 12 },
   bForm: { flexDirection: 'row', gap: 1.5 },
   bRes: { color: '#fff', fontSize: 8, lineHeight: 11, fontWeight: '800', width: 10, textAlign: 'center', borderRadius: 2, overflow: 'hidden' },
-  notice: { color: C.muted, fontSize: 12, borderWidth: 1, borderStyle: 'dashed', borderColor: C.line, borderRadius: 10, padding: 10 },
+  notice: { color: C.muted, fontSize: 13, lineHeight: 18, borderWidth: 1, borderStyle: 'dashed', borderColor: C.line, borderRadius: R.ctl, padding: 12 },
 });

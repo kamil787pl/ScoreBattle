@@ -36,11 +36,11 @@ export function Phase({ steps, step, round, deadline, now, title, hint }: { step
 }
 
 const s = StyleSheet.create({
-  eyebrow: { color: C.muted, fontSize: 11, letterSpacing: 1.2, textTransform: 'uppercase', fontWeight: '600' },
-  small: { color: C.muted, fontSize: 12 },
+  eyebrow: { color: C.muted, fontSize: 12, letterSpacing: 1.2, textTransform: 'uppercase', fontWeight: '700' },
+  small: { color: C.muted, fontSize: 13 },
   led: { color: C.accent, fontFamily: F.display, fontSize: 30, lineHeight: 30 },
   steps: { flexDirection: 'row', gap: 6 },
-  step: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, borderWidth: 1, borderColor: C.line, borderRadius: 999, paddingVertical: 5 },
+  step: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, borderWidth: 1, borderColor: C.line, borderRadius: 999, paddingVertical: 5, minHeight: 32 },
   stepOn: { backgroundColor: C.accent, borderColor: C.accent },
-  stepT: { color: C.muted, fontSize: 12, fontWeight: '700' },
+  stepT: { color: C.muted, fontSize: 13, fontWeight: '700' },
 });

@@ -1,11 +1,11 @@
-import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { supabase } from '../lib/supabase';
 import { C, F, glow, tint } from '../lib/theme';
 import { Btn, Card, Icon, type IconName, TACTIC_ICON } from './ui';
-import { CountUp, Flip, GoalBanner, Rise, Roll, buzz } from './fx';
+import { CountUp, Flip, Rise, Roll, buzz } from './fx';
 import { BANS_PER_PLAYER, COINS, CONTRACT_GAMES, DECK_SIZE, sellPrice, TACTIC_PRICE, cardCost, coinsFor, goalValue, MATCHES_PER_ROUND, MINUTES_PER_WEEKEND, PICKS_PER_PLAYER, RISKY_ODDS, SPY_COST, TIER_PRICE } from '../../supabase/functions/_shared/rules.ts';
 
 // Otwieranie z dowolnego miejsca (profil, ekran zasad). Flaga na wypadek, gdy zakładki jeszcze nie są zamontowane.

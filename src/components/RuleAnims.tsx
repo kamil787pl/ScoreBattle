@@ -70,7 +70,7 @@ export function AnimRound() {
               {i === k ? <Pop><Icon name={icon} size={18} color={C.accentInk} /></Pop>
                 : <Icon name={icon} size={16} color={i < k ? C.accent : C.muted} />}
             </View>
-            <Text style={[st.stageT, i === k && { color: C.accent }]} numberOfLines={1}>{name}</Text>
+            <Text style={[st.stageT, i === k && { color: C.accent }]}>{name}</Text>
           </View>))}
       </View>
     </Scene>

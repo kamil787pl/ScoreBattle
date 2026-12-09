@@ -4,11 +4,11 @@ import { Icon, type IconName } from '../../components/ui';
 import { C, tint } from '../../lib/theme';
 import { Tutorial } from '../../components/Tutorial';
 
-// Ikony zakładek w kółkach; aktywna ma obwódkę i poświatę w kolorze akcentu.
+// Aktywna zakładka: pigułka wypełniona akcentem z poświatą; nieaktywne przygaszone, bez obwódki.
 const tab = (title: string, icon: IconName) => ({
   title, tabBarIcon: ({ color, focused }: { color: ColorValue; focused: boolean }) => (
-    <View style={{ width: 30, height: 30, borderRadius: 15, borderWidth: 1.5, borderColor: focused ? C.accent : C.line, alignItems: 'center', justifyContent: 'center', boxShadow: focused ? `0 0 10px ${tint(0.4)}` : undefined }}>
-      <Icon name={icon} size={16} color={color} />
+    <View style={{ width: 46, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: focused ? C.accent : 'transparent', boxShadow: focused ? `0 0 12px ${tint(0.45)}` : undefined }}>
+      <Icon name={icon} size={17} color={focused ? C.accentInk : color} />
     </View>),
 });
 
@@ -18,9 +18,9 @@ export default function TabsLayout() {
     {/* backBehavior history: "Wróć" wraca tam, skąd przyszedłeś, a nie zawsze na Start. */}
     <Tabs backBehavior="history" screenOptions={{
       headerShown: false,
-      tabBarStyle: { backgroundColor: C.surface, borderTopColor: C.line, height: 62, paddingTop: 6 },
-      tabBarActiveTintColor: C.accent, tabBarInactiveTintColor: C.muted,
-      tabBarLabelStyle: { fontSize: 12, fontWeight: '700' },
+      tabBarStyle: { backgroundColor: C.surface, borderTopColor: C.line, height: 64, paddingTop: 6 },
+      tabBarActiveTintColor: C.accent, tabBarInactiveTintColor: 'rgba(168,200,186,0.6)',
+      tabBarLabelStyle: { fontSize: 12, fontWeight: '800', marginTop: 2 },
       sceneStyle: { backgroundColor: C.bg },
     }}>
       <Tabs.Screen name="index" options={tab('Start', 'home-variant')} />

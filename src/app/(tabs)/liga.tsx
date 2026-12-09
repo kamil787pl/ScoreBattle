@@ -5,8 +5,9 @@ import { type DuelRow, loadDuels, mySide, resultOf } from '../../lib/history';
 import * as Linking from 'expo-linking';
 import { Box, Btn, Chip, Eyebrow, H1, Icon, Notice, P, Screen, Title } from '../../components/ui';
 import { Rise } from '../../components/fx';
+import { Skeleton } from '../../components/states';
 import { errText, supabase } from '../../lib/supabase';
-import { C, F, tint } from '../../lib/theme';
+import { C, F, R, tint } from '../../lib/theme';
 
 interface League { id: string; name: string; invite_code: string; owner_id: string; started: boolean; cycle: number }
 interface Row { user_id: string; nick: string; played: number; won: number; drawn: number; lost: number; gf: number; ga: number; pts: number }
@@ -19,6 +20,7 @@ const inviteLink = (code: string) =>
 
 export default function Liga() {
   const [league, setLeague] = useState<League | null>(null);
+  const [loaded, setLoaded] = useState(false);
   const [rows, setRows] = useState<Row[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
   const [champs, setChamps] = useState<{ cycle: number; nick: string }[]>([]);
@@ -34,7 +36,7 @@ export default function Liga() {
     const { data: u } = await supabase.auth.getUser();
     setMe(u.user?.id ?? '');
     const { data } = await supabase.from('leagues').select('*').maybeSingle();
-    setLeague(data as League | null);
+    // Liga dopiero razem z tabelą i graczami, żeby nie mignęło "0/10 graczy" i pusta tabela.
     if (data) {
       const [t, m, c] = await Promise.all([
         supabase.rpc('league_table', { p_league: data.id }),
@@ -44,6 +46,7 @@ export default function Liga() {
       setDuels((await loadDuels()).duels.filter((d) => d.league_id === data.id));
       setRows((t.data ?? []) as Row[]); setMembers((m.data ?? []) as Member[]); setChamps((c.data ?? []) as { cycle: number; nick: string }[]);
     }
+    setLeague(data as League | null); setLoaded(true);
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
@@ -53,6 +56,7 @@ export default function Liga() {
   /** Nieodwracalne akcje wymagają drugiego stuknięcia. */
   const twice = (key: string, action: () => void) => () => { if (confirm === key) action(); else { setConfirm(key); setMsg('Stuknij jeszcze raz, żeby potwierdzić.'); } };
 
+  if (!loaded) return <Screen><Skeleton kind="table" /></Screen>;
   if (!league) return (
     <Screen>
       <H1>Liga</H1>
@@ -101,8 +105,18 @@ export default function Liga() {
     <Screen>
       <Eyebrow icon="account-group-outline">{league.started ? `Cykl ${league.cycle} · każdy z każdym raz` : 'Przed startem'} · {members.length}/10 graczy</Eyebrow>
       <H1>{league.name}</H1>
-      {members.length < 10 && <Btn icon="account-plus-outline" title="Zaproś znajomych" onPress={invite} />}
-      <P muted>Kod ligi: {league.invite_code}{league.started ? '. Nowi gracze wchodzą od następnego cyklu.' : ''}</P>
+      {members.length < 10 && <View style={s.invite}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ flex: 1 }}>
+            <Text style={s.codeK}>Kod ligi</Text>
+            <Text style={s.code} selectable accessibilityLabel={`Kod ligi ${league.invite_code.split('').join(' ')}`}>{league.invite_code}</Text>
+          </View>
+          <Text style={s.seats}>{10 - members.length} {10 - members.length === 1 ? 'wolne miejsce' : 10 - members.length < 5 ? 'wolne miejsca' : 'wolnych miejsc'}</Text>
+        </View>
+        <Btn icon="account-plus-outline" title="Zaproś znajomych" onPress={invite} />
+        <Text style={s.small}>Znajomy wpisuje kod w zakładce Liga albo otwiera link z zaproszenia.{league.started ? ' Nowi gracze wchodzą od następnego cyklu.' : ''}</Text>
+      </View>}
+      {members.length >= 10 && <P muted>Kod ligi: {league.invite_code}. Liga jest pełna (10/10).</P>}
 
       {members.find((m) => m.user_id === me)?.sitting_out && (
         <Box>
@@ -113,7 +127,14 @@ export default function Liga() {
 
       <Box>
         <Eyebrow icon="table-large">Tabela sezonu · wszystkie kolejki</Eyebrow>
-        <View style={s.row}>{['Gracz', 'M', 'Z', 'R', 'P', 'Bramki', 'Pkt', 'Forma'].map((h, i) => <Text key={h} style={[s.th, i === 0 && s.name, i === 7 && s.form]}>{h}</Text>)}</View>
+        {rows.length === 0 ? (
+          <View style={s.empty}>
+            <Icon name="table-large" size={28} color={C.accent} />
+            <Text style={s.emptyT}>Tabela czeka na pierwszą kolejkę</Text>
+            <Text style={[s.small, { textAlign: 'center' }]}>Zapełni się po pierwszej rozliczonej kolejce: za wygraną 3 pkt, za remis 1. Im więcej znajomych, tym ciekawszy sezon, więc zaproś ich kodem {league.invite_code}.</Text>
+          </View>
+        ) : <View style={s.row}>{['Gracz', 'M', 'Z', 'R', 'P', 'Bramki', 'Pkt', 'Forma'].map((h, i) => <Text key={h} style={[s.th, i === 0 && s.name, i === 7 && s.form]}>{h}</Text>)}</View>}
+        {rows.length > 0 && rows.every((r) => r.played === 0) && <Text style={s.small}>Punkty pojawią się po pierwszej rozliczonej kolejce.</Text>}
         {rows.map((r, n) => { const mv = move(r.user_id), sr = streak(r.user_id); return (
           <Rise key={r.user_id} from={r.user_id === me && mv > 0 ? 30 : 0} delay={r.user_id === me ? 300 : 0} style={[s.row, r.user_id === me && { backgroundColor: tint(0.12) }]}>
             <View style={[s.name, { flexDirection: 'row', alignItems: 'center', gap: 4 }]}>
@@ -179,10 +200,17 @@ export default function Liga() {
 }
 
 const s = StyleSheet.create({
-  input: { borderWidth: 1, borderColor: C.line, borderRadius: 10, padding: 12, color: C.fg, backgroundColor: C.surface2, fontSize: 16 },
-  row: { flexDirection: 'row', paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: C.line },
-  th: { flex: 1, color: C.muted, fontSize: 11, textAlign: 'center', fontWeight: '600' },
-  td: { flex: 1, color: C.fg, fontSize: 13, textAlign: 'center' },
+  input: { borderWidth: 1, borderColor: C.line, borderRadius: R.ctl, padding: 12, minHeight: 48, color: C.fg, backgroundColor: C.surface2, fontSize: 16 },
+  row: { flexDirection: 'row', alignItems: 'center', minHeight: 36, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: C.line },
+  th: { flex: 1, color: C.muted, fontSize: 12, textAlign: 'center', fontWeight: '700' },
+  td: { flex: 1, color: C.fg, fontSize: 14, textAlign: 'center' },
+  small: { color: C.muted, fontSize: 13, lineHeight: 18 },
+  invite: { gap: 10, backgroundColor: C.surface, borderWidth: 1, borderColor: tint(0.45), borderRadius: R.card, padding: 14 },
+  codeK: { color: C.muted, fontSize: 12, fontWeight: '700', letterSpacing: 1.2, textTransform: 'uppercase' },
+  code: { color: C.accent, fontFamily: F.num, fontSize: 36, lineHeight: 40, letterSpacing: 4 },
+  seats: { color: C.fg, fontSize: 13, fontWeight: '700', textAlign: 'right', maxWidth: 110 },
+  empty: { alignItems: 'center', gap: 8, paddingVertical: 14, paddingHorizontal: 6 },
+  emptyT: { color: C.fg, fontFamily: F.display, fontSize: 20, lineHeight: 23, textTransform: 'uppercase', textAlign: 'center' },
   name: { flex: 3, textAlign: 'left' },
   form: { flex: 2 },
   pos: { color: C.muted, fontFamily: F.display, fontSize: 16, width: 14 },
