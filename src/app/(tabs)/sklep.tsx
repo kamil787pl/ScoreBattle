@@ -107,7 +107,7 @@ export default function Sklep() {
       <CardSections items={shown.slice(0, limit)} render={(c) => <Card key={c.code} code={c.code} name={c.name} kind={c.kind} team={c.team_name} teamId={c.team_id} cost={c.cost} price={c.price} rating={c.rating} position={c.position} goals={c.goals} assists={c.assists} clean_sheets={c.clean_sheets}
         effect={c.team_name ?? c.description}
         badge={isTactic(c) ? { text: `${copies(c.code) ? `×${copies(c.code)} · ` : ''}${c.price} mon.`, tone: !picked(c) && left < c.price ? 'bad' : 'info' }
-          : ownedCodes.has(c.code) ? { text: `✓ masz · sprzedasz za ${sellPrice(c.price)}`, tone: 'ok' } : { text: `${c.price} mon.`, tone: !picked(c) && (left < c.price || full) ? 'bad' : 'info' }}
+          : ownedCodes.has(c.code) ? { text: '✓ masz', tone: 'ok' } : { text: `${c.price} mon.`, tone: !picked(c) && (left < c.price || full) ? 'bad' : 'info' }}
         off={!picked(c) && !(ownedCodes.has(c.code) && !isTactic(c)) && (left < c.price || (full && !isTactic(c)))} on={picked(c) || sell?.code === c.code}
         onPress={() => (ownedCodes.has(c.code) && !isTactic(c) ? (setSel([]), setSell(c)) : pick(c))}
         uses={!isTactic(c) && ownedCodes.has(c.code) ? owned.find((o) => o.code === c.code)?.uses_left ?? null : undefined} />} />
