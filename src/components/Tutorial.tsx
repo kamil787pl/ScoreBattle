@@ -420,7 +420,7 @@ function DemoPlayers() {
           <Text style={st.hint2}>{TIER_INFO[t][0]}: ocena {TIER_INFO[t][2]}, w Sklepie {TIER_PRICE[t]} monet, zagranie {cardCost(t, pos)}'.</Text>
         </View>
       </View>
-      <Hint>Kolor ramki (brąz, srebro, złoto) i numer na koszulce to forma piłkarza w tym sezonie, a koszulka ma barwy jego klubu. Lepsza forma = częściej punktuje, ale drożej kosztuje.</Hint>
+      <Hint>Kolor ramki (brąz, srebro, złoto) i liczba w medalu to forma piłkarza w tym sezonie. Na boisku podświetlona jest strefa, w której gra, a żeton ma barwy jego klubu. Lepsza forma = częściej punktuje, ale drożej kosztuje.</Hint>
       <Hint>Stuknij kółko ze strzałką na karcie, żeby ją obrócić. Na odwrocie: gole i asysty w sezonie (bramkarz: czyste konta drużyny), forma drużyny z 5 ostatnich meczów (W/R/P), najbliższy rywal i ile razy zagrałeś kartę oraz ile goli Ci dała.</Hint>
     </View>
   );
