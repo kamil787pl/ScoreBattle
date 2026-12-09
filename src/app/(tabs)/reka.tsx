@@ -131,7 +131,7 @@ export default function Reka() {
   // Piłkarz liczy się w meczu swojej drużyny, chyba że mecz jest Ci skreślony
   const badgeOf = (c: HandCard): Badge | undefined => {
     if (!isPlayer(c)) return (c.copies ?? 1) > 1 ? { text: `×${c.copies}`, tone: 'info' } : undefined;
-    if (c.uses_left === 0) return { text: 'koniec kontraktu', tone: 'bad' };
+    if (c.uses_left === 0) return { text: '✕ koniec', tone: 'bad' };
     const m = c.team_id == null ? null : matches.find((x) => x.home_team_id === c.team_id || x.away_team_id === c.team_id);
     if (!m) return c.team_id == null ? undefined : { text: 'nie gra', tone: 'bad' };
     if (banned.includes(m.id)) return { text: '✕ skreślony', tone: 'bad' };
