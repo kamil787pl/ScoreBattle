@@ -1,7 +1,8 @@
 import { type ReactNode, useEffect, useState } from 'react';
-import { Animated, StyleSheet, Text, View, type DimensionValue, type ViewStyle } from 'react-native';
+import { Animated, Pressable, StyleSheet, Text, View, type DimensionValue, type ViewStyle } from 'react-native';
 import { Btn, Icon, type IconName } from './ui';
 import { left } from './Phase';
+import { shortName } from '../../supabase/functions/_shared/sources.ts';
 import type { Match } from '../lib/useDuel';
 import { C, F, R, tint } from '../lib/theme';
 
@@ -71,17 +72,40 @@ export function Skeleton({ kind }: { kind: 'start' | 'matches' | 'cards' | 'tabl
   );
 }
 
-/** Puste boisko: 11 wolnych miejsc w ustawieniu 4-3-3 (tylko podgląd, pozycje w składzie są dowolne). */
-export function EmptyPitch({ filled = 0, max = 11 }: { filled?: number; max?: number }) {
-  const lines = [3, 3, 4, 1]; // od napadu do bramki
-  let i = 0;
+type PitchPlayer = { id: string; name: string; position: string | null; rating: number | null; price: number | null };
+const ROWS = [['FWD', 3], ['MID', 3], ['DEF', 4], ['GK', 1]] as const; // od napadu do bramki; liczby to tylko podpowiedź dla pustych miejsc
+const POS_C: Record<string, string> = { FWD: C.fwd, MID: C.mid, DEF: C.def, GK: C.gk };
+const TIER_C = (price: number | null) => ((price ?? 0) >= 80 ? '#e8b844' : (price ?? 0) >= 40 ? '#cfd8e3' : '#d88a52');
+
+/** Rzędy boiska: piłkarze wg pozycji, wolne miejsca dopełniają braki do podpowiedzi 3-3-4-1, aż łącznie będzie `max`. */
+export function pitchRows<T extends PitchPlayer>(players: T[], max: number) {
+  return ROWS.reduce<{ pos: string; list: T[]; empty: number }[]>((acc, [pos, want]) => {
+    const list = players.filter((p) => p.position === pos).sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
+    const used = acc.reduce((n, r) => n + r.empty, 0), free = Math.max(0, max - players.length - used);
+    return [...acc, { pos, list, empty: Math.min(free, Math.max(0, want - list.length)) }];
+  }, []);
+}
+
+/** Boisko składu: zawsze `max` miejsc. Piłkarze stoją w rzędzie swojej pozycji, wolne miejsca dopełniają rzędy (pozycje są dowolne, rzędy rosną z liczbą piłkarzy). */
+export function SquadPitch({ players, max = 11, onEmpty }: { players: PitchPlayer[]; max?: number; onEmpty?: () => void }) {
+  const rows = pitchRows(players, max);
   return (
-    <View style={s.pitch} accessibilityLabel={`Skład ${filled} z ${max}: wolne miejsca`}>
+    <View style={s.pitch} accessibilityLabel={`Skład ${players.length} z ${max}`}>
       <View style={s.pHalf} /><View style={s.pCircle} /><View style={s.pBox} />
-      {lines.map((n, li) => (
-        <View key={li} style={s.pLine}>
-          {Array.from({ length: n }, () => { const k = i++; return (
-            <View key={k} style={[s.slot, k < filled && s.slotOn]}><Icon name="plus" size={14} color={k < filled ? C.accentInk : tint(0.7)} /></View>); })}
+      {rows.filter((r) => r.list.length + r.empty > 0).map((r) => (
+        <View key={r.pos} style={s.pLine}>
+          {r.list.map((p) => (
+            <View key={p.id} style={s.who}>
+              <View style={[s.slot, s.slotOn, { backgroundColor: POS_C[r.pos], borderColor: TIER_C(p.price) }]}>
+                <Text style={s.slotN}>{p.rating ?? '–'}</Text>
+              </View>
+              <Text style={s.slotName}>{shortName(p.name)}</Text>
+            </View>))}
+          {Array.from({ length: r.empty }, (_, i) => (
+            <Pressable key={`e${i}`} style={s.who} disabled={!onEmpty} onPress={onEmpty} accessibilityRole={onEmpty ? 'button' : undefined} accessibilityLabel="Wolne miejsce: kup piłkarza">
+              <View style={s.slot}><Icon name="plus" size={14} color={tint(0.7)} /></View>
+              <Text style={[s.slotName, { color: 'transparent' }]}>·</Text>
+            </Pressable>))}
         </View>
       ))}
     </View>
@@ -140,13 +164,16 @@ export function MatchList({ matches, now }: { matches: Match[]; now: number }) {
 }
 
 const s = StyleSheet.create({
-  pitch: { alignSelf: 'stretch', aspectRatio: 1.5, borderRadius: R.ctl, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.18)', backgroundColor: '#0c2a1d', overflow: 'hidden', justifyContent: 'space-around', paddingVertical: 10 },
+  pitch: { alignSelf: 'stretch', minHeight: 230, gap: 8, borderRadius: R.ctl, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.18)', backgroundColor: '#0c2a1d', overflow: 'hidden', justifyContent: 'space-around', paddingVertical: 10 },
   pHalf: { position: 'absolute', left: 0, right: 0, top: '50%', height: 1, backgroundColor: 'rgba(255,255,255,0.14)' },
   pCircle: { position: 'absolute', top: '50%', left: '50%', width: 70, height: 70, marginLeft: -35, marginTop: -35, borderRadius: 35, borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' },
   pBox: { position: 'absolute', bottom: 0, left: '28%', right: '28%', height: '18%', borderWidth: 1, borderBottomWidth: 0, borderColor: 'rgba(255,255,255,0.14)' },
-  pLine: { flexDirection: 'row', justifyContent: 'space-evenly' },
+  pLine: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-evenly', rowGap: 6 },
+  who: { width: 58, alignItems: 'center', gap: 2 },
+  slotN: { color: '#fff', fontFamily: F.num, fontSize: 18, lineHeight: 20, textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 3 },
+  slotName: { color: C.fg, fontSize: 10, lineHeight: 12, fontWeight: '700', textAlign: 'center' },
   slot: { width: 32, height: 38, borderRadius: 7, borderWidth: 1.5, borderStyle: 'dashed', borderColor: tint(0.55), backgroundColor: 'rgba(0,0,0,0.3)', alignItems: 'center', justifyContent: 'center' },
-  slotOn: { backgroundColor: C.accent, borderStyle: 'solid', borderColor: C.accent },
+  slotOn: { borderStyle: 'solid', borderWidth: 2 },
   empty: { alignItems: 'center', gap: 10, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, borderRadius: R.card, paddingVertical: 22, paddingHorizontal: 16 },
   ring: { width: 64, height: 64, borderRadius: 32, borderWidth: 1.5, borderColor: tint(0.5), backgroundColor: tint(0.08), alignItems: 'center', justifyContent: 'center' },
   title: { color: C.fg, fontFamily: F.display, fontSize: 24, lineHeight: 27, textAlign: 'center', textTransform: 'uppercase', letterSpacing: 0.5 },
