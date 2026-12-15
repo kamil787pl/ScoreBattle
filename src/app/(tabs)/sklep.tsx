@@ -3,6 +3,7 @@ import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { Box, Btn, Card, CardSections, Chip, Coin, H1, Icon, Notice, P, POS_ICON, Screen, Title, coinsChanged } from '../../components/ui';
 import { Flip, Overlay, buzz } from '../../components/fx';
+import { Card3D } from '../../components/Card3D';
 import { Empty, Skeleton } from '../../components/states';
 import { errText, supabase } from '../../lib/supabase';
 import { C, F, R, tint } from '../../lib/theme';
@@ -120,10 +121,11 @@ export default function Sklep() {
       {msg ? <Notice>{msg}</Notice> : null}
       {bought.length > 0 && <Overlay onClose={() => setBought([])}>
         <Text style={st.new}>{bought.length === 1 ? 'Nowa karta' : `Nowe karty · ${bought.length}`}</Text>
-        <View style={st.reveal}>{[...bought].sort((a, b) => a.price - b.price).map((c, i) => (
-          <Flip key={c.code} delay={300 + i * 350} rare={!!c.position && c.price >= 80} style={[st.slot, { width: bought.length > 4 ? '30%' : bought.length > 1 ? '45%' : '55%' }]}>
+        <View style={st.reveal}>{[...bought].sort((a, b) => a.price - b.price).map((c, i, all) => {
+          const Reveal = all.length <= 6 ? Card3D : Flip; // każda karta 3D to osobny kontekst WebGL
+          return <Reveal key={c.code} delay={300 + i * 350} rare={!!c.position && c.price >= 80} style={[st.slot, { width: bought.length > 4 ? '30%' : bought.length > 1 ? '45%' : '55%' }]}>
             <Card code={c.code} name={c.name} kind={c.kind} team={c.team_name} teamId={c.team_id} cost={c.cost} price={c.price} rating={c.rating} position={c.position} goals={c.goals} assists={c.assists} clean_sheets={c.clean_sheets} effect={c.team_name ?? c.description} />
-          </Flip>))}</View>
+          </Reveal>; })}</View>
         <Btn icon="check-bold" title="Gotowe" onPress={() => setBought([])} />
       </Overlay>}
       <Notice>Taktyki są jednorazowe: po kolejce znikają. Każda kosztuje {TACTIC_PRICE} monet, możesz mieć ich kilka. Kolor ramki piłkarza zależy od formy w sezonie: brąz {TIER_PRICE.bronze}, srebro {TIER_PRICE.silver}, złoto {TIER_PRICE.gold} monet. Monet nie da się kupić ani wypłacić.</Notice>
