@@ -23,7 +23,7 @@ export const Icon = ({ name, size = 18, color = C.fg, style }: { name: IconName;
   : <MaterialCommunityIcons name={name} size={size} color={color as string} style={style} />;
 
 /** Moneta: krążek w kolorze akcentu. */
-export const Coin = ({ size = 16 }: { size?: number }) => <Icon name="circle-multiple" size={size} color={C.accent} style={glow} />;
+export const Coin = ({ size = 16 }: { size?: number }) => <Icon name="circle-multiple" size={size} color={C.coin} />;
 
 // Murawa w pasy i dwa reflektory w górnych rogach, jak na kartach (tylko web; na telefonie zostaje gładkie tło).
 const PITCH = (Platform.OS === 'web' ? { backgroundImage: 'radial-gradient(45% 28% at 4% -4%, rgba(255,251,230,0.13), transparent 70%), radial-gradient(45% 28% at 96% -4%, rgba(255,251,230,0.13), transparent 70%), radial-gradient(120% 40% at 50% -10%, rgba(235,255,220,0.08), transparent 60%), repeating-linear-gradient(90deg, rgba(255,255,255,0.022) 0 48px, transparent 48px 96px)' } : null) as ViewStyle | null;
@@ -125,10 +125,10 @@ export const POS_ICON: Record<string, IconName> = { FWD: 'soccer', MID: 'run', D
 const BADGE = { ok: '#1f9d55', warn: C.accent, bad: '#c62828', info: '#111' } as const;
 export type Badge = { text: string; tone: keyof typeof BADGE; coins?: number }; // coins: cena w monetach, rysowana dużą metką
 const PriceTag = ({ badge: { text, tone, coins }, style }: { badge: Badge; style?: ViewStyle }) => {
-  const bad = tone === 'bad', ink = bad ? '#fff' : C.accentInk;
-  return <View style={[s.tag, { backgroundColor: bad ? BADGE.bad : C.accent }, style]}>
+  const bad = tone === 'bad', ink = bad ? '#ff8a80' : '#fff';
+  return <View style={[s.tag, { borderColor: bad ? C.loss : C.coin }, style]}>
     {text ? <Text style={[s.tagSub, { color: ink }]}>{text}</Text> : null}
-    <Icon name="circle-multiple" size={12} color={ink} /><Text style={[s.tagN, { color: ink }]}>{coins}</Text>
+    <Coin size={13} /><Text style={[s.tagN, { color: ink }]}>{coins}</Text>
   </View>;
 };
 
@@ -456,7 +456,7 @@ const s = StyleSheet.create({
   badge: { position: 'absolute', bottom: 3, alignSelf: 'center', fontSize: 9, fontWeight: '800', paddingHorizontal: 6, paddingVertical: 1, borderRadius: 999, overflow: 'hidden' },
   footBadge: { flex: 1, textAlign: 'center', fontSize: 9, lineHeight: 13, fontWeight: '800', paddingHorizontal: 4, borderRadius: 999, overflow: 'hidden' },
   veil: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(7,24,18,0.6)' }, // przygasza kartę, ale nie cenę ani plakietkę
-  tag: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3, height: 18, paddingHorizontal: 6, borderRadius: 999 },
+  tag: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3, height: 18, paddingHorizontal: 6, borderRadius: 999, borderWidth: 1, backgroundColor: INK },
   tagP: { position: 'absolute', right: '8%', height: 22, boxShadow: '0 1px 4px rgba(0,0,0,0.6)' }, // wolny róg boiska; u bramkarza wyżej, bo na dole stoi jego żeton
   tagT: { position: 'absolute', bottom: 3, alignSelf: 'center' },
   tagN: { fontFamily: F.num, fontSize: 18, lineHeight: 20 },
