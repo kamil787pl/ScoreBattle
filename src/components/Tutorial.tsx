@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { supabase } from '../lib/supabase';
 import { C, F, glow, tint } from '../lib/theme';
-import { Btn, Card, Icon, type IconName, TACTIC_ICON } from './ui';
+import { Btn, Card, Coin, Icon, type IconName, TACTIC_ICON } from './ui';
 import { CountUp, Flip, Rise, Roll, buzz } from './fx';
 import { BANS_PER_PLAYER, COINS, CONTRACT_GAMES, DECK_SIZE, sellPrice, TACTIC_PRICE, cardCost, coinsFor, goalValue, MATCHES_PER_ROUND, MINUTES_PER_WEEKEND, PICKS_PER_PLAYER, RISKY_ODDS, SPY_COST, TIER_PRICE } from '../../supabase/functions/_shared/rules.ts';
 
@@ -320,7 +320,7 @@ function DemoReward() {
       <Text style={[st.count, { textAlign: 'center' }]}>TWÓJ MECZ Z OLĄ: {me}:{opp}</Text>
       <View style={st.rewards}>
         <View style={st.tile}><Text style={st.tileV}>+{pts}</Text><Text style={st.tileL}>{pts === 1 ? 'punkt' : 'punkty'} w tabeli</Text></View>
-        <View style={st.tile}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Icon name="circle-multiple" size={20} color={C.accent} style={glow} /><CountUp to={coins} prefix="+" style={st.tileV} /></View>
+        <View style={st.tile}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Coin size={20} /><CountUp to={coins} prefix="+" style={st.tileV} /></View>
           <Text style={st.tileL}>monet ({base} za {me > opp ? 'wygraną' : me === opp ? 'remis' : 'porażkę'} + {COINS.perGoal} × {me} {me === 1 ? 'gol' : 'gole'})</Text></View>
       </View>
       <Hint done>Za {TIER_PRICE.silver} monet kupisz w Sklepie srebrnego piłkarza. Lepsi piłkarze = więcej goli w kolejnych kolejkach.</Hint>
@@ -469,7 +469,7 @@ function DemoShop() {
   const left = start + sold * sellPrice(TIER_PRICE.bronze) - bought.reduce((s, b) => s + SHOP.find((x) => x[0] === b)![2], 0);
   return (
     <View style={{ gap: 8 }}>
-      <View style={st.wallet}><Icon name="circle-multiple" size={20} color={C.accent} style={glow} /><Roll style={[st.led, { fontSize: 36, lineHeight: 38 }, glow]} value={left} />
+      <View style={st.wallet}><Coin size={20} /><Roll style={[st.led, { fontSize: 36, lineHeight: 38 }, glow]} value={left} />
         <Text style={[st.hint2, { flex: 1 }]}>{START_COINS} na start + {coinsFor(demo.me, demo.opp)} z meczu z Olą{sold ? ` + ${sold * sellPrice(TIER_PRICE.bronze)} ze sprzedaży` : ''}</Text>
         <Text style={[st.count, { fontSize: 16 }, deck >= DECK_SIZE && { color: C.loss }]}>SKŁAD {deck}/{DECK_SIZE}</Text></View>
       <View style={st.grid}>{SHOP.map(([k, name, price, sub]) => (
