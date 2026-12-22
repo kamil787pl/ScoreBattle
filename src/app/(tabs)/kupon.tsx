@@ -175,7 +175,7 @@ export default function Kupon() {
         <View style={s.spy}>
           <Icon name="incognito" size={22} color={C.muted} />
           {view.spy_seen
-            ? <P style={{ flex: 1 }}>Szpieg widział w ręce rywala: <Text style={{ fontWeight: '700' }}>{view.spy_seen.join(', ') || 'nic'}</Text></P>
+            ? <P style={{ flex: 1 }}>Szpieg widział w składzie rywala: <Text style={{ fontWeight: '700' }}>{view.spy_seen.join(', ') || 'nic'}</Text></P>
             : <><P muted style={{ flex: 1 }}>Szpieg pokaże 2 najmocniejsze karty ze składu rywala i ich drużyny. Skreśl ich mecze, a te karty nie zapunktują.</P><Btn ghost icon="incognito" title={`${SPY_COST}'`} onPress={spy} /></>}
         </View>
         <ByDay list={matches} render={(m) => {

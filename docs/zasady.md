@@ -49,7 +49,7 @@ Od 1.12 gramy każdą kolejkę, także w środku tygodnia. Terminy liczą się o
 - Kolor karty piłkarza wynika z formy w sezonie w obrębie pozycji: złoto = top 10%, srebro = następne 30%, reszta brąz. Na darmowych danych forma to gole i asysty, więc bramkarze są na razie brązowi.
 - Ocena na karcie (60–92) też wynika z formy: złoto 82–92, srebro 72–81, brąz 60–71; w obrębie koloru i pozycji najlepszy dostaje górę przedziału, najsłabszy dół. Bez goli i asyst: 60.
 - Odwrót karty piłkarza (kółko ze strzałką obraca kartę): gole i asysty w sezonie (bramkarz: czyste konta drużyny), forma drużyny z 5 ostatnich zakończonych meczów (W/R/P), najbliższy rywal, a w ScoreBattle: ile razy zagrałeś kartę i ile goli Ci dała (bramkarz: ile goli rywala skasował). Tylko podgląd, zasad nie zmienia.
-- Na karcie są statystyki sezonu: gole (G) i asysty (A), a u bramkarzy czyste konta (CK) jego drużyny.
+- Na karcie są statystyki sezonu: gole (ikona piłki) i asysty (ikona strzałek), a u bramkarzy czyste konta (CK) jego drużyny.
 - Kolejność kart rywala przy liczeniu: Faul, Mur, bramkarz.
 - Start: 100 monet, po 1 sztuce Pewniaka, Kontry, Muru i Faulu oraz losowy brązowy bramkarz.
 - 1.12: VAR zamieniony na Przechwyt (VAR dawał +0.29 gola za 20'). Symulacja nowych kart: `zasady-kontrola/2026-12-01-karty-na-rywala.md`.
@@ -65,7 +65,7 @@ Od 1.12 gramy każdą kolejkę, także w środku tygodnia. Terminy liczą się o
 
 ## Wygląd i prawo
 
-- Szata "Stadion nocą": ciemna murawa w pasy, światło reflektorów, limonkowy akcent (#d7f25a), font Barlow Condensed. Karta piłkarza: stadion nocą i koszulka „Klasyk” (widok z tyłu) w barwach klubu, z nazwiskiem i oceną zamiast numeru; bramkarz w zielonej z długim rękawem. Rzadkość (brąz, srebro, złoto) widać po ramce, gwiazdkach i obwódce numeru. Tylko kolory klubu, bez herbów i wzorów strojów. Karty taktyk mają to samo tło i ilustrację rysowaną kodem, która pokazuje działanie (kupon z pieczątką, błyskawica, mur, przechwycone podanie, gwizdek i kartki).
+- Szata "Stadion nocą": ciemna murawa w pasy, światło reflektorów, limonkowy akcent (#d7f25a), font Barlow Condensed. Karta piłkarza „Mapa boiska”: boisko z podświetloną strefą, w której gra piłkarz, w barwach klubu, do tego nazwisko, drużyna i medal z oceną. Rzadkość (brąz, srebro, złoto) widać po metalowej ramce i medalu. Tylko kolory klubu, bez herbów i wzorów strojów. Karty taktyk mają to samo tło i ilustrację rysowaną kodem, która pokazuje działanie (kupon z pieczątką, błyskawica, mur, przechwycone podanie, gwizdek i kartki).
 - Karty: własny wzór, tylko imię, nazwisko, pozycja, drużyna tekstem i statystyki. Bez zdjęć piłkarzy, herbów, strojów i logo ligi; nie kopiujemy wyglądu kart FIFA/EA FC.
 - Kursy pokazujemy bez nazw i logo bukmacherów.
 
