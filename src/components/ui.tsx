@@ -123,7 +123,14 @@ const KIND: Record<string, string> = { tactic: 'TAKTYKA', reaction: 'REAKCJA', s
 export const TACTIC_ICON: Record<string, IconName> = { pewniak: 'check-decagram', kontra: 'lightning-bolt', mur: 'wall', przechwyt: 'swap-horizontal-bold', faul: 'whistle', pressing: 'run-fast' };
 export const POS_ICON: Record<string, IconName> = { FWD: 'soccer', MID: 'run', DEF: 'shield-half-full', GK: 'hand-back-left' };
 const BADGE = { ok: '#1f9d55', warn: C.accent, bad: '#c62828', info: '#111' } as const;
-export type Badge = { text: string; tone: keyof typeof BADGE };
+export type Badge = { text: string; tone: keyof typeof BADGE; coins?: number }; // coins: cena w monetach, rysowana dużą metką
+const PriceTag = ({ badge: { text, tone, coins }, style }: { badge: Badge; style?: ViewStyle }) => {
+  const bad = tone === 'bad', ink = bad ? '#fff' : C.accentInk;
+  return <View style={[s.tag, { backgroundColor: bad ? BADGE.bad : C.accent }, style]}>
+    {text ? <Text style={[s.tagSub, { color: ink }]}>{text}</Text> : null}
+    <Icon name="circle-multiple" size={12} color={ink} /><Text style={[s.tagN, { color: ink }]}>{coins}</Text>
+  </View>;
+};
 
 const INK = '#040b08';
 // Karta piłkarza „Mapa boiska”: metalowa ramka i medal z oceną w kolorze rzadkości, w okienku boisko z podświetloną strefą, w której gra piłkarz (żeton w barwach klubu). Układ 100x139.
@@ -306,11 +313,13 @@ export const Card = ({ code, name, kind, team, teamId, cost, price, rating, posi
   return (
     <Animated.View style={[s.turnWrap, turnStyle]}>
     <Pressable accessibilityRole="button" accessibilityLabel={name} accessibilityState={{ selected: on, disabled: off }} onPress={onPress && (() => { buzz.tap(); onPress(); })} onLongPress={onLongPress}
-      style={({ pressed }) => [s.card, frame, on && s.cardOn, off && { opacity: 0.45 }, pressed && onPress && (on ? s.cardOnPressed : s.pressed)]}>
+      style={({ pressed }) => [s.card, frame, on && s.cardOn, pressed && onPress && (on ? s.cardOnPressed : s.pressed)]}>
       {r != null ? <>
         <PitchArt kit={kitFor(team)} t={t} name={nm} rating={r} pos={position!} cost={cost} team={team} />
-        <View style={s.foot}>
-          {badge ? <Text style={[s.footBadge, { backgroundColor: BADGE[badge.tone], color: badge.tone === 'warn' ? C.accentInk : '#fff' }]} numberOfLines={1}>{badge.text}</Text>
+        {off && <View style={s.veil} pointerEvents="none" />}
+        {badge?.coins != null && <PriceTag badge={badge} style={{ ...s.tagP, bottom: position === 'GK' ? '47%' : '37.5%' }} />}
+        <View style={[s.foot, off && (!badge || badge.coins != null) && { opacity: 0.4 }]}>
+          {badge && badge.coins == null ? <Text style={[s.footBadge, { backgroundColor: BADGE[badge.tone], color: badge.tone === 'warn' ? C.accentInk : '#fff' }]} numberOfLines={1}>{badge.text}</Text>
           : <View style={s.stats}>{position === 'GK' ? <View style={s.stat}><Icon name="shield-half-full" size={11} color={mm} /><Text style={[s.statT, { color: mm }]}>{clean_sheets ?? 0} CK</Text></View>
             : <><View style={s.stat}><Icon name="soccer" size={11} color={mm} /><Text style={[s.statT, { color: mm }]}>{goals ?? 0}</Text></View>
               <View style={s.stat}><Icon name="share" size={11} color={mm} /><Text style={[s.statT, { color: mm }]}>{assists ?? 0}</Text></View></>}</View>}
@@ -324,13 +333,14 @@ export const Card = ({ code, name, kind, team, teamId, cost, price, rating, posi
         {cost != null ? <Text style={s.cost}>{cost}'</Text> : <View />}
       </View>
       {!TACTIC_ART[code] && <View style={s.art}><Icon name={TACTIC_ICON[code] ?? 'star-four-points'} size={46} color={mm} style={{ textShadowColor: mm, textShadowRadius: 14 }} /></View>}
-      <View style={[s.cardBottom, badge && { paddingBottom: 18 }]}>
+      <View style={[s.cardBottom, badge && { paddingBottom: badge.coins != null ? 21 : 18 }]}>
         <Text style={[s.cardName, { fontSize: nm.length > 9 ? 14 : 17 }]} numberOfLines={1}>{nm}</Text>
         {effect ? <Text style={s.cardSub} numberOfLines={4}>{effect}</Text> : null}
       </View>
+      {off && <View style={s.veil} pointerEvents="none" />}
       </>}
       {t === 'gold' && !off && <Shine delay={shineDelay(code)} every={6000} />}
-      {badge && r == null && <Text style={[s.badge, { backgroundColor: BADGE[badge.tone], color: badge.tone === 'warn' ? C.accentInk : '#fff' }]}>{badge.text}</Text>}
+      {badge && r == null && (badge.coins != null ? <PriceTag badge={badge} style={s.tagT} /> : <Text style={[s.badge, { backgroundColor: BADGE[badge.tone], color: badge.tone === 'warn' ? C.accentInk : '#fff' }]}>{badge.text}</Text>)}
       {r != null && uses != null && <View style={[s.uses, s.usesP, { borderColor: uses === 1 ? C.loss : mm }]} accessibilityLabel={`Kontrakt: ${contractText(uses)}`}>
         <Icon name="file-sign" size={11} color={uses === 1 ? C.loss : mm} /><Text style={[s.usesT, uses === 1 && { color: C.loss }]}>{uses}</Text></View>}
       {r != null && <Pressable accessibilityRole="button" accessibilityLabel={`Obróć kartę: statystyki ${name}`} hitSlop={8} onPress={turn} style={[s.turnBtn, s.turnP, { borderColor: mm }]}>
@@ -445,6 +455,12 @@ const s = StyleSheet.create({
   cardSub: { color: C.muted, fontSize: 9, lineHeight: 11, fontWeight: '600', textAlign: 'center', marginTop: 1 },
   badge: { position: 'absolute', bottom: 3, alignSelf: 'center', fontSize: 9, fontWeight: '800', paddingHorizontal: 6, paddingVertical: 1, borderRadius: 999, overflow: 'hidden' },
   footBadge: { flex: 1, textAlign: 'center', fontSize: 9, lineHeight: 13, fontWeight: '800', paddingHorizontal: 4, borderRadius: 999, overflow: 'hidden' },
+  veil: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(7,24,18,0.6)' }, // przygasza kartę, ale nie cenę ani plakietkę
+  tag: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3, height: 18, paddingHorizontal: 6, borderRadius: 999 },
+  tagP: { position: 'absolute', right: '8%', height: 22, boxShadow: '0 1px 4px rgba(0,0,0,0.6)' }, // wolny róg boiska; u bramkarza wyżej, bo na dole stoi jego żeton
+  tagT: { position: 'absolute', bottom: 3, alignSelf: 'center' },
+  tagN: { fontFamily: F.num, fontSize: 18, lineHeight: 20 },
+  tagSub: { fontFamily: F.num, fontSize: 13, lineHeight: 18 },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   secs: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 14 },
   secH: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 3 },
