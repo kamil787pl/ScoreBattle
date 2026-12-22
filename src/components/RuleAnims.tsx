@@ -44,7 +44,7 @@ const Board = ({ me, opp }: { me: number; opp: number }) => (
   <View style={st.board}>
     <Text style={st.side}>TY</Text>
     <Roll style={[st.led, glow]} value={`${me}:${opp}`} />
-    <Text style={st.side}>OLA</Text>
+    <Text style={st.side}>KUBA</Text>
   </View>
 );
 
@@ -79,15 +79,15 @@ export function AnimRound() {
 
 /** 2. Skreślenie: szpieg pokazał kartę rywala, skreślasz jej mecz, karta nic nie daje. */
 const STRIKE_CAP = [
-  'Szpieg pokazał: Ola ma w ręce Sakę z Arsenalu.',
-  'Skreślasz Oli mecz Arsenalu.',
-  'Ola nie może go typować, a Saka nic jej w nim nie da.',
+  'Szpieg pokazał: Kuba ma w składzie Sakę z Arsenalu.',
+  'Skreślasz Kubie mecz Arsenalu.',
+  'Kuba nie może go typować, a Saka nic mu w nim nie da.',
 ];
 export function AnimStrike() {
   const k = useLoop(STRIKE_CAP.length, 1700);
   return (
     <Scene step={k} caption={STRIKE_CAP[k]}>
-      <Text style={st.head}>MECZE OLI</Text>
+      <Text style={st.head}>MECZE KUBY</Text>
       <View style={st.row}>
         <View style={{ flex: 1, justifyContent: 'center' }}>
           <Text style={[st.match, k >= 1 && { color: C.muted }]}>Arsenal – Chelsea</Text>
@@ -141,9 +141,9 @@ export function AnimPick() {
 const TAG: Record<string, string> = { pewniak: '×2', kontra: '+1', mur: '−1', faul: '0' };
 const TACTICS: [code: string, name: string, before: string, after: string, from: [number, number], to: [number, number]][] = [
   ['pewniak', 'Pewniak', 'Twój typ City – Brighton wchodzi: 1 gol.', 'Pewniak na tym meczu: typ liczy się podwójnie.', [1, 0], [2, 0]],
-  ['kontra', 'Kontra', 'Ola typuje 1 w Arsenal – Chelsea, a jest 1:1.', 'Twoja Kontra na tym meczu: jej pudło to Twój gol.', [0, 0], [1, 0]],
-  ['mur', 'Mur', 'Ola trafia typ w Villa – Newcastle: 1 gol.', 'Twój Mur na tym meczu kasuje jej pierwszego gola.', [0, 1], [0, 0]],
-  ['faul', 'Faul', 'Napastnik Oli strzela gola: +2.', 'Faul: jej najlepsza karta piłkarza daje 0.', [0, 2], [0, 0]],
+  ['kontra', 'Kontra', 'Kuba typuje 1 w Arsenal – Chelsea, a jest 1:1.', 'Twoja Kontra na tym meczu: jego pudło to Twój gol.', [0, 0], [1, 0]],
+  ['mur', 'Mur', 'Kuba trafia typ w Villa – Newcastle: 1 gol.', 'Twój Mur na tym meczu kasuje jego pierwszego gola.', [0, 1], [0, 0]],
+  ['faul', 'Faul', 'Napastnik Kuby strzela gola: +2.', 'Faul: jego najlepsza karta piłkarza daje 0.', [0, 2], [0, 0]],
 ];
 export function AnimTactics() {
   const [pin, setPin] = useState<number | null>(null);
@@ -170,7 +170,7 @@ export function AnimTactics() {
   );
 }
 
-/** 5. Minuty jako budżet: karty zapełniają 90', ta, która się nie mieści, zostaje w ręce. */
+/** 5. Minuty jako budżet: karty zapełniają 90', ta, która się nie mieści, zostaje w składzie. */
 const POS_NAME: Record<Position | 'GK', [string, string]> = { FWD: ['Napastnik', C.fwd], MID: ['Pomocnik', C.mid], DEF: ['Obrońca', C.def], GK: ['Bramkarz', C.gk] };
 const TIER_NAME: Record<Tier, string> = { bronze: 'brąz', silver: 'srebro', gold: 'złoto' };
 const TRY: [Tier, Position | 'GK'][] = [['gold', 'FWD'], ['silver', 'MID'], ['bronze', 'GK'], ['gold', 'DEF'], ['silver', 'FWD']];
@@ -185,7 +185,7 @@ export function AnimMinutes() {
   const last = PLAYS[k - 1];
   const left = MINUTES_PER_WEEKEND - used;
   const caption = k === 0 ? `Na kolejkę masz ${MINUTES_PER_WEEKEND} minut. Każda karta kosztuje ich kilka.`
-    : last === missed ? `${POS_NAME[last.pos][0]} (${TIER_NAME[last.tier]}) za ${last.cost}' się nie mieści: zostało ${left}'. Zostaje w ręce.`
+    : last === missed ? `${POS_NAME[last.pos][0]} (${TIER_NAME[last.tier]}) za ${last.cost}' się nie mieści: zostało ${left}'. Zostaje w składzie.`
     : `${POS_NAME[last.pos][0]} (${TIER_NAME[last.tier]}): ${last.cost}'. Zostało ${left}'.`;
   return (
     <Scene step={k} caption={caption}>
